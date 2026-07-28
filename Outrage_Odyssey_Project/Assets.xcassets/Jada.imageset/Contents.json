@@ -1,17 +1,15 @@
 {
   "images" : [
     {
-      "filename" : "Jada.jpg",
+      "filename" : "Jada.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "Jada Var 1.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
-      "filename" : "Jada Var2.png",
       "idiom" : "universal",
       "scale" : "3x"
     }
