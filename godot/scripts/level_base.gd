@@ -459,9 +459,10 @@ func _activate_lawyer() -> void:
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
 			(n as CanvasItem).modulate.a = 0.45
-	await get_tree().create_timer(12.0).timeout
-	if not is_instance_valid(self):
-		return
+	get_tree().create_timer(12.0).timeout.connect(_unfreeze_security, CONNECT_ONE_SHOT)
+
+
+func _unfreeze_security() -> void:
 	for n in get_tree().get_nodes_in_group("security"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
