@@ -1,7 +1,7 @@
 extends CharacterBody2D
 class_name Player
 
-const SPEED := 280.0
+const SPEED := 220.0
 const POSES := {
 	"idle": "res://assets/jada/Jada_idle_handsHips.png",
 	"point": "res://assets/jada/Jada_point.png",
@@ -12,37 +12,39 @@ const POSES := {
 @onready var sprite: Sprite2D = $Sprite2D
 
 var is_invincible := false
-var move_target_x: float = NAN
+var move_target: Vector2 = Vector2.INF
 var pose := "idle"
 
 
 func _ready() -> void:
+	motion_mode = MOTION_MODE_FLOATING
 	set_pose("idle")
 
 
 func _physics_process(_delta: float) -> void:
-	var dir := Input.get_axis("move_left", "move_right")
-	if dir != 0.0:
-		velocity.x = dir * SPEED
-		move_target_x = NAN
-		sprite.flip_h = dir < 0.0
-	elif not is_nan(move_target_x):
-		var dx := move_target_x - global_position.x
-		if absf(dx) < 4.0:
-			move_target_x = NAN
-			velocity.x = 0.0
+	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input_dir != Vector2.ZERO:
+		velocity = input_dir.normalized() * SPEED
+		move_target = Vector2.INF
+		if absf(input_dir.x) > 0.1:
+			sprite.flip_h = input_dir.x < 0.0
+	elif move_target != Vector2.INF:
+		var to := move_target - global_position
+		if to.length() < 6.0:
+			move_target = Vector2.INF
+			velocity = Vector2.ZERO
 		else:
-			velocity.x = signf(dx) * SPEED
-			sprite.flip_h = dx < 0.0
+			velocity = to.normalized() * SPEED
+			if absf(to.x) > 0.1:
+				sprite.flip_h = to.x < 0.0
 	else:
-		velocity.x = 0.0
+		velocity = Vector2.ZERO
 
-	velocity.y = 0.0
 	move_and_slide()
 
 
-func set_move_target(x: float) -> void:
-	move_target_x = x
+func set_move_target(world_pos: Vector2) -> void:
+	move_target = world_pos
 
 
 func set_pose(new_pose: String) -> void:
@@ -52,10 +54,10 @@ func set_pose(new_pose: String) -> void:
 	var path: String = POSES.get(new_pose, POSES["idle"])
 	if ResourceLoader.exists(path):
 		sprite.texture = load(path) as Texture2D
-		# Keep on-screen size stable
 		if sprite.texture:
 			var tex_size := sprite.texture.get_size()
-			var target_h := 160.0
+			# Smaller footprint for top-down / iso
+			var target_h := 72.0
 			var scale_factor := target_h / tex_size.y
 			sprite.scale = Vector2(scale_factor, scale_factor)
 

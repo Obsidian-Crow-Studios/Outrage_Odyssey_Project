@@ -86,15 +86,13 @@ func _process(delta: float) -> void:
 		_try_interact_nearest()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+	# Use _input (not _unhandled_input) so gameplay clicks aren't eaten by Control nodes.
 	if level_finished:
-		if event is InputEventMouseButton and event.pressed:
-			if end_panel.visible:
-				# Left half retry conceptually — whole click retries diner / menu via buttons
-				pass
 		return
-
-	if dialogue_panel.visible:
+	if dialogue_panel != null and dialogue_panel.visible:
+		return
+	if end_panel != null and end_panel.visible:
 		return
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -102,8 +100,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _try_click_at(world_pos):
 			get_viewport().set_input_as_handled()
 			return
-		player.set_move_target(world_pos.x)
+		# Don't steal clicks that land on HUD controls
+		if _is_over_blocking_hud(event.position):
+			return
+		player.set_move_target(world_pos)
 		get_viewport().set_input_as_handled()
+
+
+func _is_over_blocking_hud(screen_pos: Vector2) -> bool:
+	if dialogue_panel != null and dialogue_panel.visible:
+		return true
+	if end_panel != null and end_panel.visible:
+		return true
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered == null:
+		return false
+	# Allow clicks through the full-screen Root (mouse filter ignore) and labels
+	if hovered is Button:
+		return true
+	return false
 
 
 func _try_click_at(world_pos: Vector2) -> bool:
@@ -112,7 +127,9 @@ func _try_click_at(world_pos: Vector2) -> bool:
 	params.position = world_pos
 	params.collide_with_areas = true
 	params.collide_with_bodies = true
-	var hits := space.intersect_point(params, 16)
+	# interact(4) + loot(8) + thief(16) + security uses npc layer — query all
+	params.collision_mask = 0xFFFFFFFF
+	var hits := space.intersect_point(params, 32)
 	for hit in hits:
 		var n: Object = hit.collider
 		if n is GamePowerUp:
@@ -129,16 +146,43 @@ func _try_click_at(world_pos: Vector2) -> bool:
 			return true
 		if n is Thief:
 			var thief := n as Thief
-			player.set_move_target(thief.global_position.x)
+			player.set_move_target(thief.global_position)
 			if player.global_position.distance_to(thief.global_position) < 90.0:
 				_recover_from_thief(thief)
 			return true
+	# Fallback: distance check in case physics misses Area2D
+	return _try_interact_at_point(world_pos)
+
+
+func _try_interact_at_point(world_pos: Vector2) -> bool:
+	var best_node: Node2D = null
+	var best_d := 48.0
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).can_talk():
+			var d := world_pos.distance_to((n as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				best_node = n
+	if best_node is GameNPC:
+		_show_dialogue(best_node as GameNPC)
+		return true
+	best_d = 40.0
+	best_node = null
+	for n in get_tree().get_nodes_in_group("loot"):
+		if n is LootItem:
+			var d := world_pos.distance_to((n as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				best_node = n
+	if best_node is LootItem:
+		_collect(best_node as LootItem)
+		return true
 	return false
 
 
 func _try_interact_nearest() -> void:
 	var best: GameNPC = null
-	var best_d := 90.0
+	var best_d := 100.0
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC and (n as GameNPC).can_talk():
 			var d := player.global_position.distance_to((n as Node2D).global_position)
@@ -151,8 +195,15 @@ func _try_interact_nearest() -> void:
 	for n in get_tree().get_nodes_in_group("loot"):
 		if n is LootItem:
 			var d := player.global_position.distance_to((n as Node2D).global_position)
-			if d < 70.0:
+			if d < 80.0:
 				_collect(n as LootItem)
+				return
+	for n in get_tree().get_nodes_in_group("powerup"):
+		if n is GamePowerUp:
+			var d := player.global_position.distance_to((n as Node2D).global_position)
+			if d < 80.0:
+				_activate_lawyer()
+				(n as Node).queue_free()
 				return
 
 
@@ -385,14 +436,17 @@ func _spawn_loot(at: Vector2, value: int, item_name: String) -> void:
 	var item: LootItem = scene.instantiate()
 	item.value = value
 	item.item_name = item_name
-	item.global_position = at + Vector2(randf_range(-30, 30), -20)
 	world.add_child(item)
+	item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
+	item.z_index = 6
+	item.input_pickable = true
 
 
 func _spawn_lawyer(at: Vector2) -> void:
 	var scene := preload("res://scenes/power_up.tscn")
 	var p: GamePowerUp = scene.instantiate()
 	p.global_position = at + Vector2(0, -50)
+	p.add_to_group("powerup")
 	world.add_child(p)
 	_flash("Lawyer dropped!", Color.PURPLE)
 
@@ -431,7 +485,7 @@ func _spawn_thieves(items: Array) -> void:
 	for i in count:
 		var scene := preload("res://scenes/thief.tscn")
 		var thief: Thief = scene.instantiate()
-		thief.global_position = Vector2(40 + i * 40, 980)
+		thief.global_position = player.global_position + Vector2(-120 - i * 40, -40)
 		world.add_child(thief)
 		thief.chase(items[i])
 
@@ -486,8 +540,9 @@ func _spawn_security_if_needed() -> void:
 	var scene := preload("res://scenes/npc.tscn")
 	var sec: GameNPC = scene.instantiate()
 	sec.kind = GameNPC.Kind.SECURITY
-	sec.global_position = Vector2(620, 980)
+	sec.global_position = player.global_position + Vector2(180, -80)
 	sec.add_to_group("security")
+	sec.add_to_group("npc")
 	world.add_child(sec)
 
 
@@ -499,10 +554,10 @@ func _update_security(delta: float) -> void:
 			var sec := n as GameNPC
 			if frozen or sec.is_frozen or player.is_invincible:
 				continue
-			var dx := player.global_position.x - sec.global_position.x
-			if absf(dx) > 8.0:
-				sec.global_position.x += signf(dx) * 120.0 * delta
-			if absf(dx) < 50.0 and absf(sec.global_position.y - player.global_position.y) < 100.0:
+			var to_player: Vector2 = player.global_position - sec.global_position
+			if to_player.length() > 8.0:
+				sec.global_position += to_player.normalized() * 120.0 * delta
+			if to_player.length() < 42.0:
 				if not sec.has_meta("hit_cd") or now > sec.get_meta("hit_cd"):
 					_apply_security_hit(20.0)
 					sec.set_meta("hit_cd", now + 1.4)

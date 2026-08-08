@@ -12,10 +12,10 @@ func chase(item: LootItem) -> void:
 
 func _physics_process(delta: float) -> void:
 	if stolen != null:
-		velocity = Vector2(220.0, 0.0)
+		velocity = Vector2(-180.0, -80.0)
 		move_and_slide()
-		stolen.global_position = global_position + Vector2(0, -40)
-		if global_position.x > 900.0:
+		stolen.global_position = global_position + Vector2(0, -24)
+		if global_position.x < -200.0 or global_position.y < -200.0:
 			queue_free()
 		return
 

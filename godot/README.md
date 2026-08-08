@@ -16,12 +16,16 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 
 Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
+## View
+
+Top-down **45° / isometric** placeholder floor (diamond tiles). Drop real tilesets into `assets/` later and swap the generated floor in `diner_level.gd`.
+
 ## Controls
 
 | Action | Input |
 |--------|--------|
-| Move | **A / D** or **← / →**, or **click** ground |
-| Interact / steal | **E** or **Space**, or **click** NPC / loot |
+| Move | **WASD** or arrows, or **click** ground |
+| Interact / steal | **E** / **Space**, or **click** NPC / loot |
 | Dialogue | Click a choice button |
 
 ## What's ported
