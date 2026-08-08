@@ -3,8 +3,7 @@
 **Platform:** Godot 4 · Desktop (Steam target)  
 **Camera:** Top-down 45° / isometric tiles (placeholder floor until art import)  
 **Status:** Reframe locked · Active build in `godot/`  
-**Project path:** `~/Desktop/Outrage_Odyssey_Project/godot`  
-**Legacy:** iOS / SpriteKit prototype kept under `Outrage_Odyssey_Project/` (Xcode) — not the main path anymore
+**Project path:** `~/Desktop/Outrage_Odyssey_Project/godot`
 
 ---
 
