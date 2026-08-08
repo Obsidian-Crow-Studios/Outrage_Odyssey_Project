@@ -69,3 +69,10 @@ Secrets.plist
 # Aseprite / art working files (keep exports; ignore editor backups)
 *.aseprite-brushes
 *~.aseprite
+
+# Godot
+godot/.godot/
+godot/**/*.translation
+godot/export_presets.cfg
+godot/.mono/
+godot/android/

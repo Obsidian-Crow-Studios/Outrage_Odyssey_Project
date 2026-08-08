@@ -1,8 +1,9 @@
 # Outrage Odyssey — Design One-Pager
 
-**Platform:** iOS · Swift · SpriteKit  
-**Status:** Reframe locked · Prototype: edit existing Desktop project  
-**Project path:** `~/Desktop/Outrage_Odyssey_Project`
+**Platform:** Godot 4 · Desktop (Steam target)  
+**Status:** Reframe locked · Active build in `godot/`  
+**Project path:** `~/Desktop/Outrage_Odyssey_Project/godot`  
+**Legacy:** iOS / SpriteKit prototype kept under `Outrage_Odyssey_Project/` (Xcode) — not the main path anymore
 
 ---
 
