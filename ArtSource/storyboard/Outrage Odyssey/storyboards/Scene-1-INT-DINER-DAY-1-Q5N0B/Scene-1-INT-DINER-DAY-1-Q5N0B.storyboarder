@@ -1,0 +1,45 @@
+{
+  "version": "2.1.0",
+  "aspectRatio": "1.7777777777777777",
+  "fps": 24,
+  "defaultBoardTiming": 2000,
+  "boards": [
+    {
+      "uid": "94ULY",
+      "url": "board-1-94ULY.png",
+      "newShot": false,
+      "lastEdited": 1786228396495,
+      "layers": {
+        "reference": {
+          "url": "board-1-94ULY-reference.png",
+          "opacity": 0.75
+        },
+        "shot-generator": {
+          "url": "board-1-94ULY-shot-generator.png",
+          "opacity": 0.75
+        },
+        "fill": {
+          "url": "board-1-94ULY-fill.png"
+        },
+        "tone": {
+          "url": "board-1-94ULY-tone.png"
+        },
+        "pencil": {
+          "url": "board-1-94ULY-pencil.png"
+        },
+        "ink": {
+          "url": "board-1-94ULY-ink.png"
+        },
+        "notes": {
+          "url": "board-1-94ULY-notes.png"
+        }
+      },
+      "number": 1,
+      "shot": "1A",
+      "time": 0,
+      "duration": "53600",
+      "notes": "INT. DINER - DAY\nundefined",
+      "lineMileage": 5348.495390694768
+    }
+  ]
+}
