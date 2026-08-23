@@ -6,8 +6,8 @@ const WALK_FPS := 10.0
 const TARGET_PORTRAIT_H := 72.0
 const PIXEL_SCALE := 3
 
-## Pass 2 filenames (SW/SE/NE/NW). Missing files fall back to Pass 1 portraits
-## as TEMP only — those are not the diner / ship look.
+## Approved Jada camera: top-down 45° iso diagonals (SW/SE/NE/NW).
+## Idle + walk come from jada-iso-pass1 slices. Old portraits are pose fallback only.
 const FRAME_DIR := "res://assets/jada/"
 const IDLE_FILES := {
 	"sw": "idle_sw.png",
@@ -134,7 +134,7 @@ func _refresh_sprite(moving: bool) -> void:
 	if tex == null:
 		return
 	sprite.texture = tex
-	# TEMP Pass 1 portraits only: mirror so WASD still reads. Never flip Pass 2 frames.
+	# Approved iso frames already have all 4 dirs. Only mirror leftover portraits.
 	sprite.flip_h = used_temp and (facing == "sw" or facing == "nw")
 	_apply_scale(tex)
 
@@ -166,6 +166,8 @@ func _apply_scale(tex: Texture2D) -> void:
 	var tex_size := tex.get_size()
 	if tex_size.y <= 96.0:
 		sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+		sprite.offset = Vector2(0.0, -tex_size.y * 0.42)
 	else:
 		var scale_factor := TARGET_PORTRAIT_H / tex_size.y
 		sprite.scale = Vector2(scale_factor, scale_factor)
+		sprite.offset = Vector2(0.0, -28.0)

@@ -24,13 +24,21 @@ Rebuild / re-slice: `python3 tools/build_diner_iso_tiles.py`
 Imported under `godot/assets/tiles/` as PNG, nearest-neighbor
 (`project.godot` `textures/canvas_textures/default_texture_filter=0`).
 
+## Jada — approved camera
+
+`ArtSource/Jada/jada-iso-pass1.png` — top-down 45°, SW/SE/NE/NW. **This** sheet, not the rejected JPGs.
+
+| Grid | Source | Sliced files |
+|------|--------|--------------|
+| 4 cols × 5 rows | 1536×1024 | cols SE, SW, NW, NE |
+| Row 0 idle | → 48×64 | `idle_{se,sw,nw,ne}.png` |
+| Rows 1–4 walk | → 48×64 | `walk_{dir}_0..3.png` |
+
+`python3 tools/slice_jada_iso.py`  
+Old `Jada_*.png` portraits = pose fallback only (point / angry / live / glam / hurt).
+
 ## Hold
 
-- **Jada:** do not wire as final. Pass 1 portraits in `godot/assets/jada/` are TEMP only.
-- **Furniture:** not approved. Diner enclosure is walls + doorway + two floor types only.
-- Attached Pass 1 JPG sheets (`jada-sheet.jpg`, old ortho tileset) are **not approved**.
-
-## Incoming
-
-Full Jada 4-dir sheet in Pass 2 language (SW/SE/NE/NW, diamond under each sprite).
-Then furniture (same iso).
+- **Furniture:** not approved.
+- Old diner JPG tiles are not final; floor/wall regen is coming. Keep TileMap scaffolding.
+- Rejected Jada JPGs stay unused.

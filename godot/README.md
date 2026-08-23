@@ -18,7 +18,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Diner floor+walls are the shipped iso tileset (TileMapLayer + wall sprites). Furniture is not placed. Jada hooks can swap Pass 2 frames; Pass 1 portraits are TEMP only. See `../ArtSource/ART_PIPELINE.md`.
+**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Jada idle/walk use the approved iso sheet (`idle_*` / `walk_*`). Old portraits are pose fallback only. Diner TileMap stays; floor/wall regen is next. See `../ArtSource/ART_PIPELINE.md`.
 
 ## Controls
 
@@ -35,7 +35,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 - Steal / drop / thieves / recover
 - Call Lawyer power-up
 - Diner Level 1 objectives + win/lose
-- Jada pose hooks (idle 4-dir SW/SE/NE/NW, walk, point / angry / live / glam) — Pass 1 portraits are TEMP
+- Jada idle 4-dir + walk (approved iso sheet); portraits only for missing poses
 
 ## Layout
 
