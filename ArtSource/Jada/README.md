@@ -1,10 +1,23 @@
-# jada-iso-pass1.png
+# Approved Jada (Pass 2)
 
-Art Director **approved** Jada camera: top-down 45°, iso diagonals SW/SE/NE/NW.
+Art Director wire. Diamond footprint, 45° / 2:1 iso. **These two sheets only.**
 
-- Source: 1536×1024, **4 columns × 5 rows**
-- Cols L→R: SE, SW, NW, NE
-- Row 0: idle · Rows 1–4: walk frames 0–3
-- Slice: `python3 tools/slice_jada_iso.py` → `godot/assets/jada/idle_*.png`, `walk_*_*.png`
+## `jada-pass2-4dir.png` — 2×4, 1536×1024
 
-Not the earlier rejected Jada JPGs. Old portraits stay as pose fallback only.
+| Cell | Use |
+|------|-----|
+| Top row L→R | Idle **SW, NW, SE, NE** |
+| Bottom col 0 | Walk **SW** (1 frame) |
+| Bottom col 1 | Walk **SE** (1 frame) |
+| Bottom col 2–3 | **IGNORE** (front repeats) |
+
+## `jada-walk-ne-nw.png` — 2×4, 1536×1024
+
+| Row | Use |
+|-----|-----|
+| Top | Walk **NE** frames 0–3 |
+| Bottom | Walk **NW** frames 0–3 |
+
+Slice: `python3 tools/slice_jada_pass2.py` → `godot/assets/jada/`
+
+Do not flatten to Pass 1 or old portraits. Portraits are pose fallback only.

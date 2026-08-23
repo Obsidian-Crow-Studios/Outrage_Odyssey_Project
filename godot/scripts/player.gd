@@ -6,8 +6,8 @@ const WALK_FPS := 10.0
 const TARGET_PORTRAIT_H := 72.0
 const PIXEL_SCALE := 3
 
-## Approved Jada camera: top-down 45° iso diagonals (SW/SE/NE/NW).
-## Idle + walk come from jada-iso-pass1 slices. Old portraits are pose fallback only.
+## Pass 2 approved Jada: diamond footprint, 45° / 2:1 iso (SW/SE/NE/NW).
+## Idle 4-dir + walk from jada-pass2-4dir / jada-walk-ne-nw. Portraits = poses only.
 const FRAME_DIR := "res://assets/jada/"
 const IDLE_FILES := {
 	"sw": "idle_sw.png",
@@ -16,8 +16,8 @@ const IDLE_FILES := {
 	"nw": "idle_nw.png",
 }
 const WALK_FILES := {
-	"sw": ["walk_sw_0.png", "walk_sw_1.png", "walk_sw_2.png", "walk_sw_3.png"],
-	"se": ["walk_se_0.png", "walk_se_1.png", "walk_se_2.png", "walk_se_3.png"],
+	"sw": ["walk_sw_0.png"],
+	"se": ["walk_se_0.png"],
 	"ne": ["walk_ne_0.png", "walk_ne_1.png", "walk_ne_2.png", "walk_ne_3.png"],
 	"nw": ["walk_nw_0.png", "walk_nw_1.png", "walk_nw_2.png", "walk_nw_3.png"],
 }
@@ -145,9 +145,9 @@ func _idle_texture(dir: String) -> Texture2D:
 
 func _walk_texture(dir: String, frame: int) -> Texture2D:
 	var files: Array = WALK_FILES.get(dir, [])
-	if frame < 0 or frame >= files.size():
+	if files.is_empty():
 		return null
-	return _load_frame(str(files[frame]))
+	return _load_frame(str(files[frame % files.size()]))
 
 
 func _load_frame(filename: String) -> Texture2D:
