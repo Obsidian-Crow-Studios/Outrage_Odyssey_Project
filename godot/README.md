@@ -20,6 +20,8 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 **Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk SW/SE/NE/NW. Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). See `../ArtSource/ART_PIPELINE.md`.
 
+SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
+
 ## Controls
 
 | Action | Input |

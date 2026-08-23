@@ -58,3 +58,8 @@ SW twins via `flip_h`. Diner stays playable (aisle + door kept clear).
 ## Kit
 
 Floors/walls + intact furniture + broken outburst set + Jada Pass 2 (idle 4-dir, walk SW/SE + NE/NW). Do not flatten Jada.
+
+## Audio
+
+Diner SFX one-shots: `godot/assets/sfx/sfx_*.wav` on Jeremias's Mac (not generated here).
+`GameAudio` autoload wires `AudioStreamPlayer` one-shots to those exact filenames. Missing files are silent.

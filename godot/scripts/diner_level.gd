@@ -229,6 +229,7 @@ func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
 
 func _destroy_props() -> void:
 	# Jada Outburst: 1:1 texture swaps + a few extra smash props. Keep the diner playable.
+	var smashed := false
 	for n in get_tree().get_nodes_in_group("prop"):
 		if not (n is Sprite2D):
 			continue
@@ -249,13 +250,17 @@ func _destroy_props() -> void:
 		spr.set_meta("tile_id", broken_id)
 		spr.set_meta("swapped", true)
 		gain_clout(15, "chaos clip")
-	_scatter_outburst_extras()
+		smashed = true
+	if _scatter_outburst_extras() > 0:
+		smashed = true
+	if smashed:
+		GameAudio.play("outburst_smash")
 
 
-func _scatter_outburst_extras() -> void:
+func _scatter_outburst_extras() -> int:
 	var props := world.get_node_or_null("Props") as Node2D
 	if props == null:
-		return
+		return 0
 	var cell := _world_to_cell(world.to_local(player.global_position))
 	var pool: Array = EXTRA_OUTBURST.duplicate()
 	pool.shuffle()
@@ -280,6 +285,7 @@ func _scatter_outburst_extras() -> void:
 			spr.set_meta("outburst_extra", true)
 			gain_clout(15, "chaos clip")
 			spawned += 1
+	return spawned
 
 
 func _can_scatter_at(gx: int, gy: int) -> bool:
