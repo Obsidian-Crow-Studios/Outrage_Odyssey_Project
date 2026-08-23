@@ -42,6 +42,19 @@ Old portraits = pose fallback only. Do not flatten to Pass 1.
 `python3 tools/slice_diner_furniture.py` → `godot/assets/props/`.
 SW twins via `flip_h`. Empty table and condiment table stay separate.
 
+## Broken furniture — Jada Outburst (Heat 100)
+
+`ArtSource/tilesets/diner-iso-furniture-broken.png` (3 rows, SE-biased).
+`python3 tools/slice_diner_furniture_broken.py` → `godot/assets/props/`.
+
+1:1 in-place swaps (same diamond; debris stays inside the cell):
+torn booths, cracked standing table, cracked L/short counters, hatch, register-on-block, small block.
+
+Not 1:1 — spawn as extra outburst props (do not replace the intact cell):
+toppled table, fallen chair, snapped stool, shattered glass, spilled plate/cup, flat menu, dumped plant.
+
+SW twins via `flip_h`. Diner stays playable (aisle + door kept clear).
+
 ## Kit
 
-Floors/walls + furniture + Jada Pass 2 (idle 4-dir, walk SW/SE + NE/NW). Do not flatten Jada.
+Floors/walls + intact furniture + broken outburst set + Jada Pass 2 (idle 4-dir, walk SW/SE + NE/NW). Do not flatten Jada.

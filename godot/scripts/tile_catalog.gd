@@ -33,6 +33,24 @@ const FILES := {
 	"cup": ["cup.png"],
 	"menu_sign": ["menu_sign.png"],
 	"plant": ["plant.png"],
+	# 1:1 outburst swaps (same diamond as intact counterparts).
+	"booth_double_broken": ["booth_double_broken.png"],
+	"booth_single_broken": ["booth_single_broken.png"],
+	"table_cracked": ["table_cracked.png"],
+	"counter_l_broken": ["counter_l_broken.png"],
+	"counter_broken": ["counter_broken.png"],
+	"register_broken": ["register_broken.png"],
+	"hatch_broken": ["hatch_broken.png"],
+	"block_broken": ["block_broken.png"],
+	# Extra outburst scatter — new silhouettes, do not replace intact cells.
+	"table_toppled": ["table_toppled.png"],
+	"chair_fallen": ["chair_fallen.png"],
+	"stool_snapped": ["stool_snapped.png"],
+	"glass_shatter": ["glass_shatter.png"],
+	"plate_spill": ["plate_spill.png"],
+	"cup_spill": ["cup_spill.png"],
+	"menu_flat": ["menu_flat.png"],
+	"plant_dumped": ["plant_dumped.png"],
 }
 
 

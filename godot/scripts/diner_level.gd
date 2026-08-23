@@ -1,11 +1,35 @@
 extends LevelBase
 
-## Pass 2 diner kit: floors/walls + approved furniture + Jada (unchanged).
+## Pass 2 diner kit: floors/walls + intact furniture + broken outburst + Jada.
 
 const FLOOR_W := 12
 const FLOOR_H := 12
 const DOOR_X := 5
 const WINDOW_X := 3
+
+# Same diamond as intact tiles. Debris must stay inside that cell.
+const SWAP_1TO1 := {
+	"booth_double_se": "booth_double_broken",
+	"booth_single_se": "booth_single_broken",
+	"table_empty": "table_cracked",
+	"table_condiments": "table_cracked",
+	"counter_l_se": "counter_l_broken",
+	"counter_se": "counter_broken",
+	"register": "register_broken",
+	"hatch_se": "hatch_broken",
+}
+
+# New silhouettes — spawn as extras. Do not replace the intact cell.
+const EXTRA_OUTBURST := [
+	"table_toppled",
+	"chair_fallen",
+	"stool_snapped",
+	"glass_shatter",
+	"plate_spill",
+	"cup_spill",
+	"menu_flat",
+	"plant_dumped",
+]
 
 
 func _ready() -> void:
@@ -178,22 +202,103 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) 
 	parent.add_child(sprite)
 
 
-func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, z: int, extra := Vector2.ZERO) -> void:
+func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, z: int, extra := Vector2.ZERO) -> Sprite2D:
 	var tex := TileCatalog.texture(tile_id)
 	if tex == null:
-		return
+		return null
 	var sprite := Sprite2D.new()
 	sprite.texture = tex
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.flip_h = flip
-	var h := tex.get_height()
-	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+	_apply_footprint_offset(sprite, tex)
 	sprite.position = _cell_world(gx, gy) + extra
 	sprite.z_index = z
 	sprite.y_sort_enabled = true
 	sprite.add_to_group("prop")
+	sprite.set_meta("tile_id", tile_id)
+	sprite.set_meta("flip", flip)
 	parent.add_child(sprite)
+	return sprite
+
+
+func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
+	var h := tex.get_height()
+	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+
+
+func _destroy_props() -> void:
+	# Jada Outburst: 1:1 texture swaps + a few extra smash props. Keep the diner playable.
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if bool(spr.get_meta("outburst_extra", false)):
+			continue
+		if bool(spr.get_meta("swapped", false)):
+			continue
+		var tile_id := str(spr.get_meta("tile_id", ""))
+		if not SWAP_1TO1.has(tile_id):
+			continue
+		var broken_id: String = SWAP_1TO1[tile_id]
+		var tex := TileCatalog.texture(broken_id)
+		if tex == null:
+			continue
+		spr.texture = tex
+		_apply_footprint_offset(spr, tex)
+		spr.set_meta("tile_id", broken_id)
+		spr.set_meta("swapped", true)
+		gain_clout(15, "chaos clip")
+	_scatter_outburst_extras()
+
+
+func _scatter_outburst_extras() -> void:
+	var props := world.get_node_or_null("Props") as Node2D
+	if props == null:
+		return
+	var cell := _world_to_cell(world.to_local(player.global_position))
+	var pool: Array = EXTRA_OUTBURST.duplicate()
+	pool.shuffle()
+	var offsets: Array[Vector2i] = [
+		Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-2, 1), Vector2i(2, -1),
+	]
+	var spawned := 0
+	for off in offsets:
+		if spawned >= 5 or pool.is_empty():
+			break
+		var gx: int = cell.x + off.x
+		var gy: int = cell.y + off.y
+		if not _can_scatter_at(gx, gy):
+			continue
+		var extra_id: String = str(pool.pop_front())
+		if not TileCatalog.has_tile(extra_id):
+			continue
+		# SE art; flip on the SW / right side of the room like door/window.
+		var spr := _place_prop(props, extra_id, gx, gy, gx >= int(FLOOR_W / 2.0), 5)
+		if spr:
+			spr.set_meta("outburst_extra", true)
+			gain_clout(15, "chaos clip")
+			spawned += 1
+
+
+func _can_scatter_at(gx: int, gy: int) -> bool:
+	if gx <= 0 or gy <= 0 or gx >= FLOOR_W - 1 or gy >= FLOOR_H - 1:
+		return false
+	# Keep the door aisle and service lane clear.
+	if gx == DOOR_X or gy == 4:
+		return false
+	return true
+
+
+func _world_to_cell(local_pos: Vector2) -> Vector2i:
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer and layer.tile_set:
+		return layer.local_to_map(local_pos)
+	# Inverse of IsoHelper.grid_to_world.
+	var gx := int(round((local_pos.x / (IsoHelper.TILE_W * 0.5) + local_pos.y / (IsoHelper.TILE_H * 0.5)) * 0.5))
+	var gy := int(round((local_pos.y / (IsoHelper.TILE_H * 0.5) - local_pos.x / (IsoHelper.TILE_W * 0.5)) * 0.5))
+	return Vector2i(gx, gy)
 
 
 func _spawn_cast() -> void:
