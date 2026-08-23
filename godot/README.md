@@ -2,6 +2,18 @@
 
 Desktop / Steam-ready port of the SpriteKit prototype. **This is the active project.**
 
+## Playable slice (F5)
+
+1. Open this `godot/` folder in Godot 4
+2. Press **F5** → main menu
+3. **Start — Diner** → Episode 1
+
+Jada is Pass 2 (idle 4-dir + walk SW/SE/NE/NW). Floors, walls, and intact furniture are in. Outburst (Heat 100) swaps 1:1 broken pieces and scatters extra debris.
+
+SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (they live on Jeremias's Mac and are not in git). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
+
+Do not start episodes 2–10 from this slice.
+
 ## Requirements
 
 - [Godot 4.3+](https://godotengine.org/download) (4.x Standard or .NET — Standard is fine)
