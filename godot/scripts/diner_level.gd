@@ -1,7 +1,6 @@
 extends LevelBase
 
-## Diner enclosure from shipped Pass 2 floors + iso walls.
-## Furniture is not approved — no booths/tables. Jada stays TEMP.
+## Pass 2 diner kit: floors/walls + approved furniture + Jada (unchanged).
 
 const FLOOR_W := 12
 const FLOOR_H := 12
@@ -34,6 +33,7 @@ func _build_diner() -> void:
 		_build_polygon_floor()
 
 	_place_enclosure()
+	_place_furniture()
 	_spawn_cast()
 
 
@@ -120,6 +120,46 @@ func _place_enclosure() -> void:
 	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true)
 
 
+func _place_furniture() -> void:
+	var props := world.get_node_or_null("Props") as Node2D
+	if props == null:
+		return
+
+	# Service counter along the back (SE). Hatch + register as separate modules.
+	_place_prop(props, "counter_l_se", 2, 2, false, 4)
+	_place_prop(props, "counter_se", 4, 2, false, 4)
+	_place_prop(props, "register", 7, 2, false, 4)
+	_place_prop(props, "hatch_se", 9, 1, false, 4)
+	_place_prop(props, "stool", 4, 3, false, 5)
+	_place_prop(props, "stool", 6, 3, false, 5)
+
+	# Left booth (SE) + empty table; small props placed separately.
+	_place_prop(props, "booth_double_se", 2, 6, false, 4)
+	_place_prop(props, "table_empty", 3, 7, false, 4)
+	_place_prop(props, "chair_se", 4, 7, false, 5)
+	_place_prop(props, "plate", 3, 7, false, 6, Vector2(-4, -10))
+	_place_prop(props, "glass", 3, 7, false, 6, Vector2(8, -6))
+
+	# Right booth (SW twin via flip) + condiment table (not baked onto empties).
+	_place_prop(props, "booth_double_se", 9, 6, true, 4)
+	_place_prop(props, "table_condiments", 8, 7, true, 4)
+	_place_prop(props, "chair_se", 8, 8, true, 5)
+
+	# Center 2-top: empty table + chairs; cup as its own piece.
+	_place_prop(props, "table_empty", 6, 6, false, 4)
+	_place_prop(props, "chair_se", 6, 7, false, 5)
+	_place_prop(props, "chair_se", 7, 6, true, 5)
+	_place_prop(props, "cup", 6, 6, false, 6, Vector2(0, -8))
+
+	# Single booth + stool near the right wall.
+	_place_prop(props, "booth_single_se", 10, 4, true, 4)
+
+	# Decor
+	_place_prop(props, "trash", 10, 9, false, 4)
+	_place_prop(props, "plant", 1, 9, false, 4)
+	_place_prop(props, "menu_sign", 5, 11, false, 4)
+
+
 func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) -> void:
 	var tex := TileCatalog.texture(tile_id)
 	if tex == null:
@@ -135,6 +175,24 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) 
 	sprite.position = _cell_world(gx, gy)
 	sprite.z_index = 3
 	sprite.y_sort_enabled = true
+	parent.add_child(sprite)
+
+
+func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, z: int, extra := Vector2.ZERO) -> void:
+	var tex := TileCatalog.texture(tile_id)
+	if tex == null:
+		return
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.flip_h = flip
+	var h := tex.get_height()
+	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+	sprite.position = _cell_world(gx, gy) + extra
+	sprite.z_index = z
+	sprite.y_sort_enabled = true
+	sprite.add_to_group("prop")
 	parent.add_child(sprite)
 
 

@@ -1,10 +1,9 @@
 class_name TileCatalog
 extends RefCounted
 
-## Pass 2 diner tiles. Floors + walls are shipped.
-## Furniture ids stay for later — do not place them until approved.
+## Pass 2 diner kit: floors/walls in tiles/, furniture in props/.
 
-const TILE_DIR := "res://assets/tiles/"
+const SEARCH_DIRS := ["res://assets/tiles/", "res://assets/props/"]
 
 const FILES := {
 	"floor_a": ["floor_a.png", "temp_floor_a.png"],
@@ -18,24 +17,34 @@ const FILES := {
 	"wall_corner_out": ["wall_corner_out.png"],
 	"door_se": ["door_se.png"],
 	"window_se": ["window_se.png"],
-	# Not approved — catalog only, diner must not place these yet.
-	"booth_left": ["booth_left.png"],
-	"booth_right": ["booth_right.png"],
-	"booth_table": ["booth_table.png"],
-	"table": ["table.png"],
-	"chair": ["chair.png"],
-	"counter": ["counter.png"],
+	"booth_double_se": ["booth_double_se.png"],
+	"booth_single_se": ["booth_single_se.png"],
+	"table_empty": ["table_empty.png"],
+	"table_condiments": ["table_condiments.png"],
+	"chair_se": ["chair_se.png"],
+	"stool": ["stool.png"],
+	"counter_l_se": ["counter_l_se.png"],
+	"counter_se": ["counter_se.png"],
 	"register": ["register.png"],
+	"hatch_se": ["hatch_se.png"],
+	"trash": ["trash.png"],
+	"glass": ["glass.png"],
+	"plate": ["plate.png"],
+	"cup": ["cup.png"],
+	"menu_sign": ["menu_sign.png"],
+	"plant": ["plant.png"],
 }
 
 
 static func texture(tile_id: String) -> Texture2D:
-	for filename in FILES.get(tile_id, [tile_id + ".png"]):
-		var path := TILE_DIR + str(filename)
-		if ResourceLoader.exists(path):
-			var tex := load(path) as Texture2D
-			if tex:
-				return tex
+	var names: Array = FILES.get(tile_id, [tile_id + ".png"])
+	for folder in SEARCH_DIRS:
+		for filename in names:
+			var path := folder + str(filename)
+			if ResourceLoader.exists(path):
+				var tex := load(path) as Texture2D
+				if tex:
+					return tex
 	return null
 
 

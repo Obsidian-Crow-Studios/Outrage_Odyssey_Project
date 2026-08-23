@@ -18,7 +18,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Jada idle 4-dir + walk SW/SE/NE/NW from the approved Pass 2 sheets. Diner floors+walls stay. Old portraits are pose fallback only. See `../ArtSource/ART_PIPELINE.md`.
+**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk SW/SE/NE/NW. Diner floors, walls, and furniture (SE + flipped SW). See `../ArtSource/ART_PIPELINE.md`.
 
 ## Controls
 

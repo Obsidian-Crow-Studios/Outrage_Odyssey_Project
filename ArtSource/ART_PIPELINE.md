@@ -36,8 +36,12 @@ Two sheets only: `jada-pass2-4dir.png` + `jada-walk-ne-nw.png`.
 `python3 tools/slice_jada_pass2.py` → 48×64 PNGs, nearest-neighbor.  
 Old portraits = pose fallback only. Do not flatten to Pass 1.
 
-## Hold
+## Furniture — approved
 
-- **Furniture:** not approved.
-- Old diner JPG tiles are not final; floor/wall regen is coming. Keep TileMap scaffolding.
-- Rejected Jada JPGs stay unused.
+`ArtSource/tilesets/diner-iso-furniture.png` (3 rows, SE-biased).
+`python3 tools/slice_diner_furniture.py` → `godot/assets/props/`.
+SW twins via `flip_h`. Empty table and condiment table stay separate.
+
+## Kit
+
+Floors/walls + furniture + Jada Pass 2 (idle 4-dir, walk SW/SE + NE/NW). Do not flatten Jada.

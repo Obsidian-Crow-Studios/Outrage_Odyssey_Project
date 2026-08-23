@@ -1,20 +1,9 @@
-# Diner tiles
+# Diner tiles + props
 
-**Shipped (Pass 2):** floors + iso walls. 64×32 diamond footprint (`IsoHelper`).
-**Not approved:** furniture (booths / tables / counter). Do not place.
+**Shipped Pass 2 kit**
 
-| File | Role |
-|------|------|
-| `floor_a.png` | Orange checker |
-| `floor_b.png` | Cream checker |
-| `floor_dirty.png` | Cream + spill |
-| `floor_mat.png` | Green-border orange rug |
-| `floor_sidewalk.png` | Grey 2×2 |
-| `wall_sw.png` `wall_se.png` | Both wall axes |
-| `wall_corner_in.png` `wall_corner_out.png` | Inside / outside corner |
-| `door_se.png` `window_se.png` | SE only — flip_h for SW |
-| `temp_floor_*.png` | Unused fallback diamonds |
+- Floors/walls: `godot/assets/tiles/`
+- Furniture: `godot/assets/props/` from `diner-iso-furniture.png`
+- Jada: `godot/assets/jada/` Pass 2 sheets (do not flatten)
 
-Source sheet: `ArtSource/tilesets/diner-iso-walls-floors.png`
-Slice: floors **64×32**, walls **64×80** (48px rise + 32px footprint).
-Builder: `tools/build_diner_iso_tiles.py`
+SE furniture is flipped in-engine for SW. Empty table ≠ condiment table.

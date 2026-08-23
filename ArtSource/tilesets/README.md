@@ -1,10 +1,8 @@
-# diner-iso-walls-floors.png
+# Diner tilesets
 
-Pass 2 floors + walls (shipped). 2:1 diamond.
+- `diner-iso-walls-floors.png` — floors + walls (64×32 / 64×80)
+- `diner-iso-furniture.png` — SE furniture/props (3 rows, variable width)
 
-- Floors: 64×32, 5 tiles, 8px gap
-- Walls: 64×80, 6 tiles, 8px gap
-- Door / window: SE only (flip in engine for SW)
-- Furniture: not on this sheet / not approved
-
-Rebuild slices: `python3 tools/build_diner_iso_tiles.py`
+Rebuild: `python3 tools/build_diner_iso_tiles.py`  
+Furniture: `python3 tools/slice_diner_furniture.py` → `godot/assets/props/`  
+SW twins: flip in engine.
