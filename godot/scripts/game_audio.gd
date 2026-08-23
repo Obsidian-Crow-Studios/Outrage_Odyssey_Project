@@ -8,6 +8,24 @@ const MUSIC_DIR := "res://assets/music/"
 const LIVE_DUCK_DB := -6.0
 const LIVE_DUCK_HOLD := 2.4
 
+const BGM_TITLE := "bgm_title"
+const BGM_VENUE_DINER := "bgm_venue_01_diner"
+const BGM_RIVAL := "bgm_rival_midboss"
+const BGM_FINAL_BOSS := "bgm_final_boss"
+const BGM_ENDING := "bgm_ending"
+
+const VENUE_BEDS := {
+	1: BGM_VENUE_DINER,
+}
+
+const LOOP_BEDS := [
+	BGM_TITLE,
+	BGM_VENUE_DINER,
+	BGM_RIVAL,
+	BGM_FINAL_BOSS,
+	BGM_ENDING,
+]
+
 const SFX := {
 	"interact_slight": "sfx_interact_slight.wav",
 	"heat_tick": "sfx_heat_tick.wav",
@@ -21,9 +39,12 @@ const SFX := {
 }
 
 var _sfx: Dictionary = {}
+var _loop_cache: Dictionary = {}
 var music: AudioStreamPlayer
 var music_base_db := 0.0
 var _music_stem := ""
+var venue_stem := ""
+var _venue_under_rival := ""
 var _duck_tween: Tween
 
 
@@ -38,6 +59,8 @@ func _ready() -> void:
 	music.name = "Music"
 	music.add_to_group("bgm")
 	add_child(music)
+	for stem in LOOP_BEDS:
+		_loop_cache[stem] = _load_loop(MUSIC_DIR + stem + ".wav")
 
 
 func _load_oneshot(path: String) -> AudioStream:
@@ -68,13 +91,10 @@ func heat_tick() -> void:
 
 
 func play_bgm(stem: String) -> void:
-	var file := stem
-	if not file.ends_with(".wav"):
-		file += ".wav"
-	var id := file.get_basename()
+	var id := _stem_id(stem)
 	if _music_stem == id and music and music.playing:
 		return
-	var stream := _load_loop(MUSIC_DIR + file)
+	var stream := _loop_stream(id)
 	if stream == null or music == null:
 		return
 	if _duck_tween and _duck_tween.is_valid():
@@ -83,6 +103,58 @@ func play_bgm(stem: String) -> void:
 	music.stream = stream
 	music.volume_db = music_base_db
 	music.play()
+
+
+func play_venue(episode_id: int) -> void:
+	var stem := str(VENUE_BEDS.get(episode_id, ""))
+	if stem == "":
+		return
+	play_venue_bed(stem)
+
+
+func play_venue_bed(stem: String) -> void:
+	venue_stem = _stem_id(stem)
+	play_bgm(venue_stem)
+
+
+func enter_rival() -> void:
+	if _music_stem != BGM_RIVAL:
+		_venue_under_rival = venue_stem if venue_stem != "" else _music_stem
+	play_bgm(BGM_RIVAL)
+
+
+func exit_rival() -> void:
+	var restore := _venue_under_rival
+	if restore == "" or restore == BGM_RIVAL:
+		restore = venue_stem
+	if restore == "" or restore == BGM_RIVAL:
+		restore = BGM_VENUE_DINER
+	_venue_under_rival = ""
+	play_bgm(restore)
+
+
+func play_final_boss() -> void:
+	play_bgm(BGM_FINAL_BOSS)
+
+
+func play_ending() -> void:
+	play_bgm(BGM_ENDING)
+
+
+func _stem_id(stem: String) -> String:
+	var file := stem.get_file()
+	if file.ends_with(".wav"):
+		return file.get_basename()
+	return file
+
+
+func _loop_stream(stem: String) -> AudioStream:
+	var id := _stem_id(stem)
+	if _loop_cache.has(id) and _loop_cache[id] != null:
+		return _loop_cache[id] as AudioStream
+	var stream := _load_loop(MUSIC_DIR + id + ".wav")
+	_loop_cache[id] = stream
+	return stream
 
 
 func going_live() -> void:

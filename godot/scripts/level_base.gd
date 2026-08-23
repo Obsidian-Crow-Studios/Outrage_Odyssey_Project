@@ -611,6 +611,7 @@ func _win_level() -> void:
 	end_subtitle.text = "Clout: %d\nTrend Potential: High" % clout
 	end_panel.visible = true
 	GameAudio.play("win_venue_dominated")
+	GameAudio.play_ending()
 
 
 func _game_over() -> void:
@@ -623,6 +624,14 @@ func _game_over() -> void:
 	end_subtitle.text = "Security shut it down.\nClout: %d" % clout
 	end_panel.visible = true
 	GameAudio.play("lose_bit_ended")
+
+
+func start_rival_focus() -> void:
+	GameAudio.enter_rival()
+
+
+func defeat_rival() -> void:
+	GameAudio.exit_rival()
 
 
 func _flash(text: String, color: Color) -> void:

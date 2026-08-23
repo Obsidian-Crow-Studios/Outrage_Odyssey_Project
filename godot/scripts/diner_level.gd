@@ -34,7 +34,7 @@ const EXTRA_OUTBURST := [
 
 func _ready() -> void:
 	super._ready()
-	GameAudio.play_bgm("bgm_venue_01_diner")
+	GameAudio.play_venue(1)
 	_build_diner()
 	_flash("WASD move · click staff/loot · E interact", Color.WHITE)
 
