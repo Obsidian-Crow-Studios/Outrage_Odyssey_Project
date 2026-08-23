@@ -18,7 +18,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Floor is a TileMapLayer of TEMP 64×32 diamonds. Jada hooks swap Pass 2 frames (`idle_{sw,se,ne,nw}`, `walk_*`, `pose_*`) and fall back to Pass 1 portraits as TEMP only. Do not flatten to Pass 1 3/4. See `../ArtSource/ART_PIPELINE.md`.
+**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Diner floor+walls are the shipped iso tileset (TileMapLayer + wall sprites). Furniture is not placed. Jada hooks can swap Pass 2 frames; Pass 1 portraits are TEMP only. See `../ArtSource/ART_PIPELINE.md`.
 
 ## Controls
 

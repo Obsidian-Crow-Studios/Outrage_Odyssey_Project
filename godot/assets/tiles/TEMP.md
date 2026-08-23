@@ -1,10 +1,20 @@
-# TEMP — diner tiles
+# Diner tiles
 
-**Pass 2 camera lock:** 64×32 diamond footprint, 45° / 2:1 iso TileMap.
+**Shipped (Pass 2):** floors + iso walls. 64×32 diamond footprint (`IsoHelper`).
+**Not approved:** furniture (booths / tables / counter). Do not place.
 
-`temp_floor_a.png` / `temp_floor_b.png` are the same two `IsoHelper` diamond
-colors, as PNG + nearest-neighbor. They are **not** final art.
+| File | Role |
+|------|------|
+| `floor_a.png` | Orange checker |
+| `floor_b.png` | Cream checker |
+| `floor_dirty.png` | Cream + spill |
+| `floor_mat.png` | Green-border orange rug |
+| `floor_sidewalk.png` | Grey 2×2 |
+| `wall_sw.png` `wall_se.png` | Both wall axes |
+| `wall_corner_in.png` `wall_corner_out.png` | Inside / outside corner |
+| `door_se.png` `window_se.png` | SE only — flip_h for SW |
+| `temp_floor_*.png` | Unused fallback diamonds |
 
-Pass 1 tileset JPGs (ortho walls, HD props) must **not** be imported as the
-ship look. When approved Pass 2 tiles arrive, drop them here under the names
-in `scripts/tile_catalog.gd` (`floor_a.png`, `wall_center.png`, `booth_table.png`, …).
+Source sheet: `ArtSource/tilesets/diner-iso-walls-floors.png`
+Slice: floors **64×32**, walls **64×80** (48px rise + 32px footprint).
+Builder: `tools/build_diner_iso_tiles.py`

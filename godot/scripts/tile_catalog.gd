@@ -1,35 +1,31 @@
 class_name TileCatalog
 extends RefCounted
 
-## Drop-in tile paths. Pass 2 (2:1 diamond) sheets replace TEMP bitmaps.
-## Prefer an unprefixed name (floor_a.png) when the approved tile exists.
-## Do not import Pass 1 ortho/HD tiles as the ship look.
+## Pass 2 diner tiles. Floors + walls are shipped.
+## Furniture ids stay for later — do not place them until approved.
 
 const TILE_DIR := "res://assets/tiles/"
 
-## Logical tile id -> filenames to try, first hit wins.
 const FILES := {
 	"floor_a": ["floor_a.png", "temp_floor_a.png"],
 	"floor_b": ["floor_b.png", "temp_floor_b.png"],
 	"floor_dirty": ["floor_dirty.png"],
 	"floor_mat": ["floor_mat.png"],
 	"floor_sidewalk": ["floor_sidewalk.png"],
-	"wall_center": ["wall_center.png"],
-	"wall_left": ["wall_left.png"],
-	"wall_right": ["wall_right.png"],
-	"door": ["door.png"],
-	"window": ["window.png"],
+	"wall_sw": ["wall_sw.png"],
+	"wall_se": ["wall_se.png"],
+	"wall_corner_in": ["wall_corner_in.png"],
+	"wall_corner_out": ["wall_corner_out.png"],
+	"door_se": ["door_se.png"],
+	"window_se": ["window_se.png"],
+	# Not approved — catalog only, diner must not place these yet.
 	"booth_left": ["booth_left.png"],
 	"booth_right": ["booth_right.png"],
 	"booth_table": ["booth_table.png"],
 	"table": ["table.png"],
 	"chair": ["chair.png"],
 	"counter": ["counter.png"],
-	"counter_end": ["counter_end.png"],
 	"register": ["register.png"],
-	"stool": ["stool.png"],
-	"plant": ["plant.png"],
-	"open_sign": ["open_sign.png"],
 }
 
 

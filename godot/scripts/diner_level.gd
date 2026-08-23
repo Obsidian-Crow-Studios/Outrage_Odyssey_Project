@@ -1,11 +1,12 @@
 extends LevelBase
 
-## Pass 2 camera lock (2:1 diamond TileMap). Bitmaps here are TEMP stand-ins.
-## Pass 1 3/4 sheets are not the diner look — wait for Pass 2 tiles / Jada.
+## Diner enclosure from shipped Pass 2 floors + iso walls.
+## Furniture is not approved — no booths/tables. Jada stays TEMP.
 
 const FLOOR_W := 12
 const FLOOR_H := 12
 const DOOR_X := 5
+const WINDOW_X := 3
 
 
 func _ready() -> void:
@@ -15,7 +16,7 @@ func _ready() -> void:
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
 	if banner:
-		banner.text = "Diner — Level 1 (TEMP tiles)"
+		banner.text = "Diner — Level 1"
 		banner.visible = true
 		var tw := create_tween()
 		tw.tween_interval(5.0)
@@ -32,7 +33,7 @@ func _build_diner() -> void:
 	else:
 		_build_polygon_floor()
 
-	_place_structure()
+	_place_enclosure()
 	_spawn_cast()
 
 
@@ -44,12 +45,15 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
-			var src_id := 0 if (gx + gy) % 2 == 0 else mini(1, tileset.get_source_count() - 1)
-			if gx == DOOR_X and gy == FLOOR_H - 1 and TileCatalog.has_tile("floor_mat"):
-				# Mat sits as a prop so the floor cell stays a diamond.
-				layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
-			else:
-				layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
+			var aisle := gx == DOOR_X or gy == 4
+			var src_id := 1 if aisle and tileset.get_source_count() > 1 else 0
+			if src_id >= tileset.get_source_count():
+				src_id = 0
+			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
+	# Sidewalk just outside the entrance (toward camera).
+	if TileCatalog.has_tile("floor_sidewalk") and tileset.get_source_count() > 2:
+		for gx in range(DOOR_X - 1, DOOR_X + 2):
+			layer.set_cell(Vector2i(gx, FLOOR_H), 2, Vector2i(0, 0))
 	return true
 
 
@@ -59,7 +63,7 @@ func _make_iso_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var ids := ["floor_a", "floor_b"]
+	var ids := ["floor_a", "floor_b", "floor_sidewalk"]
 	for i in ids.size():
 		var tex := TileCatalog.texture(ids[i])
 		if tex == null:
@@ -84,7 +88,7 @@ func _build_polygon_floor() -> void:
 			floor_root.add_child(tile)
 
 
-func _place_structure() -> void:
+func _place_enclosure() -> void:
 	var props := world.get_node_or_null("Props") as Node2D
 	if props == null:
 		props = Node2D.new()
@@ -92,53 +96,46 @@ func _place_structure() -> void:
 		props.y_sort_enabled = true
 		world.add_child(props)
 
-	# Perimeter wall slots. Entrance is toward camera (high gy).
-	for gx in FLOOR_W:
-		if gx == DOOR_X:
-			_place_prop(props, "door", gx, 0, 3, Color(0.28, 0.18, 0.12))
+	# Back wall (SE faces) + inside corners. Door is on the camera-facing wall.
+	_place_wall(props, "wall_corner_in", 0, 0, false)
+	_place_wall(props, "wall_corner_in", FLOOR_W - 1, 0, true)
+	for gx in range(1, FLOOR_W - 1):
+		if gx == WINDOW_X:
+			_place_wall(props, "window_se", gx, 0, false)
 		else:
-			_place_prop(props, "wall_center", gx, 0, 3, Color(0.32, 0.24, 0.18))
+			_place_wall(props, "wall_se", gx, 0, false)
+
+	# Side walls (SW faces).
 	for gy in range(1, FLOOR_H):
-		_place_prop(props, "wall_left", 0, gy, 3, Color(0.32, 0.24, 0.18))
-		_place_prop(props, "wall_right", FLOOR_W - 1, gy, 3, Color(0.32, 0.24, 0.18))
+		_place_wall(props, "wall_sw", 0, gy, false)
+		_place_wall(props, "wall_sw", FLOOR_W - 1, gy, false)
 
-	# Service counter along the back wall, door-aligned gap kept clear.
-	for gx in range(2, 10):
-		var id := "counter_end" if gx == 2 or gx == 9 else "counter"
-		_place_prop(props, id, gx, 2, 2, Color(0.35, 0.22, 0.14))
-	_place_prop(props, "register", 8, 2, 4, Color(0.42, 0.42, 0.45))
-
-	# Booths: seat / table / seat clusters down the aisle.
-	for i in 3:
-		var bx := 3 + i * 3
-		_place_prop(props, "booth_left", bx, 6, 2, Color(0.55, 0.16, 0.16))
-		_place_prop(props, "booth_table", bx + 1, 6, 2, Color(0.4, 0.25, 0.12))
-		_place_prop(props, "booth_right", bx + 1, 7, 2, Color(0.55, 0.16, 0.16))
-
-	_place_prop(props, "floor_mat", DOOR_X, FLOOR_H - 1, 1, Color(0.28, 0.18, 0.10))
+	# Front wall toward camera: SE faces, doorway at DOOR_X (SE tile).
+	for gx in range(1, FLOOR_W - 1):
+		if gx == DOOR_X:
+			_place_wall(props, "door_se", gx, FLOOR_H - 1, false)
+		else:
+			_place_wall(props, "wall_se", gx, FLOOR_H - 1, false)
+	_place_wall(props, "wall_corner_out", 0, FLOOR_H - 1, false)
+	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true)
 
 
-func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, z: int, fallback: Color) -> void:
-	var pos := _cell_world(gx, gy)
+func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) -> void:
 	var tex := TileCatalog.texture(tile_id)
-	if tex:
-		var sprite := Sprite2D.new()
-		sprite.texture = tex
-		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sprite.position = pos
-		sprite.z_index = z
-		sprite.centered = true
-		# Pixel tiles stay chunky; larger TEMP sheets are left at native size.
-		if tex.get_size().y <= 96.0:
-			sprite.scale = Vector2(2, 2)
-		sprite.add_to_group("prop")
-		parent.add_child(sprite)
+	if tex == null:
 		return
-	var diamond := IsoHelper.make_diamond(fallback, 56, 28)
-	diamond.position = pos
-	diamond.z_index = z
-	diamond.add_to_group("prop")
-	parent.add_child(diamond)
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.flip_h = flip
+	# Footprint diamond sits in the bottom TILE_H of the wall canvas.
+	var h := tex.get_height()
+	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+	sprite.position = _cell_world(gx, gy)
+	sprite.z_index = 3
+	sprite.y_sort_enabled = true
+	parent.add_child(sprite)
 
 
 func _spawn_cast() -> void:
