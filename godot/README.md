@@ -22,7 +22,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
 
-BGM loops: `assets/music/bgm_*.wav` — title, diner venue, rival midboss (swap/restore), ep10 final boss (hooked), ending recap. Going Live ducks BGM −6 dB.
+BGM loops: `assets/music/bgm_*.wav` — title + diner play on F5; `play_venue(1…10)` looks up the rest. Rival / final boss / ending are hooked. Going Live ducks BGM −6 dB.
 
 ## Controls
 

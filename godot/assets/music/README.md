@@ -4,14 +4,24 @@ Looping beds on Jeremias's Mac at `godot/assets/music/` (untracked locally; not 
 
 Path convention: `godot/assets/music/bgm_*.wav` (`AudioStream` loop = true).
 
-Shipped hooks:
+Full set (14):
 
-- `bgm_title.wav` — main menu
-- `bgm_venue_01_diner.wav` — diner episode (`GameAudio.play_venue(1)`)
-- `bgm_rival_midboss.wav` — `enter_rival()` replaces the venue bed; `exit_rival()` restores it
-- `bgm_final_boss.wav` — `play_final_boss()` (ep10 bouncer; hooked, unused until that episode)
-- `bgm_ending.wav` — `play_ending()` campaign / season wrap; diner Venue Dominated recap
+| Stem | When |
+|------|------|
+| `bgm_title` | Main menu (F5) |
+| `bgm_venue_01_diner` | Episode 1 — `play_venue(1)` (F5) |
+| `bgm_venue_02_hotel` | Episode 2 — `play_venue(2)` |
+| `bgm_venue_03_cruise` | Episode 3 — `play_venue(3)` |
+| `bgm_venue_04_mall` | Episode 4 — `play_venue(4)` |
+| `bgm_venue_05_coffee` | Episode 5 — `play_venue(5)` |
+| `bgm_venue_06_airport` | Episode 6 — `play_venue(6)` |
+| `bgm_venue_07_salon` | Episode 7 — `play_venue(7)` |
+| `bgm_venue_08_rideshare` | Episode 8 — `play_venue(8)` |
+| `bgm_venue_09_stadium` | Episode 9 — `play_venue(9)` |
+| `bgm_venue_10_club` | Episode 10 — `play_venue(10)` |
+| `bgm_rival_midboss` | Rival focus-steal; restore venue on defeat |
+| `bgm_final_boss` | Ep10 bouncer (`play_final_boss`) |
+| `bgm_ending` | Campaign wrap / diner Venue Dominated recap |
 
-Venues 2–10 use the same `bgm_*.wav` names when those episodes ship.
-`GameAudio.play_bgm("bgm_title")` loads `res://assets/music/bgm_title.wav` if present.
+Only title + diner play in the current F5 slice. Other beds are cached and looked up by episode id.
 Do not delete this folder.

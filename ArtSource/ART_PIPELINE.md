@@ -64,7 +64,8 @@ Floors/walls + intact furniture + broken outburst set + Jada Pass 2 (idle 4-dir,
 Diner SFX one-shots: `godot/assets/sfx/sfx_*.wav` on Jeremias's Mac (not generated here).
 `GameAudio` autoload wires `AudioStreamPlayer` one-shots to those exact filenames. Missing files are silent.
 
-BGM loops: `godot/assets/music/bgm_*.wav`. Title on main menu; diner via `play_venue(1)`.
+BGM loops: `godot/assets/music/bgm_*.wav` (14 stems). Title on main menu; diner via `play_venue(1)`.
+Venues 2–10: `GameAudio.play_venue(episode_id)` (`bgm_venue_02_hotel` … `bgm_venue_10_club`). Not playable levels yet.
 Rival focus-steal swaps in `bgm_rival_midboss` and restores the venue bed on defeat.
-`bgm_final_boss` is hooked for ep10 (unused until then). `bgm_ending` plays on diner Venue Dominated recap.
+`bgm_final_boss` is hooked for ep10. `bgm_ending` plays on diner Venue Dominated recap.
 Going Live ducks BGM −6 dB.

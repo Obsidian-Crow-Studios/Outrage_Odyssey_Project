@@ -16,15 +16,18 @@ const BGM_ENDING := "bgm_ending"
 
 const VENUE_BEDS := {
 	1: BGM_VENUE_DINER,
+	2: "bgm_venue_02_hotel",
+	3: "bgm_venue_03_cruise",
+	4: "bgm_venue_04_mall",
+	5: "bgm_venue_05_coffee",
+	6: "bgm_venue_06_airport",
+	7: "bgm_venue_07_salon",
+	8: "bgm_venue_08_rideshare",
+	9: "bgm_venue_09_stadium",
+	10: "bgm_venue_10_club",
 }
 
-const LOOP_BEDS := [
-	BGM_TITLE,
-	BGM_VENUE_DINER,
-	BGM_RIVAL,
-	BGM_FINAL_BOSS,
-	BGM_ENDING,
-]
+const EXTRA_BEDS := [BGM_TITLE, BGM_RIVAL, BGM_FINAL_BOSS, BGM_ENDING]
 
 const SFX := {
 	"interact_slight": "sfx_interact_slight.wav",
@@ -59,7 +62,9 @@ func _ready() -> void:
 	music.name = "Music"
 	music.add_to_group("bgm")
 	add_child(music)
-	for stem in LOOP_BEDS:
+	for stem in VENUE_BEDS.values():
+		_loop_cache[stem] = _load_loop(MUSIC_DIR + str(stem) + ".wav")
+	for stem in EXTRA_BEDS:
 		_loop_cache[stem] = _load_loop(MUSIC_DIR + stem + ".wav")
 
 
@@ -109,6 +114,7 @@ func play_venue(episode_id: int) -> void:
 	var stem := str(VENUE_BEDS.get(episode_id, ""))
 	if stem == "":
 		return
+	# Later venues just call play_venue(n). F5 only plays episode 1.
 	play_venue_bed(stem)
 
 
