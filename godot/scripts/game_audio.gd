@@ -1,9 +1,10 @@
 extends Node
 
-## One-shot diner SFX. WAV binaries live locally at res://assets/sfx/.
-## Missing files stay silent so F5 still runs without the Mac assets.
+## SFX one-shots + looping BGM. WAV binaries live locally on the Mac.
+## Missing files stay silent so F5 still runs without those assets.
 
 const SFX_DIR := "res://assets/sfx/"
+const MUSIC_DIR := "res://assets/music/"
 const LIVE_DUCK_DB := -6.0
 const LIVE_DUCK_HOLD := 2.4
 
@@ -22,6 +23,7 @@ const SFX := {
 var _sfx: Dictionary = {}
 var music: AudioStreamPlayer
 var music_base_db := 0.0
+var _music_stem := ""
 var _duck_tween: Tween
 
 
@@ -65,6 +67,24 @@ func heat_tick() -> void:
 	player.play()
 
 
+func play_bgm(stem: String) -> void:
+	var file := stem
+	if not file.ends_with(".wav"):
+		file += ".wav"
+	var id := file.get_basename()
+	if _music_stem == id and music and music.playing:
+		return
+	var stream := _load_loop(MUSIC_DIR + file)
+	if stream == null or music == null:
+		return
+	if _duck_tween and _duck_tween.is_valid():
+		_duck_tween.kill()
+	_music_stem = id
+	music.stream = stream
+	music.volume_db = music_base_db
+	music.play()
+
+
 func going_live() -> void:
 	play("going_live")
 	duck_music(LIVE_DUCK_DB, LIVE_DUCK_HOLD)
@@ -91,3 +111,22 @@ func _active_music() -> AudioStreamPlayer:
 		if n is AudioStreamPlayer and (n as AudioStreamPlayer).playing:
 			return n as AudioStreamPlayer
 	return null
+
+
+func _load_loop(path: String) -> AudioStream:
+	if not ResourceLoader.exists(path):
+		return null
+	var stream: Variant = load(path)
+	if stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		if wav.loop_end <= wav.loop_begin:
+			var frames := int(wav.get_length() * float(wav.mix_rate))
+			if frames <= 0:
+				var bytes_per_frame := 4 if wav.stereo else 2
+				frames = wav.data.size() / max(bytes_per_frame, 1)
+			wav.loop_begin = 0
+			wav.loop_end = max(frames - 1, 0)
+	elif stream is AudioStream and stream.get("loop") != null:
+		stream.set("loop", true)
+	return stream as AudioStream
