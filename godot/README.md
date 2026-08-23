@@ -18,7 +18,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-Top-down **45° / isometric** placeholder floor (diamond tiles). Drop real tilesets into `assets/` later and swap the generated floor in `diner_level.gd`.
+**Pass 2 camera lock:** 45° / 2:1 iso, diamond footprint. Floor is a TileMapLayer of TEMP 64×32 diamonds. Jada hooks swap Pass 2 frames (`idle_{sw,se,ne,nw}`, `walk_*`, `pose_*`) and fall back to Pass 1 portraits as TEMP only. Do not flatten to Pass 1 3/4. See `../ArtSource/ART_PIPELINE.md`.
 
 ## Controls
 
@@ -35,7 +35,7 @@ Top-down **45° / isometric** placeholder floor (diamond tiles). Drop real tiles
 - Steal / drop / thieves / recover
 - Call Lawyer power-up
 - Diner Level 1 objectives + win/lose
-- Jada pose sprites (idle / point / angry / live)
+- Jada pose hooks (idle 4-dir SW/SE/NE/NW, walk, point / angry / live / glam) — Pass 1 portraits are TEMP
 
 ## Layout
 
@@ -44,7 +44,8 @@ godot/
   project.godot
   scenes/           # menus, diner, entities
   scripts/          # GDScript gameplay
-  assets/jada/      # sliced Jada PNGs
+  assets/jada/      # 45° Jada frames (old portraits are TEMP)
+  assets/tiles/     # iso tiles (temp_floor_* until approved sheets)
 ```
 
 ## Legacy iOS

@@ -15,6 +15,12 @@ polygon = PackedVector2Array(-200, -200, 1600, -200, 1600, 1200, -200, 1200)
 [node name="World" type="Node2D" parent="."]
 y_sort_enabled = true
 
+[node name="Floor" type="TileMapLayer" parent="World"]
+z_index = -10
+
+[node name="Props" type="Node2D" parent="World"]
+y_sort_enabled = true
+
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(640, 420)
 z_index = 10
