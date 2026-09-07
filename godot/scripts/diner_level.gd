@@ -254,7 +254,7 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 		return
 	parent.add_child(spr)
 	if solid:
-		_add_blocker(parent, gx, gy, 12.0)
+		_add_blocker(parent, gx, gy, 20.0)
 
 
 func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> Sprite2D:
@@ -291,7 +291,11 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 
 
 func _add_blocker(parent: Node2D, gx: int, gy: int, radius: float) -> void:
-	if gx == DOOR_X or gy == SERVICE_Y:
+	# Keep the door opening and the guest-side service lane walkable.
+	# Do not punch a hole through the back wall along the door column.
+	if gx == DOOR_X and gy >= FLOOR_H - 2:
+		return
+	if gy == SERVICE_Y and gx > 0 and gx < FLOOR_W - 1:
 		return
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
