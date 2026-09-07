@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pplant000000000"
-path="res://.godot/imported/plant.png-propplantiso.ctex"
+uid="uid://bei736ix7llbb"
+path="res://.godot/imported/plant.png-ef90af2f58fcd03994105d63e6901c01.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/plant.png"
-dest_files=["res://.godot/imported/plant.png-propplantiso.ctex"]
+dest_files=["res://.godot/imported/plant.png-ef90af2f58fcd03994105d63e6901c01.ctex"]
 
 [params]
 

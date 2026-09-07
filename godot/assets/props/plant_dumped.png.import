@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pplantdumped000"
-path="res://.godot/imported/plant_dumped.png-propplant_dumpediso.ctex"
+uid="uid://bei7g04nkxlbb"
+path="res://.godot/imported/plant_dumped.png-24f0f1e176ae7b9a6d71d73edd189ddd.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/plant_dumped.png"
-dest_files=["res://.godot/imported/plant_dumped.png-propplant_dumpediso.ctex"]
+dest_files=["res://.godot/imported/plant_dumped.png-24f0f1e176ae7b9a6d71d73edd189ddd.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pregisterbroken"
-path="res://.godot/imported/register_broken.png-propregister_brokeniso.ctex"
+uid="uid://puahnj7w04jp"
+path="res://.godot/imported/register_broken.png-38a77629e4b7615409e8d534bda059ff.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/register_broken.png"
-dest_files=["res://.godot/imported/register_broken.png-propregister_brokeniso.ctex"]
+dest_files=["res://.godot/imported/register_broken.png-38a77629e4b7615409e8d534bda059ff.ctex"]
 
 [params]
 

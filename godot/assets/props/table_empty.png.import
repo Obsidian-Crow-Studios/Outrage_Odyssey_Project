@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ptableempty0000"
-path="res://.godot/imported/table_empty.png-proptable_emptyiso.ctex"
+uid="uid://cqewlysp34k1t"
+path="res://.godot/imported/table_empty.png-06d71a150ad01692149efaa3eaf382de.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/table_empty.png"
-dest_files=["res://.godot/imported/table_empty.png-proptable_emptyiso.ctex"]
+dest_files=["res://.godot/imported/table_empty.png-06d71a150ad01692149efaa3eaf382de.ctex"]
 
 [params]
 

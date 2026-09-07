@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pblockbroken000"
-path="res://.godot/imported/block_broken.png-propblock_brokeniso.ctex"
+uid="uid://6dyxu8h138id"
+path="res://.godot/imported/block_broken.png-dfa7a93c64c4e7763a9686aa32949460.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/block_broken.png"
-dest_files=["res://.godot/imported/block_broken.png-propblock_brokeniso.ctex"]
+dest_files=["res://.godot/imported/block_broken.png-dfa7a93c64c4e7763a9686aa32949460.ctex"]
 
 [params]
 

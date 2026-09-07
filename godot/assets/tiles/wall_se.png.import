@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwallseaxis0001"
-path="res://.godot/imported/wall_se.png-wall_se64iso07.ctex"
+uid="uid://dfwermu822pl5"
+path="res://.godot/imported/wall_se.png-4936643c5cdb3314baf1643b42876433.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/wall_se.png"
-dest_files=["res://.godot/imported/wall_se.png-wall_se64iso07.ctex"]
+dest_files=["res://.godot/imported/wall_se.png-4936643c5cdb3314baf1643b42876433.ctex"]
 
 [params]
 

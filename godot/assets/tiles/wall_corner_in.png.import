@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwallcornerin01"
-path="res://.godot/imported/wall_corner_in.png-wall_corner_in64iso14.ctex"
+uid="uid://dfvw24k41kdl5"
+path="res://.godot/imported/wall_corner_in.png-e236f2d67a66b3464e996811ceebcbb6.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/wall_corner_in.png"
-dest_files=["res://.godot/imported/wall_corner_in.png-wall_corner_in64iso14.ctex"]
+dest_files=["res://.godot/imported/wall_corner_in.png-e236f2d67a66b3464e996811ceebcbb6.ctex"]
 
 [params]
 

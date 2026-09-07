@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pplatespill0000"
-path="res://.godot/imported/plate_spill.png-propplate_spilliso.ctex"
+uid="uid://beorvu0jsllbb"
+path="res://.godot/imported/plate_spill.png-52e2ea7d102cb594d97a221517c4e60e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/plate_spill.png"
-dest_files=["res://.godot/imported/plate_spill.png-propplate_spilliso.ctex"]
+dest_files=["res://.godot/imported/plate_spill.png-52e2ea7d102cb594d97a221517c4e60e.ctex"]
 
 [params]
 

@@ -63,6 +63,11 @@ static func texture(tile_id: String) -> Texture2D:
 				var tex := load(path) as Texture2D
 				if tex:
 					return tex
+	# class_name static calls can miss in --script; try bare filenames.
+	for folder in SEARCH_DIRS:
+		var fallback := folder + tile_id + ".png"
+		if ResourceLoader.exists(fallback):
+			return load(fallback) as Texture2D
 	return null
 
 

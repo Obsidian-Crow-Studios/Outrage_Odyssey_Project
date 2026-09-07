@@ -3,7 +3,7 @@ class_name LevelBase
 
 const VIRAL_THRESHOLD := HeatTier.VIRAL_THRESHOLD
 
-@onready var player: Player = $Player
+@onready var player: Player = $World/Actors/Player
 @onready var world: Node2D = $World
 @onready var hud: CanvasLayer = $HUD
 
@@ -63,6 +63,7 @@ var objectives_label: Label
 var held_label: Label
 var live_banner: Label
 var live_chat: Label
+var rec_dot: ColorRect
 var flash_label: Label
 var dialogue_panel: PanelContainer
 var dialogue_title: Label
@@ -223,6 +224,7 @@ func _build_hud() -> void:
 	held_label = root.get_node("HeldLabel") as Label
 	live_banner = root.get_node("LiveBanner") as Label
 	live_chat = root.get_node("LiveChat") as Label
+	rec_dot = root.get_node_or_null("RecDot") as ColorRect
 	flash_label = root.get_node("Flash") as Label
 	dialogue_panel = root.get_node("DialoguePanel") as PanelContainer
 	dialogue_title = root.get_node("DialoguePanel/Margin/VBox/Title") as Label
@@ -232,6 +234,8 @@ func _build_hud() -> void:
 	end_subtitle = root.get_node("EndPanel/Margin/VBox/Subtitle") as Label
 
 	live_banner.visible = false
+	if rec_dot:
+		rec_dot.visible = false
 	dialogue_panel.visible = false
 	end_panel.visible = false
 	flash_label.text = ""
@@ -321,6 +325,9 @@ func go_live(intensity: String) -> void:
 	if not is_live:
 		is_live = true
 		live_banner.visible = true
+		if rec_dot:
+			rec_dot.visible = true
+			_pulse_rec_dot()
 		_flash("Going Live…", Color.RED)
 		player.sync_pose(heat, is_live, is_in_outburst)
 		GameAudio.going_live()
@@ -437,14 +444,19 @@ func _handle_dialogue(index: int) -> void:
 
 # --- Loot / thieves / lawyer ---
 
+func _actor_root() -> Node2D:
+	var actors := world.get_node_or_null("Actors") as Node2D
+	return actors if actors else world
+
+
 func _spawn_loot(at: Vector2, value: int, item_name: String) -> void:
 	var scene := preload("res://scenes/loot_item.tscn")
 	var item: LootItem = scene.instantiate()
 	item.value = value
 	item.item_name = item_name
-	world.add_child(item)
+	_actor_root().add_child(item)
 	item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
-	item.z_index = 6
+	item.z_index = 0
 	item.input_pickable = true
 
 
@@ -453,7 +465,7 @@ func _spawn_lawyer(at: Vector2) -> void:
 	var p: GamePowerUp = scene.instantiate()
 	p.global_position = at + Vector2(0, -50)
 	p.add_to_group("powerup")
-	world.add_child(p)
+	_actor_root().add_child(p)
 	_flash("Lawyer dropped!", Color.PURPLE)
 
 
@@ -480,7 +492,7 @@ func _drop_held_items() -> void:
 		item.value = entry.value
 		item.item_name = entry.name
 		item.global_position = player.global_position + Vector2(randf_range(-80, 80), -40)
-		world.add_child(item)
+		_actor_root().add_child(item)
 		dropped.append(item)
 	held_items.clear()
 	_refresh_objectives()
@@ -495,7 +507,7 @@ func _spawn_thieves(items: Array) -> void:
 		var scene := preload("res://scenes/thief.tscn")
 		var thief: Thief = scene.instantiate()
 		thief.global_position = player.global_position + Vector2(-120 - i * 40, -40)
-		world.add_child(thief)
+		_actor_root().add_child(thief)
 		thief.chase(items[i])
 
 
@@ -552,7 +564,7 @@ func _spawn_security_if_needed() -> void:
 	sec.global_position = player.global_position + Vector2(180, -80)
 	sec.add_to_group("security")
 	sec.add_to_group("npc")
-	world.add_child(sec)
+	_actor_root().add_child(sec)
 
 
 func _update_security(delta: float) -> void:
@@ -607,6 +619,8 @@ func _win_level() -> void:
 	level_finished = true
 	is_live = false
 	live_banner.visible = false
+	if rec_dot:
+		rec_dot.visible = false
 	end_title.text = "Venue Dominated"
 	end_subtitle.text = "Clout: %d\nTrend Potential: High" % clout
 	end_panel.visible = true
@@ -620,6 +634,8 @@ func _game_over() -> void:
 	level_finished = true
 	is_live = false
 	live_banner.visible = false
+	if rec_dot:
+		rec_dot.visible = false
 	end_title.text = "Bit Ended"
 	end_subtitle.text = "Security shut it down.\nClout: %d" % clout
 	end_panel.visible = true
@@ -632,6 +648,28 @@ func start_rival_focus() -> void:
 
 func defeat_rival() -> void:
 	GameAudio.exit_rival()
+
+
+func _pulse_rec_dot() -> void:
+	if rec_dot == null:
+		return
+	var tw := create_tween()
+	tw.set_loops()
+	tw.tween_property(rec_dot, "modulate:a", 0.25, 0.45)
+	tw.tween_property(rec_dot, "modulate:a", 1.0, 0.45)
+
+
+func _shake_camera(amount: float = 6.0, time: float = 0.25) -> void:
+	var cam := player.get_node_or_null("Camera2D") as Camera2D
+	if cam == null:
+		return
+	var orig := cam.offset
+	var tw := create_tween()
+	var steps := maxi(4, int(time / 0.04))
+	for i in steps:
+		var jitter := Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
+		tw.tween_property(cam, "offset", orig + jitter, time / float(steps))
+	tw.tween_property(cam, "offset", orig, 0.05)
 
 
 func _flash(text: String, color: Color) -> void:

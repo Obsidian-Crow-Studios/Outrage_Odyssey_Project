@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwallswaxis0001"
-path="res://.godot/imported/wall_sw.png-wall_sw64iso07.ctex"
+uid="uid://dfwfbmu822pl5"
+path="res://.godot/imported/wall_sw.png-5649995ef7899741cbaa6755a0984a26.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/wall_sw.png"
-dest_files=["res://.godot/imported/wall_sw.png-wall_sw64iso07.ctex"]
+dest_files=["res://.godot/imported/wall_sw.png-5649995ef7899741cbaa6755a0984a26.ctex"]
 
 [params]
 

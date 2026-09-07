@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pglass000000000"
-path="res://.godot/imported/glass.png-propglassiso.ctex"
+uid="uid://pvxpm4utkp5p"
+path="res://.godot/imported/glass.png-6b662f3e92053b6b78dc3c99f8ecaf6d.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/glass.png"
-dest_files=["res://.godot/imported/glass.png-propglassiso.ctex"]
+dest_files=["res://.godot/imported/glass.png-6b662f3e92053b6b78dc3c99f8ecaf6d.ctex"]
 
 [params]
 

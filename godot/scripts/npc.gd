@@ -3,29 +3,38 @@ class_name GameNPC
 
 enum Kind { WAITER, MANAGER, SECURITY, PATRON }
 
+const SPRITES := {
+	Kind.WAITER: "res://assets/npcs/waiter.png",
+	Kind.MANAGER: "res://assets/npcs/manager.png",
+	Kind.SECURITY: "res://assets/npcs/security.png",
+	Kind.PATRON: "res://assets/npcs/waiter.png",
+}
+
 @export var kind: Kind = Kind.WAITER
 @export var max_interactions := 2
 
 var interact_count := 0
 var is_frozen := false
 
-@onready var body: ColorRect = $Body
+@onready var sprite: Sprite2D = $Sprite2D
 @onready var label: Label = $Label
 
 
 func _ready() -> void:
+	y_sort_enabled = true
+	var path := str(SPRITES.get(kind, SPRITES[Kind.WAITER]))
+	if ResourceLoader.exists(path):
+		sprite.texture = load(path) as Texture2D
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.offset = Vector2(0, -28)
 	match kind:
 		Kind.WAITER:
-			body.color = Color(0.2, 0.45, 0.9)
 			label.text = "Waiter"
 		Kind.MANAGER:
-			body.color = Color(0.35, 0.25, 0.75)
 			label.text = "Manager"
 		Kind.SECURITY:
-			body.color = Color(0.85, 0.2, 0.2)
 			label.text = "Security"
 		Kind.PATRON:
-			body.color = Color(0.2, 0.7, 0.7)
 			label.text = "Patron"
 
 

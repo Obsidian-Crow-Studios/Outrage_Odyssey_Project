@@ -85,8 +85,83 @@ def pix(rows, bpp, x, y):
 def is_bg(c) -> bool:
     r, g, b = c[0], c[1], c[2]
     mx, mn = max(r, g, b), min(r, g, b)
-    # Checker / paper only — do not eat cream clothing.
-    return mn >= 230 and (mx - mn) <= 20
+    lum = (r + g + b) / 3.0
+    # Flattened transparency checker is white + light grey, low chroma.
+    # Cream clothes have chroma; do not key those.
+    return (mx - mn) <= 28 and lum >= 214
+
+
+def is_floor_diamond(c) -> bool:
+    r, g, b = c[0], c[1], c[2]
+    mx, mn = max(r, g, b), min(r, g, b)
+    lum = (r + g + b) / 3.0
+    # Guide diamond under Pass 2 Jada (~187,184,169).
+    return (mx - mn) <= 28 and 150 <= lum <= 205
+
+
+def _flood_mask(cell, seed_fn) -> list[list[bool]]:
+    h, w = len(cell), len(cell[0])
+    seen = [[False] * w for _ in range(h)]
+    stack: list[tuple[int, int]] = []
+    for x in range(w):
+        if seed_fn(cell[0][x]):
+            stack.append((x, 0))
+        if seed_fn(cell[h - 1][x]):
+            stack.append((x, h - 1))
+    for y in range(h):
+        if seed_fn(cell[y][0]):
+            stack.append((0, y))
+        if seed_fn(cell[y][w - 1]):
+            stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if not (0 <= x < w and 0 <= y < h) or seen[y][x]:
+            continue
+        if not seed_fn(cell[y][x]):
+            continue
+        seen[y][x] = True
+        stack.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+    return seen
+
+
+def clear_sheet_bg(cell) -> None:
+    """Punch flattened checker + edge paper, keep interior whites (shirt)."""
+    bg = _flood_mask(cell, is_bg)
+    h, w = len(cell), len(cell[0])
+    for y in range(h):
+        for x in range(w):
+            if bg[y][x]:
+                cell[y][x] = (0, 0, 0, 0)
+
+
+def clear_floor_diamonds(cell) -> None:
+    """Drop the grey iso guide tile under feet; keep shoes/outlines."""
+    h, w = len(cell), len(cell[0])
+    seen = [[False] * w for _ in range(h)]
+    for y0 in range(h):
+        for x0 in range(w):
+            if seen[y0][x0] or cell[y0][x0][3] == 0 or not is_floor_diamond(cell[y0][x0]):
+                continue
+            blob: list[tuple[int, int]] = []
+            stack = [(x0, y0)]
+            min_y, max_y = y0, y0
+            min_x, max_x = x0, x0
+            while stack:
+                x, y = stack.pop()
+                if not (0 <= x < w and 0 <= y < h) or seen[y][x]:
+                    continue
+                if cell[y][x][3] == 0 or not is_floor_diamond(cell[y][x]):
+                    continue
+                seen[y][x] = True
+                blob.append((x, y))
+                min_y, max_y = min(min_y, y), max(max_y, y)
+                min_x, max_x = min(min_x, x), max(max_x, x)
+                stack.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+            bw, bh = max_x - min_x + 1, max_y - min_y + 1
+            # Guide diamonds sit low and are wider than they are tall.
+            if bh >= 8 and bw >= bh and min_y > h * 0.45:
+                for x, y in blob:
+                    cell[y][x] = (0, 0, 0, 0)
 
 
 def write_png(path: Path, img: list[list[tuple[int, int, int, int]]]) -> None:
@@ -161,12 +236,15 @@ def extract_cell(rows, bpp, x0, y0, x1, y1):
         row = []
         for x in range(x0, x1):
             c = pix(rows, bpp, x, y)
-            if is_bg(c):
+            a = c[3] if len(c) > 3 else 255
+            if a < 16:
                 row.append((0, 0, 0, 0))
             else:
                 # 5-bit crush — keep the sheet, don't restyle
                 row.append((c[0] & 0xF8, c[1] & 0xF8, c[2] & 0xF8, 255))
         cell.append(row)
+    clear_sheet_bg(cell)
+    clear_floor_diamonds(cell)
     return cell
 
 
@@ -203,11 +281,13 @@ def to_canvas(cell):
     x1 = min(len(cell[0]), x1 + pad)
     y1 = min(len(cell), y1 + pad)
     crop = [row[x0:x1] for row in cell[y0:y1]]
+    wipe_guide_tile(crop)
     ch, cw = len(crop), len(crop[0])
     factor = max(SCALE, (cw + CANVAS_W - 1) // CANVAS_W, (ch + CANVAS_H - 1) // CANVAS_H)
     small = downscale(crop, factor)
     sx0, sy0, sx1, sy1 = content_bbox(small)
     small = [row[sx0:sx1] for row in small[sy0:sy1]]
+    wipe_guide_tile(small)
     sh, sw = len(small), len(small[0])
     canvas = [[(0, 0, 0, 0)] * CANVAS_W for _ in range(CANVAS_H)]
     ox = max(0, (CANVAS_W - sw) // 2)
@@ -215,7 +295,41 @@ def to_canvas(cell):
     for y in range(min(sh, CANVAS_H - oy)):
         for x in range(min(sw, CANVAS_W - ox)):
             canvas[oy + y][ox + x] = small[y][x]
+    wipe_guide_tile(canvas)
     return canvas
+
+
+def wipe_guide_tile(img) -> None:
+    """Strip leftover iso guide diamonds under feet (not shoes or skirt)."""
+    h, w = len(img), len(img[0])
+    y_cut = int(h * 0.62)
+    seen = [[False] * w for _ in range(h)]
+    for y0 in range(y_cut, h):
+        for x0 in range(w):
+            if seen[y0][x0]:
+                continue
+            c = img[y0][x0]
+            if c[3] == 0:
+                continue
+            if not (is_bg(c) or is_floor_diamond(c)):
+                continue
+            blob: list[tuple[int, int]] = []
+            stack = [(x0, y0)]
+            min_x, max_x = x0, x0
+            while stack:
+                x, y = stack.pop()
+                if not (0 <= x < w and y_cut <= y < h) or seen[y][x]:
+                    continue
+                px = img[y][x]
+                if px[3] == 0 or not (is_bg(px) or is_floor_diamond(px)):
+                    continue
+                seen[y][x] = True
+                blob.append((x, y))
+                min_x, max_x = min(min_x, x), max(max_x, x)
+                stack.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+            if max_x - min_x >= 10 and len(blob) >= 16:
+                for x, y in blob:
+                    img[y][x] = (0, 0, 0, 0)
 
 
 def main() -> None:

@@ -1,9 +1,21 @@
 extends CharacterBody2D
 class_name Thief
 
+const SPRITE := "res://assets/npcs/thief.png"
+
 var stolen: LootItem = null
 var target_item: LootItem = null
 const SPEED := 180.0
+
+@onready var sprite: Sprite2D = $Sprite2D
+
+
+func _ready() -> void:
+	y_sort_enabled = true
+	if ResourceLoader.exists(SPRITE):
+		sprite.texture = load(SPRITE) as Texture2D
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.offset = Vector2(0, -28)
 
 
 func chase(item: LootItem) -> void:
@@ -29,6 +41,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	velocity = to_item.normalized() * SPEED
+	sprite.flip_h = velocity.x < 0.0
 	move_and_slide()
 
 

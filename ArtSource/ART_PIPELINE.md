@@ -30,11 +30,11 @@ Two sheets only: `jada-pass2-4dir.png` + `jada-walk-ne-nw.png`.
 
 | Sheet | Grid | Use |
 |-------|------|-----|
-| 4-dir | 2×4, 1536×1024 | Top idle SW/NW/SE/NE. Bottom walk SW + SE. Ignore last two bottom cells. |
+| 4-dir | 2×4, 1536×1024 | Top idle SE/NE/SW/NW. Bottom walk SE 0–1 (`flip_h` for SW). Ignore last two bottom cells. |
 | NE/NW walk | 2×4, 1536×1024 | Top walk NE 0–3. Bottom walk NW 0–3. |
 
 `python3 tools/slice_jada_pass2.py` → 48×64 PNGs, nearest-neighbor.  
-Old portraits = pose fallback only. Do not flatten to Pass 1.
+Old portraits are unused in-world. Do not flatten to Pass 1.
 
 ## Furniture — approved
 

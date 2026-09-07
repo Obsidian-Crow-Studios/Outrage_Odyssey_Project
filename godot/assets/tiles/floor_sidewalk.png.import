@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfloorsidewalk01"
-path="res://.godot/imported/floor_sidewalk.png-floor_sidewalk64iso14.ctex"
+uid="uid://c3stp88mlabqy"
+path="res://.godot/imported/floor_sidewalk.png-723dbdbee2fa36571ce512cafd6bfb94.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/floor_sidewalk.png"
-dest_files=["res://.godot/imported/floor_sidewalk.png-floor_sidewalk64iso14.ctex"]
+dest_files=["res://.godot/imported/floor_sidewalk.png-723dbdbee2fa36571ce512cafd6bfb94.ctex"]
 
 [params]
 

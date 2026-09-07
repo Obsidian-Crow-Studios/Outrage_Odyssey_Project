@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pcounterlse0000"
-path="res://.godot/imported/counter_l_se.png-propcounter_l_seiso.ctex"
+uid="uid://dk1fqdvgyndoh"
+path="res://.godot/imported/counter_l_se.png-59aea7a062b41010e5a71f9de131df26.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/counter_l_se.png"
-dest_files=["res://.godot/imported/counter_l_se.png-propcounter_l_seiso.ctex"]
+dest_files=["res://.godot/imported/counter_l_se.png-59aea7a062b41010e5a71f9de131df26.ctex"]
 
 [params]
 

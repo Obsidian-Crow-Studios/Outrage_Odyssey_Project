@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pcounterlbroken"
-path="res://.godot/imported/counter_l_broken.png-propcounter_l_brokenis.ctex"
+uid="uid://dk1fqduydbv14"
+path="res://.godot/imported/counter_l_broken.png-2ebae20a43065735b6f83883fe79f12b.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/counter_l_broken.png"
-dest_files=["res://.godot/imported/counter_l_broken.png-propcounter_l_brokenis.ctex"]
+dest_files=["res://.godot/imported/counter_l_broken.png-2ebae20a43065735b6f83883fe79f12b.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfloorbcream0001"
-path="res://.godot/imported/floor_b.png-floor_b64iso07.ctex"
+uid="uid://c3sckn7yxoqqy"
+path="res://.godot/imported/floor_b.png-9f69ed7b380081687d6f957edf9c1a39.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/floor_b.png"
-dest_files=["res://.godot/imported/floor_b.png-floor_b64iso07.ctex"]
+dest_files=["res://.godot/imported/floor_b.png-9f69ed7b380081687d6f957edf9c1a39.ctex"]
 
 [params]
 

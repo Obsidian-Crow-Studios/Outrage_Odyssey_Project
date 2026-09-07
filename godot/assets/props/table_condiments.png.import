@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ptablecondiment"
-path="res://.godot/imported/table_condiments.png-proptable_condimentsis.ctex"
+uid="uid://cqewj1p8mpxon"
+path="res://.godot/imported/table_condiments.png-ea7abeaf96a4edb791b3155f046924d3.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/table_condiments.png"
-dest_files=["res://.godot/imported/table_condiments.png-proptable_condimentsis.ctex"]
+dest_files=["res://.godot/imported/table_condiments.png-ea7abeaf96a4edb791b3155f046924d3.ctex"]
 
 [params]
 

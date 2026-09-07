@@ -20,11 +20,11 @@ WALL_CANVAS_H = TILE_H + WALL_H  # 80
 # Limited diner palette (chunky, not HD)
 CLEAR = (0, 0, 0, 0)
 BLACK = (16, 12, 14, 255)
-CREAM = (236, 220, 188, 255)
-CREAM_DK = (214, 194, 158, 255)
-GREEN = (36, 78, 56, 255)
-GREEN_DK = (24, 54, 40, 255)
-GREEN_LT = (52, 102, 72, 255)
+GREEN = (56, 118, 78, 255)
+GREEN_DK = (36, 86, 56, 255)
+GREEN_LT = (84, 148, 102, 255)
+CREAM = (244, 228, 196, 255)
+CREAM_DK = (222, 200, 162, 255)
 ORANGE = (228, 132, 56, 255)
 ORANGE_DK = (188, 88, 36, 255)
 ORANGE_LT = (244, 176, 104, 255)
@@ -129,40 +129,41 @@ def paint_wall(kind: str) -> list[list[tuple[int, int, int, int]]]:
             img[y][x] = c
 
     def draw_face(axis: str, opening: str | None = None) -> None:
-        # Face is a parallelogram: bottom along diamond edge, top raised by WALL_H.
+        # Chunky parallelogram: bottom along diamond edge, extruded inward + up.
+        thick = 10
+        inward = (-0.85, 0.45) if axis == "se" else (0.85, 0.45)
         for t_i in range(33):
             t = t_i / 32.0
-            if axis == "se":
-                bx, by = _edge_se(t)
-            else:
-                bx, by = _edge_sw(t)
-            # panel lines
-            panel = int(t * 4)
-            for rise in range(WALL_H + 1):
-                x = int(round(bx))
-                y = int(round(base + by - rise))
-                # opening masks (door / window) in face-local space
-                u = t
-                v = rise / float(WALL_H)
-                skip = False
-                if opening == "door" and 0.22 < u < 0.78 and v < 0.78:
-                    skip = True
-                if opening == "window" and 0.32 < u < 0.68 and 0.38 < v < 0.78:
-                    skip = True
-                if skip:
-                    continue
-                if rise <= 1 or rise >= WALL_H - 1 or t_i <= 1 or t_i >= 31:
-                    put(x, y, BLACK)
-                    continue
-                if v < 0.46:
-                    c = GREEN_DK if (panel & 1) else GREEN
-                    if rise % 6 == 0:
-                        c = GREEN_LT
-                    put(x, y, c)
-                elif v < 0.50:
-                    put(x, y, BLACK)
-                else:
-                    put(x, y, CREAM_DK if (t_i + rise) % 5 == 0 else CREAM)
+            bx, by = _edge_se(t) if axis == "se" else _edge_sw(t)
+            panel = int(t * 5)
+            for k in range(thick):
+                fx = bx + inward[0] * k
+                fy = by + inward[1] * k
+                for rise in range(WALL_H + 1):
+                    u = t
+                    v = rise / float(WALL_H)
+                    skip = False
+                    if opening == "door" and 0.22 < u < 0.78 and v < 0.82:
+                        skip = True
+                    if opening == "window" and 0.28 < u < 0.72 and 0.36 < v < 0.82:
+                        skip = True
+                    if skip:
+                        continue
+                    x = int(round(fx))
+                    y = int(round(base + fy - rise))
+                    edge = rise <= 1 or rise >= WALL_H - 1 or t_i <= 1 or t_i >= 31
+                    if edge:
+                        put(x, y, BLACK)
+                        continue
+                    if v < 0.42:
+                        c = GREEN_DK if (panel & 1) else GREEN
+                        if rise % 6 == 0:
+                            c = GREEN_LT
+                        put(x, y, c)
+                    elif v < 0.48:
+                        put(x, y, BLACK)
+                    else:
+                        put(x, y, CREAM_DK if ((panel + rise) & 1) else CREAM)
             # door/window frames
             if opening == "door":
                 for rise in range(int(WALL_H * 0.78)):
@@ -205,16 +206,9 @@ def paint_wall(kind: str) -> list[list[tuple[int, int, int, int]]]:
         draw_face("sw")
         draw_face("se")
     elif kind == "corner_out":
-        # thin outside corner pointing toward camera (south tip)
-        for rise in range(WALL_H + 1):
-            x = 32
-            y = base + 16 - rise
-            put(x, y, BLACK if rise in (0, 1, WALL_H - 1, WALL_H) else (GREEN if rise < WALL_H * 0.46 else CREAM))
-            put(x - 1, y, BLACK)
-            put(x + 1, y, BLACK)
-            if rise < WALL_H * 0.35:
-                put(x - 2, y + 1, GREEN_DK)
-                put(x + 2, y + 1, GREEN_DK)
+        # Outside corner toward camera: both faces, so the south tip reads as a room corner.
+        draw_face("se")
+        draw_face("sw")
     elif kind == "door_se":
         draw_face("se", opening="door")
     elif kind == "window_se":

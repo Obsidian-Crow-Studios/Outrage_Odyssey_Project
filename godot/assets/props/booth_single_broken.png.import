@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pboothsinglebro"
-path="res://.godot/imported/booth_single_broken.png-propbooth_single_broke.ctex"
+uid="uid://cg1uka4omnia"
+path="res://.godot/imported/booth_single_broken.png-a5c7260d5a3ef993ff50d92df3cf1b89.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/booth_single_broken.png"
-dest_files=["res://.godot/imported/booth_single_broken.png-propbooth_single_broke.ctex"]
+dest_files=["res://.godot/imported/booth_single_broken.png-a5c7260d5a3ef993ff50d92df3cf1b89.ctex"]
 
 [params]
 

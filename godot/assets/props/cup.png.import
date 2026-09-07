@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pcup00000000000"
-path="res://.godot/imported/cup.png-propcupiso.ctex"
+uid="uid://bpku6ig6g8l5x"
+path="res://.godot/imported/cup.png-362b8338a2590d62ca4b068f258d7f23.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/cup.png"
-dest_files=["res://.godot/imported/cup.png-propcupiso.ctex"]
+dest_files=["res://.godot/imported/cup.png-362b8338a2590d62ca4b068f258d7f23.ctex"]
 
 [params]
 

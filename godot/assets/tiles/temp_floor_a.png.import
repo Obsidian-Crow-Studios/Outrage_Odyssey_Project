@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctempfloora0001"
-path="res://.godot/imported/temp_floor_a.png-a0tempfloora64x32png00.ctex"
+uid="uid://b27rqglsn4lka"
+path="res://.godot/imported/temp_floor_a.png-876f69c68ce6ed426df9f30cfc17194b.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/temp_floor_a.png"
-dest_files=["res://.godot/imported/temp_floor_a.png-a0tempfloora64x32png00.ctex"]
+dest_files=["res://.godot/imported/temp_floor_a.png-876f69c68ce6ed426df9f30cfc17194b.ctex"]
 
 [params]
 

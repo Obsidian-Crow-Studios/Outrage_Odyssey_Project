@@ -8,7 +8,7 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 2. Press **F5** → main menu
 3. **Start — Diner** → Episode 1
 
-Jada is Pass 2 (idle 4-dir + walk SW/SE/NE/NW). Floors, walls, and intact furniture are in. Outburst (Heat 100) swaps 1:1 broken pieces and scatters extra debris.
+Jada is Pass 2 8-bit iso (idle 4-dir + walk SE/NE/NW; SW walk is `flip_h` of SE). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris.
 
 SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (they live on Jeremias's Mac and are not in git). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
 
@@ -30,7 +30,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk SW/SE/NE/NW. Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). See `../ArtSource/ART_PIPELINE.md`.
+**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk (SE/SW flip, NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). See `../ArtSource/ART_PIPELINE.md`.
 
 SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
 
@@ -51,7 +51,7 @@ BGM loops: `assets/music/bgm_*.wav` — title + diner play on F5; `play_venue(1�
 - Steal / drop / thieves / recover
 - Call Lawyer power-up
 - Diner Level 1 objectives + win/lose
-- Jada idle 4-dir + walk (approved iso sheet); portraits only for missing poses
+- Jada idle 4-dir + walk from the approved iso sheets (portraits unused in-world)
 
 ## Layout
 

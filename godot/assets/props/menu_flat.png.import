@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pmenuflat000000"
-path="res://.godot/imported/menu_flat.png-propmenu_flatiso.ctex"
+uid="uid://y456020083ip"
+path="res://.godot/imported/menu_flat.png-9620128e68c62aa2e50610b039d0aff4.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/menu_flat.png"
-dest_files=["res://.godot/imported/menu_flat.png-propmenu_flatiso.ctex"]
+dest_files=["res://.godot/imported/menu_flat.png-9620128e68c62aa2e50610b039d0aff4.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pboothsinglese0"
-path="res://.godot/imported/booth_single_se.png-propbooth_single_seiso.ctex"
+uid="uid://cg1uka4om44l"
+path="res://.godot/imported/booth_single_se.png-c8906e00897e76488993f4b7e4255dc4.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/booth_single_se.png"
-dest_files=["res://.godot/imported/booth_single_se.png-propbooth_single_seiso.ctex"]
+dest_files=["res://.godot/imported/booth_single_se.png-c8906e00897e76488993f4b7e4255dc4.ctex"]
 
 [params]
 

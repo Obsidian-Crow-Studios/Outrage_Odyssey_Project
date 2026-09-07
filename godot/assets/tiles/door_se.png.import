@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdoorseaxis0001"
-path="res://.godot/imported/door_se.png-door_se64iso07.ctex"
+uid="uid://bik8wtpb41d4s"
+path="res://.godot/imported/door_se.png-bd7b2156f40761c981ef4f6a2c1bb68e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/door_se.png"
-dest_files=["res://.godot/imported/door_se.png-door_se64iso07.ctex"]
+dest_files=["res://.godot/imported/door_se.png-bd7b2156f40761c981ef4f6a2c1bb68e.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pchairse0000000"
-path="res://.godot/imported/chair_se.png-propchair_seiso.ctex"
+uid="uid://dpo4b346p1360"
+path="res://.godot/imported/chair_se.png-a6d64763e527f618e671dc60a036116e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/props/chair_se.png"
-dest_files=["res://.godot/imported/chair_se.png-propchair_seiso.ctex"]
+dest_files=["res://.godot/imported/chair_se.png-a6d64763e527f618e671dc60a036116e.ctex"]
 
 [params]
 

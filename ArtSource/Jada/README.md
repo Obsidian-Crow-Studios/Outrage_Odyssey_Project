@@ -6,9 +6,8 @@ Art Director wire. Diamond footprint, 45° / 2:1 iso. **These two sheets only.**
 
 | Cell | Use |
 |------|-----|
-| Top row L→R | Idle **SW, NW, SE, NE** |
-| Bottom col 0 | Walk **SW** (1 frame) |
-| Bottom col 1 | Walk **SE** (1 frame) |
+| Top row L→R | Idle **SE, NE, SW, NW** (silhouette order) |
+| Bottom col 0–1 | Walk **SE** frames 0–1 (SW = engine `flip_h`) |
 | Bottom col 2–3 | **IGNORE** (front repeats) |
 
 ## `jada-walk-ne-nw.png` — 2×4, 1536×1024
