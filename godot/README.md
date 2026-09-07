@@ -8,7 +8,9 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 2. Press **F5** → main menu
 3. **Start — Diner** → Episode 1
 
-Jada is Pass 2 8-bit iso (idle 4-dir + walk SE/NE/NW; SW walk is `flip_h` of SE). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris.
+Jada is Pass 2 8-bit iso (idle 4-dir; walk SE/SW unique cycles when Desktop `jada_walk_*` is present; NE/NW 4-frame). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris. Staff/rival/thief/security load `assets/npc/` when those 28 frames are on disk.
+
+HUD is unchanged (HP, Heat, Clout, objectives, ● LIVE + RecDot, Held).
 
 SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
 
@@ -30,7 +32,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk (SE/SW flip, NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). See `../ArtSource/ART_PIPELINE.md`.
+**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk (`jada_walk_se/sw_00..03` when present; NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). NPC lock: `assets/npc/` (see `../ArtSource/NPC_SHEET_MAP.md`).
 
 SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
 
