@@ -2,6 +2,20 @@
 
 Desktop / Steam-ready port of the SpriteKit prototype. **This is the active project.**
 
+## Playable slice (F5)
+
+1. Open this `godot/` folder in Godot 4
+2. Press **F5** → main menu
+3. **Start — Diner** → Episode 1
+
+Jada is Pass 2 8-bit iso (idle 4-dir; walk SE/SW unique cycles when Desktop `jada_walk_*` is present; NE/NW 4-frame). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris. Staff/rival/thief/security load `assets/npc/` when those 28 frames are on disk.
+
+HUD is unchanged (HP, Heat, Clout, objectives, ● LIVE + RecDot, Held).
+
+SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
+
+Do not start episodes 2–10 from this slice.
+
 ## Requirements
 
 - [Godot 4.3+](https://godotengine.org/download) (4.x Standard or .NET — Standard is fine)
@@ -18,7 +32,11 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-Top-down **45° / isometric** placeholder floor (diamond tiles). Drop real tilesets into `assets/` later and swap the generated floor in `diner_level.gd`.
+**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk (`jada_walk_se/sw_00..03` when present; NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). NPC lock: `assets/npc/` (see `../ArtSource/NPC_SHEET_MAP.md`).
+
+SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
+
+BGM loops: `assets/music/bgm_*.wav` — title + diner play on F5; `play_venue(1…10)` looks up the rest. Rival / final boss / ending are hooked. Going Live ducks BGM −6 dB.
 
 ## Controls
 
@@ -35,7 +53,7 @@ Top-down **45° / isometric** placeholder floor (diamond tiles). Drop real tiles
 - Steal / drop / thieves / recover
 - Call Lawyer power-up
 - Diner Level 1 objectives + win/lose
-- Jada pose sprites (idle / point / angry / live)
+- Jada idle 4-dir + walk from the approved iso sheets (portraits unused in-world)
 
 ## Layout
 
@@ -44,7 +62,8 @@ godot/
   project.godot
   scenes/           # menus, diner, entities
   scripts/          # GDScript gameplay
-  assets/jada/      # sliced Jada PNGs
+  assets/jada/      # 45° Jada frames (old portraits are TEMP)
+  assets/tiles/     # iso tiles (temp_floor_* until approved sheets)
 ```
 
 ## Legacy iOS

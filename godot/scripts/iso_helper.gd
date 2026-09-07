@@ -1,9 +1,21 @@
 class_name IsoHelper
 extends RefCounted
 
-## 2:1 isometric helpers for the top-down 45° diner.
+## Pass 2 camera lock: diamond footprint, 45° / 2:1 iso.
+## Do not flatten facing back to Pass 1 cardinals (S/E/W/N).
 const TILE_W := 64
 const TILE_H := 32
+const FACINGS := ["sw", "se", "ne", "nw"]
+
+
+static func facing_from_vector(dir: Vector2) -> String:
+	if dir == Vector2.ZERO:
+		return "se"
+	var se_nw := dir.x + dir.y
+	var sw_ne := dir.y - dir.x
+	if absf(se_nw) >= absf(sw_ne):
+		return "se" if se_nw >= 0.0 else "nw"
+	return "sw" if sw_ne >= 0.0 else "ne"
 
 
 static func grid_to_world(gx: int, gy: int) -> Vector2:

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://rival001"]
+
+[ext_resource type="PackedScene" path="res://scenes/npc.tscn" id="1"]
+
+[node name="Rival" instance=ExtResource("1")]
+kind = 4
