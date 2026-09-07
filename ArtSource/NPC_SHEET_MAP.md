@@ -17,7 +17,7 @@ Desktop paths (copy into the Godot project; binaries are local):
 | thief | `thief_idle_{se,sw,ne,nw}.png` | — |
 | security | `security_idle_{se,sw,ne,nw}.png` | — |
 
-Engine: `IsoFrames.load_npc` → `res://assets/npc/` then `res://assets/npcs/` placeholders. Unique SW frames are used when present (no `flip_h` of SE). Diamond crop guides in the foot box are masked; do not block F5.
+Engine: `IsoFrames.load_npc` → `res://assets/npc/` then `res://assets/npcs/` placeholders. Unique SW frames are used when present (no `flip_h` of SE). Desktop cleaned `rival_idle_sw.png`; `IsoFrames.strip_guides` only punches leftover diamond / dashed crop blobs in the foot box. Do not block F5.
 
 ## Jada walks
 

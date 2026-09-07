@@ -19,4 +19,4 @@ Names:
 
 Jada walks live next door: `godot/assets/jada/pass2/jada_walk_se_00..03.png` and `jada_walk_sw_00..03.png`.
 
-If a dashed iso diamond survives in alpha, `IsoFrames.strip_guides` masks the foot box. Do not block F5 if a file is missing — old `godot/assets/npcs/*.png` placeholders stay as fallback.
+If a dashed iso diamond survives in alpha (Desktop already cleaned `rival_idle_sw.png`), `IsoFrames.strip_guides` punches leftover foot-box blobs only. Do not block F5 if a file is missing — old `godot/assets/npcs/*.png` placeholders stay as fallback.
