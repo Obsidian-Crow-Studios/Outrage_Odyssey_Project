@@ -9,7 +9,7 @@ Full set (14):
 | Stem | When |
 |------|------|
 | `bgm_title` | Main menu (F5) |
-| `bgm_venue_01_diner` | Episode 1 — `play_venue(1)` (F5) |
+| `bgm_venue_01_diner` | Episode 1 — `play_venue(1)` (F5 diner enter) |
 | `bgm_venue_02_hotel` | Episode 2 — `play_venue(2)` |
 | `bgm_venue_03_cruise` | Episode 3 — `play_venue(3)` |
 | `bgm_venue_04_mall` | Episode 4 — `play_venue(4)` |

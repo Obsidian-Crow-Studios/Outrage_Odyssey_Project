@@ -10,7 +10,7 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 
 Jada is Pass 2 8-bit iso (idle 4-dir + walk SE/NE/NW; SW walk is `flip_h` of SE). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris.
 
-SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (they live on Jeremias's Mac and are not in git). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
+SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
 
 Do not start episodes 2–10 from this slice.
 

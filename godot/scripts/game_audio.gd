@@ -1,7 +1,9 @@
 extends Node
 
-## SFX one-shots + looping BGM. WAV binaries live locally on the Mac.
+## SFX one-shots + looping BGM. WAV binaries live locally (Desktop / Mac).
 ## Missing files stay silent so F5 still runs without those assets.
+## Cues keep these exact names on the default bus — no extra buses.
+## Sound Engineer: sfx_interact_slight ~95ms; sfx_outburst_smash ~0.45s.
 
 const SFX_DIR := "res://assets/sfx/"
 const MUSIC_DIR := "res://assets/music/"
@@ -55,11 +57,13 @@ func _ready() -> void:
 	for id in SFX:
 		var player := AudioStreamPlayer.new()
 		player.name = String(id)
+		player.bus = "Master"
 		player.stream = _load_oneshot(SFX_DIR + str(SFX[id]))
 		add_child(player)
 		_sfx[id] = player
 	music = AudioStreamPlayer.new()
 	music.name = "Music"
+	music.bus = "Master"
 	music.add_to_group("bgm")
 	add_child(music)
 	for stem in VENUE_BEDS.values():
