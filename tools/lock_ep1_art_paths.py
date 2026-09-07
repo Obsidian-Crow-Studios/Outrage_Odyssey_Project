@@ -80,13 +80,17 @@ def main() -> None:
     for d in ("se", "ne", "sw", "nw"):
         copy_png(JADA / f"idle_{d}.png", PASS2 / f"idle_{d}.png", "res://assets/jada/pass2/")
 
-    # SE walk: keep both sliced cells; also 00/01 aliases. Duplicate f0 for SW.
-    copy_png(JADA / "walk_se_0.png", PASS2 / "walk_se_0.png", "res://assets/jada/pass2/")
-    copy_png(JADA / "walk_se_1.png", PASS2 / "walk_se_1.png", "res://assets/jada/pass2/")
-    copy_png(JADA / "walk_se_0.png", PASS2 / "walk_se_00.png", "res://assets/jada/pass2/")
-    copy_png(JADA / "walk_se_1.png", PASS2 / "walk_se_01.png", "res://assets/jada/pass2/")
-    copy_png(JADA / "walk_se_0.png", PASS2 / "walk_sw_0.png", "res://assets/jada/pass2/")
-    copy_png(JADA / "walk_se_0.png", PASS2 / "walk_sw_00.png", "res://assets/jada/pass2/")
+    # Canonical 16: idle 4 + NE 4 + NW 4 + SE f0/f1 + SW f0 duplicate (+ f1 dup).
+    # Extra _0 aliases keep older engine paths working.
+    se0 = JADA / "walk_se_0.png"
+    se1 = JADA / "walk_se_1.png" if (JADA / "walk_se_1.png").exists() else se0
+    copy_png(se0, PASS2 / "walk_se_0.png", "res://assets/jada/pass2/")
+    copy_png(se1, PASS2 / "walk_se_1.png", "res://assets/jada/pass2/")
+    copy_png(se0, PASS2 / "walk_se_00.png", "res://assets/jada/pass2/")
+    copy_png(se1, PASS2 / "walk_se_01.png", "res://assets/jada/pass2/")
+    copy_png(se0, PASS2 / "walk_sw_0.png", "res://assets/jada/pass2/")
+    copy_png(se0, PASS2 / "walk_sw_00.png", "res://assets/jada/pass2/")
+    copy_png(se0, PASS2 / "walk_sw_01.png", "res://assets/jada/pass2/")
 
     for d in ("ne", "nw"):
         for i in range(4):
@@ -100,6 +104,18 @@ def main() -> None:
         copy_png(src, DINER / src.name, "res://assets/tiles/diner/")
     for src in sorted(PROPS.glob("*.png")):
         copy_png(src, DINER / src.name, "res://assets/tiles/diner/")
+
+    aliases = {
+        "booth_double_torn": "booth_double_broken",
+        "booth_single_torn": "booth_single_broken",
+        "stool_tipped": "stool_snapped",
+        "register_open": "register_broken",
+        "vent_block": "block_broken",
+    }
+    for dest_name, src_name in aliases.items():
+        src = DINER / f"{src_name}.png"
+        if src.exists():
+            copy_png(src, DINER / f"{dest_name}.png", "res://assets/tiles/diner/")
 
     print("pass2", len(list(PASS2.glob('*.png'))), "frames")
     print("diner", len(list(DINER.glob('*.png'))), "tiles")

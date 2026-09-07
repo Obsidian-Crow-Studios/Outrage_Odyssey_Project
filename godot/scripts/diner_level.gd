@@ -71,6 +71,7 @@ const TILE_ALIASES := {
 	"booth_single_torn": "booth_single_broken",
 	"stool_tipped": "stool_snapped",
 	"register_open": "register_broken",
+	"vent_block": "block_broken",
 }
 
 

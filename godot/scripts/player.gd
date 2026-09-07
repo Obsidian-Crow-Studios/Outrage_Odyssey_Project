@@ -13,10 +13,12 @@ const IDLE_FILES := {
 	"ne": "idle_ne.png",
 	"nw": "idle_nw.png",
 }
+# SHEET_MAP names (_00). SE has two real cells; SW uses flip_h of SE.
+# If only f0 exists, _build_frames duplicates it for the cycle.
 const WALK_FILES := {
-	"se": ["walk_se_0.png", "walk_se_1.png"],
-	"ne": ["walk_ne_0.png", "walk_ne_1.png", "walk_ne_2.png", "walk_ne_3.png"],
-	"nw": ["walk_nw_0.png", "walk_nw_1.png", "walk_nw_2.png", "walk_nw_3.png"],
+	"se": ["walk_se_00.png", "walk_se_01.png"],
+	"ne": ["walk_ne_00.png", "walk_ne_01.png", "walk_ne_02.png", "walk_ne_03.png"],
+	"nw": ["walk_nw_00.png", "walk_nw_01.png", "walk_nw_02.png", "walk_nw_03.png"],
 }
 
 @onready var sprite: AnimatedSprite2D = $Anim
@@ -136,11 +138,11 @@ func _build_frames() -> SpriteFrames:
 			var tex := _load_frame(str(filename))
 			if tex:
 				frames.add_frame(walk_name, tex)
-		# 2-frame SE cycle: if only one walk cell landed, bounce idle.
+		# Art lock: SW/SE may only have f0 — duplicate f0 for the cycle.
 		if frames.get_frame_count(walk_name) == 1:
-			var idle_tex := _load_frame(str(IDLE_FILES.get(dir, "idle_se.png")))
-			if idle_tex:
-				frames.add_frame(walk_name, idle_tex)
+			var f0 := frames.get_frame_texture(walk_name, 0)
+			if f0:
+				frames.add_frame(walk_name, f0)
 	return frames
 
 
@@ -148,7 +150,15 @@ func _load_frame(filename: String) -> Texture2D:
 	if filename == "":
 		return null
 	var names: Array[String] = [filename]
-	if filename.ends_with("_0.png"):
+	if filename.ends_with("_00.png"):
+		names.append(filename.replace("_00.png", "_0.png"))
+	elif filename.ends_with("_01.png"):
+		names.append(filename.replace("_01.png", "_1.png"))
+	elif filename.ends_with("_02.png"):
+		names.append(filename.replace("_02.png", "_2.png"))
+	elif filename.ends_with("_03.png"):
+		names.append(filename.replace("_03.png", "_3.png"))
+	elif filename.ends_with("_0.png"):
 		names.append(filename.replace("_0.png", "_00.png"))
 	elif filename.ends_with("_1.png"):
 		names.append(filename.replace("_1.png", "_01.png"))

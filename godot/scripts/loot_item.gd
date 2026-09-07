@@ -1,7 +1,7 @@
 extends Area2D
 class_name LootItem
 
-const PROP_DIR := "res://assets/props/"
+const ICON_DIRS := PackedStringArray(["res://assets/tiles/diner/", "res://assets/props/"])
 const ICONS := {
 	"Fries": "plate.png",
 	"Drink": "cup.png",
@@ -18,9 +18,11 @@ const ICONS := {
 func _ready() -> void:
 	label.text = "$%d" % value
 	var filename := str(ICONS.get(item_name, "plate.png"))
-	var path := PROP_DIR + filename
-	if ResourceLoader.exists(path):
-		sprite.texture = load(path) as Texture2D
-		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sprite.offset = Vector2(0, -12)
-		sprite.scale = Vector2(0.45, 0.45)
+	for folder in ICON_DIRS:
+		var path: String = folder + filename
+		if ResourceLoader.exists(path):
+			sprite.texture = load(path) as Texture2D
+			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sprite.offset = Vector2(0, -12)
+			sprite.scale = Vector2(0.45, 0.45)
+			break
