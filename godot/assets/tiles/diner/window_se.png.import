@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://awindowse000000"
-path="res://.godot/imported/window_se.png-adwindow_seiso.ctex"
+uid="uid://cysyvr5vvlc8v"
+path="res://.godot/imported/window_se.png-699b18764d9c9758fa3986591c6d43a7.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/window_se.png"
-dest_files=["res://.godot/imported/window_se.png-adwindow_seiso.ctex"]
+dest_files=["res://.godot/imported/window_se.png-699b18764d9c9758fa3986591c6d43a7.ctex"]
 
 [params]
 

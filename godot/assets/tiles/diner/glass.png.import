@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aglass000000000"
-path="res://.godot/imported/glass.png-adglassiso.ctex"
+uid="uid://cpdxkwg5xvvcx"
+path="res://.godot/imported/glass.png-c12f103b9e288230929b2f9b5ef656bb.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/glass.png"
-dest_files=["res://.godot/imported/glass.png-adglassiso.ctex"]
+dest_files=["res://.godot/imported/glass.png-c12f103b9e288230929b2f9b5ef656bb.ctex"]
 
 [params]
 

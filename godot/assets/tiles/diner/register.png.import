@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aregister000000"
-path="res://.godot/imported/register.png-adregisteriso.ctex"
+uid="uid://cpcacwv8boqdb"
+path="res://.godot/imported/register.png-1f53a3a2c5df00631f09113288fac10e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/register.png"
-dest_files=["res://.godot/imported/register.png-adregisteriso.ctex"]
+dest_files=["res://.godot/imported/register.png-1f53a3a2c5df00631f09113288fac10e.ctex"]
 
 [params]
 

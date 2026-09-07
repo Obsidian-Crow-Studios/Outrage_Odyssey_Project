@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aplant000000000"
-path="res://.godot/imported/plant.png-adplantiso.ctex"
+uid="uid://ddy7yguacwqhj"
+path="res://.godot/imported/plant.png-64b9c513091f52500e86c0362b558c5c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/plant.png"
-dest_files=["res://.godot/imported/plant.png-adplantiso.ctex"]
+dest_files=["res://.godot/imported/plant.png-64b9c513091f52500e86c0362b558c5c.ctex"]
 
 [params]
 

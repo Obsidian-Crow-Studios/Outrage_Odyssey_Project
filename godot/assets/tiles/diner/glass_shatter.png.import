@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aglassshatter00"
-path="res://.godot/imported/glass_shatter.png-adglass_shatteriso.ctex"
+uid="uid://cpdxddpyrancx"
+path="res://.godot/imported/glass_shatter.png-f2ec8135d15d8e89778afd4fcbbfe2cb.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/glass_shatter.png"
-dest_files=["res://.godot/imported/glass_shatter.png-adglass_shatteriso.ctex"]
+dest_files=["res://.godot/imported/glass_shatter.png-f2ec8135d15d8e89778afd4fcbbfe2cb.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://atabletoppled00"
-path="res://.godot/imported/table_toppled.png-adtable_topplediso.ctex"
+uid="uid://ug2b87nal7hb"
+path="res://.godot/imported/table_toppled.png-64638d3b42f05633b8cee5a03c01acac.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/table_toppled.png"
-dest_files=["res://.godot/imported/table_toppled.png-adtable_topplediso.ctex"]
+dest_files=["res://.godot/imported/table_toppled.png-64638d3b42f05633b8cee5a03c01acac.ctex"]
 
 [params]
 

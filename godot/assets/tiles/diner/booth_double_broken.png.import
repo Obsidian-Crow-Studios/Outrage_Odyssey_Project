@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aboothdoublebro"
-path="res://.godot/imported/booth_double_broken.png-adbooth_double_brokeni.ctex"
+uid="uid://cbw1a0tasxsoi"
+path="res://.godot/imported/booth_double_broken.png-03099532f365634303c73b5e53796e80.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/booth_double_broken.png"
-dest_files=["res://.godot/imported/booth_double_broken.png-adbooth_double_brokeni.ctex"]
+dest_files=["res://.godot/imported/booth_double_broken.png-03099532f365634303c73b5e53796e80.ctex"]
 
 [params]
 

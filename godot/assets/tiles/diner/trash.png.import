@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://atrash000000000"
-path="res://.godot/imported/trash.png-adtrashiso.ctex"
+uid="uid://cd1n5dtxggdf8"
+path="res://.godot/imported/trash.png-c13c7fa342a2d3f6f5370beafc210a38.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/trash.png"
-dest_files=["res://.godot/imported/trash.png-adtrashiso.ctex"]
+dest_files=["res://.godot/imported/trash.png-c13c7fa342a2d3f6f5370beafc210a38.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ahatchse0000000"
-path="res://.godot/imported/hatch_se.png-adhatch_seiso.ctex"
+uid="uid://c2gesxxnkomsd"
+path="res://.godot/imported/hatch_se.png-1838fe767e9a17a1827639bbd7191e8a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/hatch_se.png"
-dest_files=["res://.godot/imported/hatch_se.png-adhatch_seiso.ctex"]
+dest_files=["res://.godot/imported/hatch_se.png-1838fe767e9a17a1827639bbd7191e8a.ctex"]
 
 [params]
 

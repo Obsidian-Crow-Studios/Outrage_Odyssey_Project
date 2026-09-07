@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://aplate000000000"
-path="res://.godot/imported/plate.png-adplateiso.ctex"
+uid="uid://dd5ryguacwqhj"
+path="res://.godot/imported/plate.png-57c9084b94824e77ac5c29cdff6da1ba.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/plate.png"
-dest_files=["res://.godot/imported/plate.png-adplateiso.ctex"]
+dest_files=["res://.godot/imported/plate.png-57c9084b94824e77ac5c29cdff6da1ba.ctex"]
 
 [params]
 

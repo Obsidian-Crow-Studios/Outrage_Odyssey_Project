@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://afloora00000000"
-path="res://.godot/imported/floor_a.png-adfloor_aiso.ctex"
+uid="uid://dvwp5fqf1pq5t"
+path="res://.godot/imported/floor_a.png-68f562473b7016d07dfdea79dc78b9ea.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/floor_a.png"
-dest_files=["res://.godot/imported/floor_a.png-adfloor_aiso.ctex"]
+dest_files=["res://.godot/imported/floor_a.png-68f562473b7016d07dfdea79dc78b9ea.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://adoorse00000000"
-path="res://.godot/imported/door_se.png-addoor_seiso.ctex"
+uid="uid://qjopcgg2xra2"
+path="res://.godot/imported/door_se.png-a2367098cdc3e4521aad0097c26033bb.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/door_se.png"
-dest_files=["res://.godot/imported/door_se.png-addoor_seiso.ctex"]
+dest_files=["res://.godot/imported/door_se.png-a2367098cdc3e4521aad0097c26033bb.ctex"]
 
 [params]
 

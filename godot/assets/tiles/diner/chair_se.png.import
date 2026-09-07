@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://achairse0000000"
-path="res://.godot/imported/chair_se.png-adchair_seiso.ctex"
+uid="uid://btq8lcj8a6emh"
+path="res://.godot/imported/chair_se.png-6fb2396f82e9a6f2af7ddb16a2d61f84.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/chair_se.png"
-dest_files=["res://.godot/imported/chair_se.png-adchair_seiso.ctex"]
+dest_files=["res://.godot/imported/chair_se.png-6fb2396f82e9a6f2af7ddb16a2d61f84.ctex"]
 
 [params]
 

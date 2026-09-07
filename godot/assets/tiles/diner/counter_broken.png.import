@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://acounterbroken0"
-path="res://.godot/imported/counter_broken.png-adcounter_brokeniso.ctex"
+uid="uid://bo3j0k0htb0qx"
+path="res://.godot/imported/counter_broken.png-92c0fbed4a076ae4a494f15382ccac22.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/counter_broken.png"
-dest_files=["res://.godot/imported/counter_broken.png-adcounter_brokeniso.ctex"]
+dest_files=["res://.godot/imported/counter_broken.png-92c0fbed4a076ae4a494f15382ccac22.ctex"]
 
 [params]
 

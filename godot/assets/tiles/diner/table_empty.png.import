@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://atableempty0000"
-path="res://.godot/imported/table_empty.png-adtable_emptyiso.ctex"
+uid="uid://ug1u67rn8uhb"
+path="res://.godot/imported/table_empty.png-34a8f9053db721dce6181a52c8266902.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/table_empty.png"
-dest_files=["res://.godot/imported/table_empty.png-adtable_emptyiso.ctex"]
+dest_files=["res://.godot/imported/table_empty.png-34a8f9053db721dce6181a52c8266902.ctex"]
 
 [params]
 

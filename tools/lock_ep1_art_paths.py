@@ -57,10 +57,13 @@ detect_3d/compress_to=0
 
 
 def write_import(path: Path, res_dir: str) -> None:
+    dest = path.with_suffix(".png.import")
+    if dest.exists():
+        return
     name = path.stem
     digest = f"ad{name}iso"[0:22]
     uid = "a" + "".join(ch for ch in name if ch.isalnum())[:14].ljust(14, "0")
-    path.with_suffix(".png.import").write_text(
+    dest.write_text(
         IMPORT.format(uid=uid, name=name, digest=digest, res=f"{res_dir}{path.name}"),
         encoding="utf-8",
     )

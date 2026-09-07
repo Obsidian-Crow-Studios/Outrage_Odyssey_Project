@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://amenusign000000"
-path="res://.godot/imported/menu_sign.png-admenu_signiso.ctex"
+uid="uid://cymjyg8b5k8ox"
+path="res://.godot/imported/menu_sign.png-19b1fa71c56ab1bc1819f8dc34bd4b0e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/menu_sign.png"
-dest_files=["res://.godot/imported/menu_sign.png-admenu_signiso.ctex"]
+dest_files=["res://.godot/imported/menu_sign.png-19b1fa71c56ab1bc1819f8dc34bd4b0e.ctex"]
 
 [params]
 

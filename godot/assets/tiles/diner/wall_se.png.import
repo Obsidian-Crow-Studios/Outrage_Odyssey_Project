@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://awallse00000000"
-path="res://.godot/imported/wall_se.png-adwall_seiso.ctex"
+uid="uid://cnutj4me0y3rf"
+path="res://.godot/imported/wall_se.png-d15e5164c15efda96e36cfbab175bde9.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/wall_se.png"
-dest_files=["res://.godot/imported/wall_se.png-adwall_seiso.ctex"]
+dest_files=["res://.godot/imported/wall_se.png-d15e5164c15efda96e36cfbab175bde9.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ablockbroken000"
-path="res://.godot/imported/block_broken.png-adblock_brokeniso.ctex"
+uid="uid://c5tys5kr6geol"
+path="res://.godot/imported/block_broken.png-0e047da404916d77a02a1eeda798be64.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/block_broken.png"
-dest_files=["res://.godot/imported/block_broken.png-adblock_brokeniso.ctex"]
+dest_files=["res://.godot/imported/block_broken.png-0e047da404916d77a02a1eeda798be64.ctex"]
 
 [params]
 

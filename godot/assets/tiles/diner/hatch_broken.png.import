@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ahatchbroken000"
-path="res://.godot/imported/hatch_broken.png-adhatch_brokeniso.ctex"
+uid="uid://c2geccl6xcmsd"
+path="res://.godot/imported/hatch_broken.png-7c96a17cda4c7b35b7b70fecbc52d57e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/hatch_broken.png"
-dest_files=["res://.godot/imported/hatch_broken.png-adhatch_brokeniso.ctex"]
+dest_files=["res://.godot/imported/hatch_broken.png-7c96a17cda4c7b35b7b70fecbc52d57e.ctex"]
 
 [params]
 

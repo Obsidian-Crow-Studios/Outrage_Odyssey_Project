@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://awalknw30000000"
-path="res://.godot/imported/walk_nw_3.png-adwalk_nw_3iso.ctex"
+uid="uid://cnto27me0y3rf"
+path="res://.godot/imported/walk_nw_3.png-d9c0b49a24901781573dca94f2cf6d82.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/jada/pass2/walk_nw_3.png"
-dest_files=["res://.godot/imported/walk_nw_3.png-adwalk_nw_3iso.ctex"]
+dest_files=["res://.godot/imported/walk_nw_3.png-d9c0b49a24901781573dca94f2cf6d82.ctex"]
 
 [params]
 

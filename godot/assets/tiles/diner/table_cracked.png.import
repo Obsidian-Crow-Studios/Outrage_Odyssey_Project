@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://atablecracked00"
-path="res://.godot/imported/table_cracked.png-adtable_crackediso.ctex"
+uid="uid://ug1tcq88l7hb"
+path="res://.godot/imported/table_cracked.png-b471320b278120b53df1df112b90ce3d.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/table_cracked.png"
-dest_files=["res://.godot/imported/table_cracked.png-adtable_crackediso.ctex"]
+dest_files=["res://.godot/imported/table_cracked.png-b471320b278120b53df1df112b90ce3d.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://amenuflat000000"
-path="res://.godot/imported/menu_flat.png-admenu_flatiso.ctex"
+uid="uid://cyl52bfb5k8ox"
+path="res://.godot/imported/menu_flat.png-b5cd458a21fa409ba6c324ba9043d66e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/menu_flat.png"
-dest_files=["res://.godot/imported/menu_flat.png-admenu_flatiso.ctex"]
+dest_files=["res://.godot/imported/menu_flat.png-b5cd458a21fa409ba6c324ba9043d66e.ctex"]
 
 [params]
 

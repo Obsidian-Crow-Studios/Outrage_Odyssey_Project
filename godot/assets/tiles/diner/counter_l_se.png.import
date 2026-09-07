@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://acounterlse0000"
-path="res://.godot/imported/counter_l_se.png-adcounter_l_seiso.ctex"
+uid="uid://bo3j0lbijrm3x"
+path="res://.godot/imported/counter_l_se.png-9a1d29baf19882be3a644b47fc62da09.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/counter_l_se.png"
-dest_files=["res://.godot/imported/counter_l_se.png-adcounter_l_seiso.ctex"]
+dest_files=["res://.godot/imported/counter_l_se.png-9a1d29baf19882be3a644b47fc62da09.ctex"]
 
 [params]
 

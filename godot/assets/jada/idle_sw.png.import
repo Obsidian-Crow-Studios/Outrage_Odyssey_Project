@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cidlesw00000000"
-path="res://.godot/imported/idle_sw.png-jadaidle_swiso.ctex"
+uid="uid://bxhla83h6qh2f"
+path="res://.godot/imported/idle_sw.png-f5684bc1a7e0adf46827bb8029e5ef7a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/jada/idle_sw.png"
-dest_files=["res://.godot/imported/idle_sw.png-jadaidle_swiso.ctex"]
+dest_files=["res://.godot/imported/idle_sw.png-f5684bc1a7e0adf46827bb8029e5ef7a.ctex"]
 
 [params]
 

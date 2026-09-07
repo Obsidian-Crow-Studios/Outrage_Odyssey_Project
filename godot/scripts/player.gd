@@ -4,7 +4,7 @@ class_name Player
 const SPEED := 180.0
 const WALK_FPS := 8.0
 const PIXEL_SCALE := 1.3
-const FRAME_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
+const FRAME_DIRS: Array[String] = ["res://assets/jada/pass2/", "res://assets/jada/"]
 
 ## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
 const IDLE_FILES := {
@@ -168,7 +168,7 @@ func _load_frame(filename: String) -> Texture2D:
 		names.append(filename.replace("_3.png", "_03.png"))
 	for folder in FRAME_DIRS:
 		for name in names:
-			var path := folder + name
+			var path: String = str(folder) + name
 			if ResourceLoader.exists(path):
 				var tex := load(path) as Texture2D
 				if tex:

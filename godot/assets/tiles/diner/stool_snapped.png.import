@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://astoolsnapped00"
-path="res://.godot/imported/stool_snapped.png-adstool_snappediso.ctex"
+uid="uid://bo6qnggnnfpid"
+path="res://.godot/imported/stool_snapped.png-dbe51080997ed986ec4a5cb7a49db35a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/stool_snapped.png"
-dest_files=["res://.godot/imported/stool_snapped.png-adstool_snappediso.ctex"]
+dest_files=["res://.godot/imported/stool_snapped.png-dbe51080997ed986ec4a5cb7a49db35a.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://acupspill000000"
-path="res://.godot/imported/cup_spill.png-adcup_spilliso.ctex"
+uid="uid://dotkjdehlkrc6"
+path="res://.godot/imported/cup_spill.png-a595809eda0c8466c7e1fb094b079973.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tiles/diner/cup_spill.png"
-dest_files=["res://.godot/imported/cup_spill.png-adcup_spilliso.ctex"]
+dest_files=["res://.godot/imported/cup_spill.png-a595809eda0c8466c7e1fb094b079973.ctex"]
 
 [params]
 
