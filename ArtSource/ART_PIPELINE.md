@@ -34,7 +34,14 @@ Two sheets only: `jada-pass2-4dir.png` + `jada-walk-ne-nw.png`.
 | NE/NW walk | 2×4, 1536×1024 | Top walk NE 0–3. Bottom walk NW 0–3. |
 
 `python3 tools/slice_jada_pass2.py` → 48×64 PNGs, nearest-neighbor.  
+Desktop lock also ships `jada_walk_se_00..03` and `jada_walk_sw_00..03` in `godot/assets/jada/pass2/`. Engine prefers those names; older `walk_se_*` remains fallback.  
 Old portraits are unused in-world. Do not flatten to Pass 1.
+
+## NPC — waiter / manager / rival / thief / security
+
+`godot/assets/npc/` — 28 frames: waiter idle+walk_f0 4dir, manager idle 4dir, rival idle+walk_f0 4dir, thief idle 4dir, security idle 4dir.
+
+Names: `{role}_idle_{dir}.png`, `{role}_walk_{dir}.png` (f0). `IsoFrames` strips leftover iso diamond guides in the foot box. Missing files fall back to `godot/assets/npcs/*.png` placeholders.
 
 ## Furniture — approved
 

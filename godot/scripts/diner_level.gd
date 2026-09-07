@@ -406,10 +406,15 @@ func _world_to_cell(local_pos: Vector2) -> Vector2i:
 
 
 func _spawn_cast() -> void:
-	_add_npc(GameNPC.Kind.WAITER, _cell_world(4, 4))
-	_add_npc(GameNPC.Kind.WAITER, _cell_world(7, 4))
+	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(4, 4))
+	waiter_a.facing = "se"
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(7, 4))
+	waiter_b.facing = "sw"
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(6, 3))
 	manager.max_interactions = 3
+	manager.facing = "se"
+	var rival := _add_npc(GameNPC.Kind.RIVAL, _cell_world(10, 8))
+	rival.facing = "sw"
 
 	_spawn_loot(_cell_world(2, 5), 15, "Fries")
 	_spawn_loot(_cell_world(6, 6), 25, "Drink")
@@ -434,6 +439,8 @@ func _add_npc(kind: GameNPC.Kind, local_pos: Vector2) -> GameNPC:
 	npc.add_to_group("npc")
 	if kind == GameNPC.Kind.SECURITY:
 		npc.add_to_group("security")
+	if kind == GameNPC.Kind.RIVAL:
+		npc.add_to_group("rival")
 	npc.input_pickable = true
 	world.get_node("Actors").add_child(npc)
 	return npc

@@ -577,6 +577,7 @@ func _update_security(delta: float) -> void:
 				continue
 			var to_player: Vector2 = player.global_position - sec.global_position
 			if to_player.length() > 8.0:
+				sec.face_vector(to_player)
 				sec.global_position += to_player.normalized() * 120.0 * delta
 			if to_player.length() < 42.0:
 				if not sec.has_meta("hit_cd") or now > sec.get_meta("hit_cd"):
@@ -644,6 +645,13 @@ func _game_over() -> void:
 
 func start_rival_focus() -> void:
 	GameAudio.enter_rival()
+	if get_tree().get_nodes_in_group("rival").is_empty():
+		var scene := preload("res://scenes/rival.tscn")
+		var rival: GameNPC = scene.instantiate()
+		rival.kind = GameNPC.Kind.RIVAL
+		rival.global_position = player.global_position + Vector2(140, -60)
+		rival.add_to_group("rival")
+		_actor_root().add_child(rival)
 
 
 func defeat_rival() -> void:

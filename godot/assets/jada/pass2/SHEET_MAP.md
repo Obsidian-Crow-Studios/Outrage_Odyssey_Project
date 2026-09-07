@@ -13,12 +13,10 @@ Sliced from `ArtSource/Jada/jada-pass2-4dir.png` + `jada-walk-ne-nw.png`.
 | `idle_se.png` `idle_ne.png` `idle_sw.png` `idle_nw.png` | 4-dir idle |
 | `walk_ne_00.png` … `walk_ne_03.png` | full NE cycle (`walk_ne_0` aliases) |
 | `walk_nw_00.png` … `walk_nw_03.png` | full NW cycle |
-| `walk_se_00.png` `walk_se_01.png` | SE cycle (two 4dir cells; if only f0, duplicate it) |
-| `walk_sw_00.png` `walk_sw_01.png` | SE f0 duplicates; engine `flip_h` of SE walk |
+| `jada_walk_se_00.png` … `jada_walk_se_03.png` | Desktop full SE walk (falls back to `walk_se_00` / `01`) |
+| `jada_walk_sw_00.png` … `jada_walk_sw_03.png` | Desktop full SW walk (else `flip_h` of SE) |
 
-Rebuild: `python3 tools/slice_jada_pass2.py && python3 tools/lock_ep1_art_paths.py`
-
-Staff / rival / thief sheets are **not** in this lock. Keep existing NPC placeholders.
+Staff / rival / thief / security: `godot/assets/npc/` (`{role}_idle_{dir}.png`, waiter/rival `{role}_walk_{dir}.png` f0). Placeholders remain in `godot/assets/npcs/`.
 
 ## Tiles — `godot/assets/tiles/diner/`
 
