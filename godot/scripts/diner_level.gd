@@ -65,14 +65,34 @@ func _build_diner() -> void:
 	_spawn_cast()
 
 
+# Art Director names that are not the sliced filenames.
+const TILE_ALIASES := {
+	"booth_double_torn": "booth_double_broken",
+	"booth_single_torn": "booth_single_broken",
+	"stool_tipped": "stool_snapped",
+	"register_open": "register_broken",
+}
+
+
 func _tex(tile_id: String) -> Texture2D:
-	var folders := PackedStringArray(["res://assets/tiles/", "res://assets/props/"])
+	var folders := PackedStringArray([
+		"res://assets/tiles/diner/",
+		"res://assets/tiles/",
+		"res://assets/props/",
+	])
+	var names := PackedStringArray([tile_id])
+	if TILE_ALIASES.has(tile_id):
+		names.append(str(TILE_ALIASES[tile_id]))
+	for key in TILE_ALIASES:
+		if str(TILE_ALIASES[key]) == tile_id:
+			names.append(str(key))
 	for folder in folders:
-		var path: String = folder + tile_id + ".png"
-		if ResourceLoader.exists(path):
-			var loaded := load(path) as Texture2D
-			if loaded:
-				return loaded
+		for i in names.size():
+			var path: String = folder + names[i] + ".png"
+			if ResourceLoader.exists(path):
+				var loaded := load(path) as Texture2D
+				if loaded:
+					return loaded
 	return null
 
 
