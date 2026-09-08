@@ -15,5 +15,6 @@ Sound Engineer diner audit — **16-bit mono 44.1 kHz**:
 - `sfx_win_venue_dominated.wav` — Venue Dominated
 - `sfx_lose_bit_ended.wav` — Bit Ended
 
-Wav binaries live on Desktop. Do not rename cues.
-Do not delete this folder.
+Wav binaries: Episode 1 currently ships **placeholder chirps** (16-bit mono 44.1 kHz)
+at these exact filenames so F5 is audible. Sound Engineer replaces in place.
+See `SOUND_CUES.md`. Do not rename.

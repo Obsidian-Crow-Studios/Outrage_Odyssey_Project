@@ -5,7 +5,11 @@ extends RefCounted
 ## Missing Desktop files stay null so callers can fall back.
 
 const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
-const NPC_DIRS := ["res://assets/npc/", "res://assets/npcs/"]
+## Shippable Ep1 cast (waiter/manager) loads ONLY from assets/npc/.
+## Blob fallback in assets/npcs/ is deferred-cast only (rival/thief/security).
+const NPC_DIRS := ["res://assets/npc/"]
+const NPC_BLOB_DIRS := ["res://assets/npcs/"]
+const SHIP_ROLES := ["waiter", "manager"]
 
 static var _cache: Dictionary = {}
 
@@ -76,9 +80,11 @@ static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Tex
 		"%s_%s_%s_2.png" % [role, pose, dir],
 		"%s_%s_%s_3.png" % [role, pose, dir],
 	]
-	# Placeholders in assets/npcs/{role}.png (Desktop Pass2 PNGs drop into assets/npc/).
-	files.append("%s.png" % role)
-	var loaded := _dedupe(files, false)
+	# Deferred roles may still use assets/npcs/{role}.png blobs. Shippable
+	# waiter/manager must resolve named frames under assets/npc/ only.
+	if role not in SHIP_ROLES:
+		files.append("%s.png" % role)
+	var loaded := _dedupe(files, false, role)
 	if loaded.is_empty() and role == "rival":
 		loaded = load_npc_cycle("waiter", pose, dir)
 	return loaded
@@ -217,24 +223,29 @@ static func _aliases(filename: String) -> Array[String]:
 	return names
 
 
-static func _dedupe(files: Array[String], jada: bool) -> Array[Texture2D]:
+static func _dedupe(files: Array[String], jada: bool, role: String = "") -> Array[Texture2D]:
 	var loaded: Array[Texture2D] = []
 	for filename in files:
 		var tex: Texture2D
 		if jada:
 			tex = load_jada(filename)
 		else:
-			tex = _load_npc_file(filename)
+			tex = _load_npc_file(filename, role)
 		if tex:
 			loaded.append(tex)
 	return _dedupe_tex(loaded)
 
 
-static func _load_npc_file(filename: String) -> Texture2D:
+static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 	for folder in NPC_DIRS:
 		var tex := load_path(str(folder) + filename)
 		if tex:
 			return tex
+	if role not in SHIP_ROLES:
+		for folder in NPC_BLOB_DIRS:
+			var tex := load_path(str(folder) + filename)
+			if tex:
+				return tex
 	return null
 
 

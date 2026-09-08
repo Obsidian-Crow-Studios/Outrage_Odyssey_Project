@@ -3,7 +3,7 @@ class_name Player
 
 const SPEED := 180.0
 const WALK_FPS := 8.0
-const PIXEL_SCALE := 2.0
+const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
 
 ## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
@@ -63,12 +63,7 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	if moving:
-		_walk_phase += delta * 14.0
-		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 3.0
-	else:
-		_walk_phase = 0.0
-		sprite.offset.y = FOOT_OFFSET
+	sprite.offset.y = FOOT_OFFSET
 	move_and_slide()
 
 

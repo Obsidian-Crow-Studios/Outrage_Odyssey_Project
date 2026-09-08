@@ -1,8 +1,8 @@
 extends Node
 
-## SFX one-shots + looping BGM. WAV binaries live locally (Desktop / Mac).
-## Missing files stay silent so F5 still runs without those assets.
-## Cues keep these exact names on the default bus — no extra buses.
+## SFX one-shots + looping BGM. Episode 1 diner cues are committed as
+## placeholder chirps at locked filenames (SOUND_CUES.md). Missing files stay
+## silent so F5 still runs. Cues keep these exact names on the default bus.
 ## Sound Engineer: sfx_interact_slight ~95ms; sfx_outburst_smash ~0.45s.
 
 const SFX_DIR := "res://assets/sfx/"
