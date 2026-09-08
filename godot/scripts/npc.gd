@@ -37,6 +37,9 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4
 	add_to_group("npc")
+	var hull := get_node_or_null("CollisionPolygon2D") as CollisionPolygon2D
+	if hull:
+		hull.polygon = IsoHelper.diamond_points(36.0, 20.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.offset = Vector2(0, FOOT_OFFSET)
@@ -172,6 +175,7 @@ func _tick_move(delta: float) -> void:
 	if get_real_velocity().length() < 6.0:
 		_stuck += delta
 		if _stuck > 0.4:
+			## Blocked: stop and face. Do not skip/teleport to the next diamond.
 			velocity = Vector2.ZERO
 			move_and_slide()
 			_play_locomotion(false)

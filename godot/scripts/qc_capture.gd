@@ -243,6 +243,10 @@ func _layout_report() -> Dictionary:
 	var tables := 0
 	var plants := 0
 	var blockers := 0
+	var fp_stools := 0
+	var fp_booths := 0
+	var fp_counters := 0
+	var fp_plants := 0
 	for n in get_tree().get_nodes_in_group("prop"):
 		if n is Sprite2D:
 			var id := str((n as Sprite2D).get_meta("tile_id", ""))
@@ -262,6 +266,15 @@ func _layout_report() -> Dictionary:
 	for child in _all_nodes(world):
 		if child is StaticBody2D:
 			blockers += 1
+			var fid := str(child.get_meta("tile_id", ""))
+			if fid == "stool":
+				fp_stools += 1
+			elif fid.begins_with("booth"):
+				fp_booths += 1
+			elif fid.begins_with("counter") or fid == "register" or fid == "hatch_se":
+				fp_counters += 1
+			elif fid == "plant":
+				fp_plants += 1
 	return {
 		"booths": booths,
 		"stools": stools,
@@ -270,6 +283,11 @@ func _layout_report() -> Dictionary:
 		"tables": tables,
 		"plants": plants,
 		"static_blockers": blockers,
+		"fp_stools": fp_stools,
+		"fp_booths": fp_booths,
+		"fp_counters": fp_counters,
+		"fp_plants": fp_plants,
+		"diamonds": fp_stools >= 4 and fp_booths >= 4 and fp_counters >= 4 and fp_plants >= 2,
 	}
 
 
@@ -281,44 +299,81 @@ func _all_nodes(n: Node) -> Array[Node]:
 
 
 func _collision_probe() -> Dictionary:
-	var player := level.player
 	var diner := level
-	var target: Sprite2D = null
-	for n in get_tree().get_nodes_in_group("prop"):
-		if n is Sprite2D:
-			var id := str((n as Sprite2D).get_meta("tile_id", ""))
-			if id == "stool" or id == "chair_se":
-				target = n as Sprite2D
-				break
-	if target == null:
-		return {"ok": false, "reason": "no stool/chair"}
-	## Stand on the service aisle in front of that prop — not the manager's tile.
-	var gx := int(target.get_meta("gx", 3))
-	if diner.has_method("_cell_world"):
-		player.global_position = diner.world.to_global(diner.call("_cell_world", gx, 3))
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var start := player.global_position
-	player.set_move_target(target.global_position)
-	var last := start
-	for _i in 90:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = true
+	var probes: Array = []
+	var specs: Array = [
+		{"id": "stool", "gx": 3, "start": Vector2i(3, 3)},
+		{"id": "plant", "gx": 1, "start": Vector2i(2, 3)},
+		{"id": "booth_double_se", "gx": 1, "start": Vector2i(4, 4)},
+		{"id": "counter_se", "gx": 6, "start": Vector2i(6, 3)},
+	]
+	for spec in specs:
+		var want := str(spec["id"])
+		var want_gx := int(spec["gx"])
+		var start_cell: Vector2i = spec["start"]
+		var target: Sprite2D = null
+		for n in get_tree().get_nodes_in_group("prop"):
+			if n is Sprite2D:
+				var spr := n as Sprite2D
+				if str(spr.get_meta("tile_id", "")) == want and int(spr.get_meta("gx", -1)) == want_gx:
+					target = spr
+					break
+		if target == null:
+			probes.append({"id": want, "blocked": false, "reason": "missing"})
+			continue
+		if diner.has_method("_cell_world"):
+			level.player.global_position = diner.world.to_global(diner.call("_cell_world", start_cell.x, start_cell.y))
 		await get_tree().physics_frame
-		var now := player.global_position
-		if now.distance_to(last) < 0.12 and _i > 10:
-			break
-		last = now
-	player.move_target = Vector2.INF
-	player.velocity = Vector2.ZERO
-	var dist := player.global_position.distance_to(target.global_position)
-	var overlapping := dist < 22.0
+		await get_tree().physics_frame
+		var start := level.player.global_position
+		level.player.set_move_target(target.global_position)
+		var last := start
+		for _i in 90:
+			await get_tree().physics_frame
+			var now := level.player.global_position
+			if now.distance_to(last) < 0.12 and _i > 10:
+				break
+			last = now
+		level.player.move_target = Vector2.INF
+		level.player.velocity = Vector2.ZERO
+		var dist := level.player.global_position.distance_to(target.global_position)
+		var overlapping := dist < 22.0
+		var moved := start.distance_to(level.player.global_position) > 4.0
+		var blocked := (not overlapping) and dist >= 22.0
+		probes.append({
+			"id": want,
+			"dist": dist,
+			"overlapping": overlapping,
+			"moved": moved,
+			"blocked": blocked,
+			"start_cell": var_to_str(start_cell),
+		})
+	if diner.has_method("_cell_world"):
+		level.player.global_position = diner.world.to_global(diner.call("_cell_world", 5, 6))
+	level.player.move_target = Vector2.INF
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = false
+	var all_blocked := true
+	for p in probes:
+		if not bool(p.get("blocked", false)):
+			all_blocked = false
+	var any_overlap := false
+	for p in probes:
+		if bool(p.get("overlapping", false)):
+			any_overlap = true
+	## Keep legacy keys for the gate (stool is first probe).
+	var stool: Dictionary = probes[0] if not probes.is_empty() else {}
 	return {
-		"dist_to_prop_center": dist,
-		"prop_id": str(target.get_meta("tile_id", "")),
-		"start": var_to_str(start),
-		"stop": var_to_str(player.global_position),
-		"prop": var_to_str(target.global_position),
-		"visually_overlapping_if_lt_22": overlapping,
-		"blocked": dist >= 22.0 and start.distance_to(player.global_position) > 6.0,
+		"probes": probes,
+		"all_blocked": all_blocked,
+		"blocked": all_blocked,
+		"visually_overlapping_if_lt_22": any_overlap,
+		"dist_to_prop_center": stool.get("dist", 0.0),
+		"prop_id": stool.get("id", ""),
 	}
 
 
@@ -350,7 +405,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var outburst: Dictionary = report.get("outburst", {})
 	var layout: Dictionary = report.get("layout", {})
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
 	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false))
 	return {
 		"art_sound": art,

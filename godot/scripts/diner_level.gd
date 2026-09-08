@@ -344,6 +344,10 @@ func _add_blocker(gx: int, gy: int, tile_id: String) -> void:
 	body.collision_layer = 2
 	body.collision_mask = 0
 	body.position = _cell_world(gx, gy)
+	body.add_to_group("footprint")
+	body.set_meta("tile_id", tile_id)
+	body.set_meta("gx", gx)
+	body.set_meta("gy", gy)
 	var poly := CollisionPolygon2D.new()
 	var fp: Vector2 = FOOTPRINTS.get(tile_id, Vector2(IsoHelper.TILE_W * 0.7, IsoHelper.TILE_H * 0.7))
 	poly.polygon = IsoHelper.diamond_points(fp.x, fp.y)
@@ -427,7 +431,8 @@ func _scatter_outburst_extras() -> int:
 
 func _spawn_cast() -> void:
 	## Waiter A: counter right → booth A (left) aisle → counter.
-	## Axis-aligned empty diamonds only — no diagonal cuts through furniture.
+	## Empty floor diamonds only. (6,3)→(5,4) is the aisle squeeze around the
+	## manager — not a cut through a booth/stool/plant cell.
 	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
 	waiter_a.facing = "sw"
 	waiter_a.move_speed = 42.0

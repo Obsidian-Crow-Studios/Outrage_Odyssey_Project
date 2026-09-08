@@ -31,6 +31,9 @@ func _ready() -> void:
 	add_to_group("player")
 	motion_mode = MOTION_MODE_FLOATING
 	collision_mask = 2 | 4
+	var hull := get_node_or_null("CollisionPolygon2D") as CollisionPolygon2D
+	if hull:
+		hull.polygon = IsoHelper.diamond_points(40.0, 22.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
