@@ -11,7 +11,7 @@ enum Kind { WAITER, MANAGER, SECURITY, PATRON, RIVAL }
 		var changed := facing != value
 		facing = value
 		if changed and is_node_ready() and not _moving:
-			_play_idle()
+			_play_locomotion(false)
 
 var interact_count := 0
 var is_frozen := false
@@ -43,7 +43,7 @@ func _ready() -> void:
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.sprite_frames = _build_frames()
 	_fit_to_jada_height()
-	_play_idle()
+	_play_locomotion(false)
 	match kind:
 		Kind.WAITER:
 			label.text = "Waiter"
