@@ -25,7 +25,7 @@ y_sort_enabled = true
 position = Vector2(0, 280)
 y_sort_enabled = true
 
-[node name="Camera2D" type="Camera2D" parent="World/Actors/Player"]
+[node name="Camera2D" type="Camera2D" parent="World"]
 zoom = Vector2(1.85, 1.85)
 position_smoothing_enabled = false
 

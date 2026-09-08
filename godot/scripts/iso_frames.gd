@@ -28,7 +28,10 @@ static func load_path(path: String) -> Texture2D:
 	var tex := load(path) as Texture2D
 	if tex == null:
 		return null
-	var stripped := strip_guides(tex)
+	## Do not punch character frames — guide flood-fill ate cream shirts / legs
+	## and made staff look see-through on the floor.
+	var is_actor := path.contains("/jada/") or path.contains("/npc/")
+	var stripped := tex if is_actor else strip_guides(tex)
 	_cache[path] = stripped
 	return stripped
 

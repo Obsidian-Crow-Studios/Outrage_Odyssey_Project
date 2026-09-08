@@ -406,7 +406,9 @@ func _outburst_mode() -> void:
 		return
 	is_in_outburst = false
 	player.is_invincible = false
-	player.modulate.a = 1.0
+	player.modulate = Color.WHITE
+	if player.sprite:
+		player.sprite.modulate.a = 1.0
 	heat = 0.0
 	player.sync_pose(heat, is_live, false)
 	_refresh_objectives()
@@ -734,18 +736,25 @@ func _apply_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
-	if venue_camera_center != Vector2.INF and player:
-		cam.offset = venue_camera_center - player.global_position + camera_shake
-	else:
-		cam.offset = camera_shake
+	## Parent-follow + offset = venue_center - player inverts pan (move left → camera right).
+	if player and cam.get_parent() == player:
+		var host: Node = world if world else self
+		player.remove_child(cam)
+		host.add_child(cam)
+	if venue_camera_center != Vector2.INF:
+		cam.global_position = venue_camera_center
+	cam.offset = camera_shake
 
 
 func _game_camera() -> Camera2D:
+	var world_cam := get_node_or_null("World/Camera2D") as Camera2D
+	if world_cam:
+		return world_cam
 	if player:
 		var on_player := player.get_node_or_null("Camera2D") as Camera2D
 		if on_player:
 			return on_player
-	return get_node_or_null("World/Camera2D") as Camera2D
+	return null
 
 
 func _shake_camera(amount: float = 6.0, time: float = 0.25) -> void:

@@ -36,6 +36,7 @@ func run(host: LevelBase) -> void:
 	report["audio"] = await _audio_report()
 	report["cast"] = _cast_report()
 	report["layout"] = _layout_report()
+	report["camera"] = _camera_report()
 	report["smash"] = _smash_hook_report()
 
 	await _shot("01_venue_full")
@@ -47,9 +48,11 @@ func run(host: LevelBase) -> void:
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			var npc := n as GameNPC
-			if npc.kind == GameNPC.Kind.WAITER and waiter == null:
-				waiter = npc
-				waiter_start = npc.global_position
+			if npc.kind == GameNPC.Kind.WAITER:
+				var role := str(npc.get_meta("waiter_role", ""))
+				if waiter == null or role == "patrol":
+					waiter = npc
+					waiter_start = npc.global_position
 			elif npc.kind == GameNPC.Kind.MANAGER:
 				manager = npc
 
@@ -230,6 +233,8 @@ func _cast_report() -> Dictionary:
 		"thieves": thief_n,
 		"lawyers": lawyer_n,
 		"shippable_cast": waiter_n == 2 and manager_n == 1 and rival_n == 0 and security_n == 0 and thief_n == 0 and lawyer_n == 0,
+		"waiter_roles": _waiter_roles(),
+		"staff_opaque": _staff_opaque(),
 		"waiter_from_npc_dir": waiter_from_npc_dir,
 		"named_waiter_se": ResourceLoader.exists("res://assets/npc/waiter_idle_se.png"),
 		"named_waiter_walk_f0": ResourceLoader.exists("res://assets/npc/waiter_walk_se_f0.png"),
@@ -298,6 +303,102 @@ func _layout_report() -> Dictionary:
 		"floor_w": 12,
 		"floor_h": 10,
 		"two_bar_stools": stools == 2,
+		"stool_cells": _stool_cells(),
+		"stools_at_bar": _stools_at_bar(),
+		"register_flip": _register_flip(),
+		"register_cell": _register_cell(),
+	}
+
+
+func _waiter_roles() -> Dictionary:
+	var patrol_n := 0
+	var register_n := 0
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.WAITER:
+			var npc := n as GameNPC
+			var role := str(npc.get_meta("waiter_role", ""))
+			if role == "register" or npc.patrol_points.is_empty():
+				register_n += 1
+			else:
+				patrol_n += 1
+	return {
+		"patrol": patrol_n,
+		"register": register_n,
+		"split": patrol_n == 1 and register_n == 1,
+	}
+
+
+func _staff_opaque() -> bool:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			var npc := n as GameNPC
+			if npc.modulate.a < 0.98:
+				return false
+			if npc.sprite and npc.sprite.modulate.a < 0.98:
+				return false
+	if level.player:
+		if level.player.modulate.a < 0.98:
+			return false
+		if level.player.sprite and level.player.sprite.modulate.a < 0.98:
+			return false
+	return true
+
+
+func _stool_cells() -> Array:
+	var cells: Array = []
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D and str((n as Sprite2D).get_meta("tile_id", "")) == "stool":
+			cells.append([int((n as Sprite2D).get_meta("gx", -1)), int((n as Sprite2D).get_meta("gy", -1))])
+	return cells
+
+
+func _stools_at_bar() -> bool:
+	var want := {Vector2i(1, 2): true, Vector2i(2, 2): true}
+	var seen := 0
+	for cell in _stool_cells():
+		var key := Vector2i(int(cell[0]), int(cell[1]))
+		if want.has(key):
+			seen += 1
+	return seen == 2
+
+
+func _register_flip() -> bool:
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D and str((n as Sprite2D).get_meta("tile_id", "")) == "register":
+			return bool((n as Sprite2D).get_meta("flip", false)) or (n as Sprite2D).flip_h
+	return false
+
+
+func _register_cell() -> Array:
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D and str((n as Sprite2D).get_meta("tile_id", "")) == "register":
+			return [int((n as Sprite2D).get_meta("gx", -1)), int((n as Sprite2D).get_meta("gy", -1))]
+	return []
+
+
+func _camera_report() -> Dictionary:
+	var cam := level._game_camera()
+	if cam == null or level.player == null:
+		return {"opposing_pan": true, "reason": "missing"}
+	var start_player := level.player.global_position
+	var start_off := cam.offset
+	var start_cam := cam.global_position
+	level.player.global_position = start_player + Vector2(-48, 0)
+	level._apply_venue_camera()
+	var after_off := cam.offset
+	var after_cam := cam.global_position
+	level.player.global_position = start_player
+	level._apply_venue_camera()
+	## Old invert: offset = venue_center - player, so walking left raises offset.x.
+	var opposing := after_off.x > start_off.x + 6.0
+	var cam_dx := after_cam.x - start_cam.x
+	var follows := cam_dx <= 2.0
+	return {
+		"opposing_pan": opposing,
+		"follows_or_locked": follows and not opposing,
+		"offset_delta_x": after_off.x - start_off.x,
+		"cam_delta_x": cam_dx,
+		"parent": cam.get_parent().name if cam.get_parent() else "",
 	}
 
 
@@ -315,10 +416,10 @@ func _collision_probe() -> Dictionary:
 			(n as GameNPC).is_frozen = true
 	var probes: Array = []
 	var specs: Array = [
-		{"id": "stool", "gx": 3, "start": Vector2i(3, 4)},
-		{"id": "plant", "gx": 2, "start": Vector2i(3, 4)},
-		{"id": "booth_double_se", "gx": 2, "start": Vector2i(5, 5)},
-		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 4)},
+		{"id": "stool", "gx": 1, "start": Vector2i(3, 3)},
+		{"id": "plant", "gx": 1, "start": Vector2i(3, 6)},
+		{"id": "booth_double_se", "gx": 1, "start": Vector2i(3, 4)},
+		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 3)},
 	]
 	for spec in specs:
 		var want := str(spec["id"])
@@ -477,7 +578,9 @@ func _gate(report: Dictionary) -> Dictionary:
 	var layout: Dictionary = report.get("layout", {})
 	var smash: Dictionary = report.get("smash", {})
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
+	var camera: Dictionary = report.get("camera", {})
+	var roles: Dictionary = cast.get("waiter_roles", {})
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0

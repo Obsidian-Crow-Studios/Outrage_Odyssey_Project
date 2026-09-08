@@ -45,6 +45,7 @@ func _ready() -> void:
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.offset = Vector2(0.0, FOOT_OFFSET)
+	sprite.y_sort_enabled = false
 	sprite.play("idle_se")
 	_playing = "idle_se"
 
@@ -185,10 +186,10 @@ func _apply_pose_modulate() -> void:
 			sprite.modulate = Color(1.08, 0.95, 0.82)
 		_:
 			sprite.modulate = Color.WHITE
-	if is_invincible:
-		sprite.modulate.a = 0.7
-	else:
-		sprite.modulate.a = 1.0
+	## Stay opaque. Invincible used to ghost Jada (and looked like staff y-sort bleed).
+	sprite.modulate.a = 1.0
+	self_modulate.a = 1.0
+	modulate.a = 1.0
 
 
 func _build_frames() -> SpriteFrames:

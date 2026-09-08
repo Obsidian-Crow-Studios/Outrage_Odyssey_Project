@@ -44,6 +44,7 @@ func _ready() -> void:
 	sprite.centered = true
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+	sprite.y_sort_enabled = false
 	sprite.sprite_frames = _build_frames()
 	_fit_to_jada_height()
 	_play_locomotion(false)
@@ -63,6 +64,7 @@ func _ready() -> void:
 			sprite.modulate = Color(1.12, 0.82, 1.05)
 		Kind.PATRON:
 			label.text = "Patron"
+	force_opaque()
 	label.position.y = -70.0
 	var click := get_node_or_null("Click") as Area2D
 	if click:
@@ -72,6 +74,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	force_opaque()
 	if is_frozen:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -86,6 +89,26 @@ func _physics_process(delta: float) -> void:
 func set_patrol(points: Array[Vector2]) -> void:
 	patrol_points = points
 	_patrol_i = 0
+
+
+func set_station() -> void:
+	patrol_points.clear()
+	_patrol_i = 0
+	move_speed = 0.0
+	approach_player = false
+	velocity = Vector2.ZERO
+
+
+func force_opaque() -> void:
+	## Staff must stay solid. LIVE/Outburst must not ghost waiters/manager.
+	modulate = Color(modulate.r, modulate.g, modulate.b, 1.0)
+	self_modulate = Color(self_modulate.r, self_modulate.g, self_modulate.b, 1.0)
+	if sprite:
+		var c := sprite.modulate
+		c.a = 1.0
+		sprite.modulate = c
+		sprite.self_modulate.a = 1.0
+		sprite.y_sort_enabled = false
 
 
 func role_id() -> String:
