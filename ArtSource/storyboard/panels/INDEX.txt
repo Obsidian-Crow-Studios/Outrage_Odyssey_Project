@@ -1,0 +1,20 @@
+Episode 01 Diner — panel sketch drops for Storyboarder
+Path: ArtSource/storyboard/panels/
+
+01_arrive.png              Arrive at diner
+02_petty_service.png       Petty service slight
+03_going_live.png          Going Live
+04_objectives_hud.png      Objectives / HUD
+05_steal.png               Steal loot
+06_racial_slight.png       Rare manager racial spike
+07_clapback.png            Jada clapback
+08_rival_focus_steal.png   Rival focus steal
+09_glam_defeat.png         Glam Pose / rival shame-run
+10_outburst.png            Outburst chaos
+11_thief_recover.png       Chase thief / recover
+12_win_venue_dominated.png Win — Venue Dominated
+13_lose_bit_ended.png      Lose — Bit Ended
+14_endgame_season_wrap.png Endgame season wrap
+
+Import: drag PNGs onto boards, or File > Import Image per panel.
+These are rough composition sketches, not final art.

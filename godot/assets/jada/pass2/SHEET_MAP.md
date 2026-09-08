@@ -1,37 +1,30 @@
-# Outrage Odyssey Ep1 diner — sheet map (Art Director)
+# Pass 2 sheet map (Episode 1 diner — Art Director lock)
 
-Source of truth: ArtSource gated sheets. Old godot/assets/jada portrait PNGs are NOT this kit.
+Camera: **2:1 diamond / 45°**. SE-biased props flip SW in engine.
 
-## Confirm locks
-- Jada Pass 2 camera: 2:1 diamond / 45° — YES
-- jada-pass2-4dir.png: idle SE/NE/SW/NW + single walk frame per dir
-- jada-walk-ne-nw.png: full 4-frame walk NE + NW
-- diner-iso-walls-floors / furniture / furniture-broken — YES (SE-biased flip SW in engine)
-- STYLE LOCK: NES/early SNES, max 16 colors, indexed PNG
+Do **not** use old portrait PNGs in `godot/assets/jada/` for in-world Jada.
 
-## Output folders (box)
-- /workspace/outrage/slices/jada/ (16 frames)
-- /workspace/outrage/slices/tiles/ (43 tiles)
+## Jada — `godot/assets/jada/pass2/`
 
-## Jada map
-From jada-pass2-4dir.png (2x4):
-- idle: jada_idle_se/ne/sw/nw.png
-- walk stand-ins: jada_walk_se_f0 / ne_f0 / sw_f0 / nw_f0.png
-From jada-walk-ne-nw.png (2x4):
-- jada_walk_ne_00..03.png
-- jada_walk_nw_00..03.png
-FLAG: SW/SE full walk cycles are only f0 on the 4dir sheet. NE/NW have full cycles. Regen SW/SE 4-frame walks if engine needs them.
+Sliced from `ArtSource/Jada/jada-pass2-4dir.png` + `jada-walk-ne-nw.png`.
 
-## Tiles map
-walls-floors: diner_floor_* (5) + diner_wall_* (6)
-furniture intact: diner_booth_* table_* chair stool counter_* kitchen_pass trash prop_* (16)
-furniture broken: *_torn *_toppled *_cracked *_tipped *_broken register_open vent_block shards spills (16)
-Swap rule: standing damaged can replace intact; toppled/spills are extra footprints.
+| Frames | Notes |
+|--------|--------|
+| `idle_se.png` `idle_ne.png` `idle_sw.png` `idle_nw.png` | 4-dir idle |
+| `walk_ne_00.png` … `walk_ne_03.png` | full NE cycle (`walk_ne_0` aliases) |
+| `walk_nw_00.png` … `walk_nw_03.png` | full NW cycle |
+| `jada_walk_se_00.png` … `jada_walk_se_03.png` | Desktop full SE walk (falls back to `walk_se_00` / `01`) |
+| `jada_walk_sw_00.png` … `jada_walk_sw_03.png` | Desktop full SW walk (else `flip_h` of SE) |
 
-## Missing staff/NPC (Ep01 cast)
-No ArtSource NPC sheets found. Need Imagine: Waiter, Manager, Rival, Thief/Security — Pass 2 iso, STYLE LOCK. Generating next; not in this drop.
+Staff / rival / thief / security: `godot/assets/npc/` (`{role}_idle_{dir}.png`, waiter/rival `{role}_walk_{dir}.png` f0). Placeholders remain in `godot/assets/npcs/`.
 
-## Godot target
-godot/assets/jada/pass2/  (do not overwrite portraits)
-godot/assets/tiles/diner/
-Do not redesign HUD.
+## Tiles — `godot/assets/tiles/diner/`
+
+Floors/walls from `ArtSource/tilesets/diner-iso-walls-floors.png`.
+Intact + broken furniture from `diner-iso-furniture.png` / `diner-iso-furniture-broken.png`.
+
+Intact: `floor_*`, `wall_*`, `door_se`, `window_se`, booths, tables, chairs, stools, counters, register, hatch, trash, plate/glass/cup, menu, plant.
+
+Broken 1:1 swaps stay in the same diamond: `*_broken`, `table_cracked`. Extra outburst silhouettes: `table_toppled`, `chair_fallen`, `stool_snapped`, `glass_shatter`, `plate_spill`, `cup_spill`, `menu_flat`, `plant_dumped`.
+
+Engine aliases (sliced name ← Art Director name): `booth_double_broken` ← `booth_double_torn`, `booth_single_broken` ← `booth_single_torn`, `stool_snapped` ← `stool_tipped`, `register_broken` ← `register_open`, `block_broken` ← `vent_block`. Files exist under both names.

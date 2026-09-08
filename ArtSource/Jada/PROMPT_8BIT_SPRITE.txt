@@ -1,0 +1,102 @@
+OUTRAGE ODYSSEY — JADA 8-BIT SPRITE PROMPT PACK
+Paste STYLE LOCK first on every generation, then the sheet prompt.
+Do NOT ask the model to “make it prettier,” “more detailed,” or “realistic.”
+
+================================================================================
+1) STYLE LOCK (paste every time — do not edit lightly)
+================================================================================
+
+STYLE LOCK — HARD CONSTRAINTS:
+Create authentic late-1980s / early-1990s console pixel art only.
+Target look: NES / early SNES sprite aesthetic (think River City Ransom, Final Fantasy II NES, early Zelda / Dragon Quest character sprites — NOT modern HD pixel art).
+
+MUST:
+- True pixel grid, chunky readable pixels
+- Hard 1-pixel outlines (dark brown/black), no soft edges
+- Limited palette: maximum 16 colors total on the whole sheet (including outline and transparent)
+- Flat cel fills only — no gradients, no shading ramps longer than 2 steps
+- Simple shapes; silhouette readable at tiny size
+- Square pixels, integer scale, no blur
+- Transparent background OR flat #00FF00 chroma key (state which)
+- Character height about 32–48 pixels tall before upscale
+- Upscale ONLY with nearest-neighbor to a large display size (e.g. 8× or 16×) so pixels stay blocky
+
+MUST NOT:
+- Semi-realistic faces, pores, hair strands, fabric weave, jewelry sparkle, lens flare
+- Smooth anti-aliasing, blur, glow, bloom, film grain, watercolor, painterly brushes
+- 3D, CGI, clay, anime illustration, modern indie “HD pixel” with huge palettes
+- Tiny noisy dither everywhere; use dither sparingly (max 2 small areas if any)
+- Watermarks, logos, UI chrome, photobash, text except tiny sheet labels if requested
+- Extra limbs, merged poses, collage chaos
+
+If detail fights the style, DELETE DETAIL. Clarity > ornament.
+
+================================================================================
+2) CHARACTER LOCK — JADA (game canon)
+================================================================================
+
+Character: JADA, glam influencer protagonist of Outrage Odyssey.
+Readability first; glam signaled with a few bold props, not micro-detail.
+
+Identity tokens (keep every one):
+- Skin: light tan / warm light-medium brown — flat 1–2 tones max
+- Hair: burgundy / deep wine-red, high ponytail, simple chunky shape (no individual strands)
+- Face: simple 8-bit face — tiny eyes, small smile or neutral mouth; 2–3 pixels for features
+- Accessories: large gold hoop earrings (simple yellow rings), gold-rim sunglasses (simple yellow frames + dark lenses)
+- Body: slim glam silhouette, readable from top-down
+- Outfit (default diner sheet): fitted top + skirt or dress in bold solid colors (e.g. cream/white top + burgundy or black skirt) — flat shapes, few colors
+- Hands: mitten/simple hands OK; one hand may hold a chunky phone prop (black rectangle with tiny screen)
+- Vibe: camera-ready, theatrical, main-character energy — still a TOY-LIKE SPRITE, not a portrait
+
+Camera for game use:
+- Primary: top-down 45° / isometric game sprite (head/shoulders readable, feet toward bottom of tile)
+- Secondary (optional on same sheet): one small side-view or 3/4 reference if space allows
+- NOT a cinematic close-up portrait
+
+================================================================================
+3) MASTER PROMPT — CHARACTER SHEET (copy/paste)
+================================================================================
+Authentic
+8-bit era console pixel art character sheet of JADA, glam influencer, for a top-down 45° indie game.
+
+STYLE: NES / early SNES sprite sheet. Chunky pixels, hard 1px outlines, flat colors, max 16-color palette, no anti-aliasing, no gradients, no realistic detail. Nearest-neighbor upscaled for display while preserving blocky pixels. Transparent background.
+
+CHARACTER: light tan skin; burgundy high ponytail as a simple blob shape; large gold hoop earrings; gold-rim dark sunglasses; slim glam outfit in flat solid colors; optional chunky phone prop. Silhouette must read clearly at 32–48px tall.
+
+SHEET LAYOUT (clean grid, even spacing, labels optional in tiny pixel font):
+Row A — IDLE facing 4 directions for top-down 45°: South, West, East, North (or SE/SW/NE/NW if isometric)
+Row B — WALK cycle South: 4 frames (step left, contact, step right, contact)
+Row C — KEY POSES (single frame each, South-facing unless noted): Point / Accuse, Angry / Escalating, Going Live (phone raised), Glam Pose (hand on hip / camera ready), Hurt / recoiled
+Row D — optional tiny prop icons only if space: phone, sunglasses
+
+RULES: same proportions and palette on every frame; no outfit redesign between cells; no scenery; no crowd; no photoreal; no modern HD pixel art. Simplify until it looks like a cartridge-era NPC/player sprite.
+
+================================================================================
+4) NEGATIVE PROMPT (paste in negative / “avoid” field if available)
+================================================================================
+
+photorealistic, realistic skin, detailed hair strands, pores, makeup detail, sparkles, lens flare, gradients, soft shading, ambient occlusion, anti-aliasing, blur, glow, bloom, 3D render, CGI, anime illustration, watercolor, oil paint, concept art, modern HD pixel art, high color count, noisy dither, watermark, text paragraphs, collage, multiple characters overlapping, cinematic lighting, depth of field, film grain, overdetailed jewelry, fabric texture, UI mockup
+
+================================================================================
+5) ONE-SHOT “DON’T REFINE STYLE” LINE (add at end of every prompt)
+================================================================================
+
+Lock this exact 8-bit sprite language. Do not increase detail, realism, or polish. If unsure, reduce detail further. Output only the sprite sheet.
+
+================================================================================
+6) FOLLOW-UPS (only after base sheet is good)
+================================================================================
+
+A) Palette swap sheet — same pixels, recolor outfit only for another venue
+B) Outburst pose — arms wide, same style lock, single frame
+C) Rival influencer — same style lock, different silhouette/colors, still 16 colors max
+D) Aseprite-ready — export note: keep indexed palette, no JPG
+
+================================================================================
+7) GROK / CHAT USAGE TIP
+================================================================================
+
+First message: paste STYLE LOCK + CHARACTER LOCK + MASTER PROMPT + ONE-SHOT line.
+If Grok drifts detailed: reply ONLY with:
+"Too detailed. Re-do with STYLE LOCK unchanged. Cut face/hair/cloth detail by half. NES sprite only."
+Do not praise details or ask for “better quality” — that pushes realism.

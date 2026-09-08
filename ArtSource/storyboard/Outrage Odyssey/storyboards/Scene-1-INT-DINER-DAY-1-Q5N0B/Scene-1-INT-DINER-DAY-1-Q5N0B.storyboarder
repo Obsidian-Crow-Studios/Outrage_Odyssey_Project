@@ -1,45 +1,330 @@
 {
   "version": "2.1.0",
-  "aspectRatio": "1.7777777777777777",
+  "aspectRatio": 1.7777777777777777,
   "fps": 24,
-  "defaultBoardTiming": 2000,
+  "defaultBoardTiming": 10000,
   "boards": [
     {
-      "uid": "94ULY",
-      "url": "board-1-94ULY.png",
-      "newShot": false,
-      "lastEdited": 1786228396495,
+      "uid": "0N39V",
+      "url": "board-1-0N39V.png",
+      "newShot": true,
+      "lastEdited": 1786406787219,
       "layers": {
         "reference": {
-          "url": "board-1-94ULY-reference.png",
-          "opacity": 0.75
-        },
-        "shot-generator": {
-          "url": "board-1-94ULY-shot-generator.png",
-          "opacity": 0.75
+          "url": "board-1-0N39V-reference.png",
+          "opacity": 0.35
         },
         "fill": {
-          "url": "board-1-94ULY-fill.png"
-        },
-        "tone": {
-          "url": "board-1-94ULY-tone.png"
-        },
-        "pencil": {
-          "url": "board-1-94ULY-pencil.png"
-        },
-        "ink": {
-          "url": "board-1-94ULY-ink.png"
-        },
-        "notes": {
-          "url": "board-1-94ULY-notes.png"
+          "url": "board-1-0N39V-fill.png"
         }
       },
       "number": 1,
       "shot": "1A",
       "time": 0,
-      "duration": "53600",
-      "notes": "INT. DINER - DAY\nundefined",
-      "lineMileage": 5348.495390694768
+      "duration": "10000",
+      "action": "Wide isometric diner. JADA at the entrance. Phone still put away. She wasn't planning to go Live. Player walks in.",
+      "dialogue": "",
+      "notes": "PANEL 01 \u2014 ARRIVE. Establish venue. Calm before Live.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "CL58L",
+      "url": "board-2-CL58L.png",
+      "newShot": true,
+      "lastEdited": 1786406787220,
+      "layers": {
+        "reference": {
+          "url": "board-2-CL58L-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-2-CL58L-fill.png"
+        }
+      },
+      "number": 2,
+      "shot": "2A",
+      "time": 10000,
+      "duration": "10000",
+      "action": "A WAITER half-turns away from an empty glass. Slow refill. Heat builds. Still not Live. Jada talks to staff \u2014 Neutral or Escalate.",
+      "dialogue": "",
+      "notes": "PANEL 02 \u2014 PETTY SERVICE. First slight. Heat rises without going Live yet.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "717J3",
+      "url": "board-3-717J3.png",
+      "newShot": true,
+      "lastEdited": 1786406787221,
+      "layers": {
+        "reference": {
+          "url": "board-3-717J3-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-3-717J3-fill.png"
+        }
+      },
+      "number": 3,
+      "shot": "3A",
+      "time": 20000,
+      "duration": "10000",
+      "action": "Close on Jada. Sunglasses. Phone rising. Soft LIVE indicator. Chat starts to stir.",
+      "dialogue": "",
+      "notes": "PANEL 03 \u2014 GOING LIVE. Escalate commits. Soft LIVE on.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "C7VE3",
+      "url": "board-4-C7VE3.png",
+      "newShot": true,
+      "lastEdited": 1786406787222,
+      "layers": {
+        "reference": {
+          "url": "board-4-C7VE3-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-4-C7VE3-fill.png"
+        }
+      },
+      "number": 4,
+      "shot": "4A",
+      "time": 30000,
+      "duration": "10000",
+      "action": "UI over Jada's shoulder. Checklist: escalate, steal money, outburst, recover a drop. Clout counter. Heat meter with Viral tick at 60.",
+      "dialogue": "",
+      "notes": "PANEL 04 \u2014 OBJECTIVES HUD. Viral threshold = 60.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "IC6KT",
+      "url": "board-5-IC6KT.png",
+      "newShot": true,
+      "lastEdited": 1786406787223,
+      "layers": {
+        "reference": {
+          "url": "board-5-IC6KT-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-5-IC6KT-fill.png"
+        }
+      },
+      "number": 5,
+      "shot": "5A",
+      "time": 40000,
+      "duration": "10000",
+      "action": "Top-down. Fries and drinks on the counter. Jada steals loot toward $100. Security risk. Comedy greed.",
+      "dialogue": "",
+      "notes": "PANEL 05 \u2014 STEAL. Hold loot max 3. Build toward $100.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "NGZ40",
+      "url": "board-6-NGZ40.png",
+      "newShot": true,
+      "lastEdited": 1786406787224,
+      "layers": {
+        "reference": {
+          "url": "board-6-NGZ40-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-6-NGZ40-fill.png"
+        }
+      },
+      "number": 6,
+      "shot": "6A",
+      "time": 50000,
+      "duration": "10000",
+      "action": "MANAGER in frame with a forced smile. Rare spike night (~50% of episodes). Max one per flagged episode.",
+      "dialogue": "MANAGER: You people always have to make a scene...",
+      "notes": "PANEL 06 \u2014 RACIAL SLIGHT. Rare manager spike. Triggers clapback chain.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "WWZAJ",
+      "url": "board-7-WWZAJ.png",
+      "newShot": true,
+      "lastEdited": 1786406787225,
+      "layers": {
+        "reference": {
+          "url": "board-7-WWZAJ-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-7-WWZAJ-fill.png"
+        }
+      },
+      "number": 7,
+      "shot": "7A",
+      "time": 60000,
+      "duration": "10000",
+      "action": "Hero shot. Jada phone forward. Chat floods. Heat snaps to Viral. Instant Live. Double Clout for ~25s.",
+      "dialogue": "JADA: Oh we are not doing that. Chat, you heard him.",
+      "notes": "PANEL 07 \u2014 CLAPBACK. Instant Live + Viral Heat + x2 Clout phase.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "I80YU",
+      "url": "board-8-I80YU.png",
+      "newShot": true,
+      "lastEdited": 1786406787226,
+      "layers": {
+        "reference": {
+          "url": "board-8-I80YU-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-8-I80YU-fill.png"
+        }
+      },
+      "number": 8,
+      "shot": "8A",
+      "time": 70000,
+      "duration": "10000",
+      "action": "Rival influencer edges into Jada's shot. UI: FOCUS STOLEN. Five-second Glam Pose timer. Max one rival on screen.",
+      "dialogue": "",
+      "notes": "PANEL 08 \u2014 RIVAL FOCUS STEAL. Ep1: 50% at start; 25% mid-Live if none.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "I94DM",
+      "url": "board-9-I94DM.png",
+      "newShot": true,
+      "lastEdited": 1786406787227,
+      "layers": {
+        "reference": {
+          "url": "board-9-I94DM-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-9-I94DM-fill.png"
+        }
+      },
+      "number": 9,
+      "shot": "9A",
+      "time": 80000,
+      "duration": "10000",
+      "action": "Option A: Glam Pose in 5s \u2014 rival shame-runs. Option B: miss timer \u2014 need 2 Outbursts later to reclaim focus.",
+      "dialogue": "JADA: And stay out of my frame.\nJADA: You can leave now.",
+      "notes": "PANEL 09 \u2014 DEFEAT RIVAL. Glam Pose (5s) or 2x Outburst comeback.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "ISI4U",
+      "url": "board-10-ISI4U.png",
+      "newShot": true,
+      "lastEdited": 1786406787228,
+      "layers": {
+        "reference": {
+          "url": "board-10-ISI4U-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-10-ISI4U-fill.png"
+        }
+      },
+      "number": 10,
+      "shot": "10A",
+      "time": 90000,
+      "duration": "10000",
+      "action": "Wide chaos. Props tip. Loot magnet. Peak LIVE. Heat full. Outburst ~15 seconds. Checklist tick.",
+      "dialogue": "",
+      "notes": "PANEL 10 \u2014 OUTBURST. Duration ~15s. Lawyer freeze is separate (12s).",
+      "lineMileage": 0
+    },
+    {
+      "uid": "9TFSP",
+      "url": "board-11-9TFSP.png",
+      "newShot": true,
+      "lastEdited": 1786406787229,
+      "layers": {
+        "reference": {
+          "url": "board-11-9TFSP-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-11-9TFSP-fill.png"
+        }
+      },
+      "number": 11,
+      "shot": "11A",
+      "time": 100000,
+      "duration": "10000",
+      "action": "Loot flies out on a big hit. Thief grabs it. Jada chases and reclaims. Recover-drop objective.",
+      "dialogue": "",
+      "notes": "PANEL 11 \u2014 THIEF RECOVER. Complete recover objective.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "NWO85",
+      "url": "board-12-NWO85.png",
+      "newShot": true,
+      "lastEdited": 1786406787230,
+      "layers": {
+        "reference": {
+          "url": "board-12-NWO85-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-12-NWO85-fill.png"
+        }
+      },
+      "number": 12,
+      "shot": "12A",
+      "time": 110000,
+      "duration": "10000",
+      "action": "Win card over the diner. Clout total. Venue Dominated. Trend Potential High. Next episode.",
+      "dialogue": "",
+      "notes": "PANEL 12 \u2014 WIN. Objectives clear + HP > 0.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "3ZVXZ",
+      "url": "board-13-3ZVXZ.png",
+      "newShot": true,
+      "lastEdited": 1786406787231,
+      "layers": {
+        "reference": {
+          "url": "board-13-3ZVXZ-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-13-3ZVXZ-fill.png"
+        }
+      },
+      "number": 13,
+      "shot": "13A",
+      "time": 120000,
+      "duration": "10000",
+      "action": "Security in foreground. Phone drops. HP zero. Bit Ended. Retry or Menu.",
+      "dialogue": "",
+      "notes": "PANEL 13 \u2014 LOSE. HP 0 fail state.",
+      "lineMileage": 0
+    },
+    {
+      "uid": "0FS6G",
+      "url": "board-14-0FS6G.png",
+      "newShot": true,
+      "lastEdited": 1786406787232,
+      "layers": {
+        "reference": {
+          "url": "board-14-0FS6G-reference.png",
+          "opacity": 0.35
+        },
+        "fill": {
+          "url": "board-14-0FS6G-fill.png"
+        }
+      },
+      "number": 14,
+      "shot": "14A",
+      "time": 130000,
+      "duration": "10000",
+      "action": "After episode ten. Montage of venues. Final Clout total. Season wrap. You dominated the timeline.",
+      "dialogue": "",
+      "notes": "PANEL 14 \u2014 ENDGAME. Trophy = total Clout / season wrap.",
+      "lineMileage": 0
     }
   ]
 }

@@ -1,0 +1,139 @@
+OUTRAGE ODYSSEY — EP01 DINER TILESET PROMPT PACK
+Matches Jada 8-bit style lock. Paste STYLE LOCK first every time.
+Do NOT ask for “prettier,” “more detailed,” or “realistic.”
+
+================================================================================
+1) STYLE LOCK (same as character — paste every time)
+================================================================================
+
+STYLE LOCK — HARD CONSTRAINTS:
+Create authentic late-1980s / early-1990s console pixel art only.
+Target look: NES / early SNES top-down / isometric tiles (think early Zelda overworld tiles, SNES RPG town interiors, River City Ransom floors — NOT modern HD pixel art).
+
+MUST:
+- True pixel grid, chunky readable pixels
+- Hard 1-pixel outlines on objects/furniture (floors can be flatter with edge lines only)
+- Limited palette: maximum 16 colors total on the whole tileset sheet
+- Flat cel fills only — no gradients, no shading ramps longer than 2 steps
+- Square pixels, integer scale, no blur
+- Transparent background around non-floor tiles OR flat #00FF00 chroma key
+- Base tile size BEFORE upscale: 16×16 or 32×32 orthographic cells; isometric diamonds must snap to a consistent grid (e.g. 32×16 or 64×32 diamond footprint)
+- Upscale ONLY with nearest-neighbor (8× or 16×) so pixels stay blocky
+
+MUST NOT:
+- Photoreal wood grain, chrome reflections, food photography detail
+- Soft anti-aliasing, blur, glow, bloom, vignette, film grain
+- 3D, CGI, Blender clay, painterly concept art, modern HD pixel art
+- Huge palettes, noisy dither everywhere
+- Characters / NPCs on the tileset sheet (tiles only)
+- Watermarks, logos, UI mockups, perspective paintings that don’t tile
+
+If detail fights the style, DELETE DETAIL. Readability and tileability > ornament.
+
+================================================================================
+2) SCENE LOCK — EP01 DINER / RESTAURANT
+================================================================================
+
+Game: Outrage Odyssey, Episode 01 — American diner / casual restaurant.
+Camera: top-down 45° / 2:1 isometric (diamond floor tiles).
+Mood: warm, slightly kitschy, soft-open diner — comedy stage, not horror, not luxury fine dining.
+
+Palette direction (stay inside 16 colors total):
+- Floors: warm orange / peach / cream checker (canon: “soft orange tiles”)
+- Walls: cream, pale yellow, or mint with a simple dark wainscot stripe
+- Booths / seats: cherry red or burgundy vinyl, simple dark wood edge
+- Tables: light wood or cream laminate, dark outline
+- Chrome accents: 1 light gray + 1 dark gray only (no shiny gradients)
+- Accents: mustard yellow, teal trim, black for outlines/shadows
+
+Tileability rules:
+- Floor tiles must seamless-loop on a grid
+- Wall tiles: straight runs + inside/outside corners + doorway gap
+- Furniture as separate autotile-friendly props (not baked into floor)
+- Consistent light direction: soft from top-left, max 1 shade step
+- Collision-friendly silhouettes: clear footprints for booths, counters, tables
+
+================================================================================
+3) MASTER PROMPT — DINER TILESET SHEET (copy/paste)
+================================================================================
+
+Authentic 8-bit era console pixel art TILESET sheet for a top-down 45° isometric American diner interior. NES / early SNES RPG town-interior style. Chunky pixels, hard 1px outlines on props, flat colors, maximum 16-color palette, no anti-aliasing, no gradients, no photoreal detail. Nearest-neighbor upscaled for display while preserving blocky pixels. Transparent background (except filled floor diamonds). NO characters.
+
+SCENE: warm soft-open diner — soft orange / peach checker floor, cream walls, cherry-red booths, simple counters, kitschy but readable.
+
+SHEET LAYOUT (clean labeled grid, even spacing, tiny pixel labels OK):
+
+ROW 1 — ISOMETRIC FLOOR DIAMONDS (same size, seamless):
+- Floor A (warm orange)
+- Floor B (cream / peach checker partner)
+- Floor dirty/spill variant (subtle, still flat)
+- Floor entrance mat (simple rectangle on diamond)
+- Optional outdoor sidewalk strip tile (for entrance)
+
+ROW 2 — WALLS / STRUCTURE (iso-compatible):
+- Wall center
+- Wall left corner / right corner
+- Doorway opening (empty frame)
+- Window pane (simple 4-square glass, flat)
+- Baseboard / wainscot strip piece
+
+ROW 3 — FURNITURE (separate props, iso footprint):
+- Booth seat left / booth seat right
+- Booth table
+- Free-standing 2-top table
+- Chair (simple)
+- Long service counter (end + middle pieces)
+
+ROW 4 — COUNTER / KITCHEN EDGE:
+- Register block (chunky rectangle)
+- Napkin / condiment cluster (one simple tile)
+- Stool
+- Kitchen pass / order window
+- Trash can
+
+ROW 5 — DECOR / INTERACTABLES (sparse, iconic):
+- Empty glass on table (tiny)
+- Plate / fries prop (very simple, 8-bit food lump)
+- Drink cup
+- “OPEN” or menu board (barely readable block letters)
+- Plant pot (optional)
+- Door mat / entrance arrow tile
+
+RULES:
+- Every tile shares one 16-color palette and identical outline weight
+- Diamonds align to one iso grid; props share the same camera angle
+- No scenery painting, no full-room screenshot, no characters
+- Simplify until it looks like a cartridge-era RPG interior tileset
+- Prefer fewer unique tiles that can be reused to build a whole diner
+
+================================================================================
+4) NEGATIVE PROMPT
+================================================================================
+
+photorealistic, wood grain, chrome reflections, food photography, gradients, soft shading, ambient occlusion, anti-aliasing, blur, glow, bloom, 3D render, CGI, Blender, concept art painting, modern HD pixel art, high color count, noisy dither, watermark, characters, people, NPCs, UI HUD, isometric room mockup screenshot, perspective illustration, watercolor, oil paint, cinematic lighting, depth of field
+
+================================================================================
+5) ONE-SHOT LOCK LINE (end of every prompt)
+================================================================================
+
+Lock this exact 8-bit tileset language. Do not increase detail, realism, or polish. If unsure, reduce detail further. Output only a clean tileset sheet — no characters, no full painted room.
+
+================================================================================
+6) FOLLOW-UPS (after base sheet is good)
+================================================================================
+
+A) Autotile expansion — more wall corners, counter ends, booth connectors
+B) Collision reference — same tiles with flat colored footprint masks (solid magenta = blocked)
+C) Night / Live variant — same tiles, swap 2–3 palette colors cooler/pinker for Viral Heat mood (still ≤16 colors)
+D) Prop-only sheet — loot drops, spilled tray, tipped chair for Outburst chaos
+E) Aseprite-ready — indexed palette, tile size noted in corner (e.g. “32x16 iso”)
+
+================================================================================
+7) GROK USAGE TIP
+================================================================================
+
+First message: STYLE LOCK + SCENE LOCK + MASTER PROMPT + ONE-SHOT line.
+If Grok paints a full pretty diner room: reply ONLY:
+"Not a room painting. Re-do as a TILESET SHEET grid. Same STYLE LOCK. NES tiles only. Cut detail by half."
+If too detailed chrome/food: reply ONLY:
+"Too detailed. Flat 8-bit props. Max 16 colors. No reflections. No food realism."

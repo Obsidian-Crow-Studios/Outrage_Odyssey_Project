@@ -1,17 +1,51 @@
 extends LevelBase
 
-## Placeholder isometric diner. Swap in real TileMaps / character sheets later.
+## Pass 2 diner kit: floors/walls + intact furniture + broken outburst + Jada.
+
+const FLOOR_W := 12
+const FLOOR_H := 12
+const DOOR_X := 5
+const SERVICE_Y := 3
+
+# Same diamond as intact tiles. Debris must stay inside that cell.
+const SWAP_1TO1 := {
+	"booth_double_se": "booth_double_broken",
+	"booth_single_se": "booth_single_broken",
+	"table_empty": "table_cracked",
+	"table_condiments": "table_cracked",
+	"counter_l_se": "counter_l_broken",
+	"counter_se": "counter_broken",
+	"register": "register_broken",
+	"hatch_se": "hatch_broken",
+}
+
+# New silhouettes — spawn as extras. Do not replace the intact cell.
+const EXTRA_OUTBURST := [
+	"table_toppled",
+	"chair_fallen",
+	"stool_snapped",
+	"glass_shatter",
+	"plate_spill",
+	"cup_spill",
+	"menu_flat",
+	"plant_dumped",
+]
+
+const SOLID_PROPS := [
+	"booth_double_se", "booth_single_se", "table_empty", "table_condiments",
+	"counter_l_se", "counter_se", "register", "hatch_se", "trash", "plant",
+]
 
 
 func _ready() -> void:
 	super._ready()
-	_build_iso_floor()
-	_spawn_diner()
+	GameAudio.play_venue(1)
+	_build_diner()
 	_flash("WASD move · click staff/loot · E interact", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
 	if banner:
-		banner.text = "Diner — Level 1 (iso placeholder)"
+		banner.text = "EP 01 — DINER"
 		banner.visible = true
 		var tw := create_tween()
 		tw.tween_interval(5.0)
@@ -19,51 +53,385 @@ func _ready() -> void:
 		tw.tween_callback(banner.hide)
 
 
-func _build_iso_floor() -> void:
+func _build_diner() -> void:
+	world.position = Vector2(0, 0)
+	var floor_layer := world.get_node_or_null("Floor") as TileMapLayer
+	if floor_layer and _try_fill_floor_layer(floor_layer):
+		pass
+	else:
+		_build_polygon_floor()
+	_place_enclosure()
+	_place_furniture()
+	_spawn_cast()
+
+
+# Art Director names that are not the sliced filenames.
+const TILE_ALIASES := {
+	"booth_double_torn": "booth_double_broken",
+	"booth_single_torn": "booth_single_broken",
+	"stool_tipped": "stool_snapped",
+	"register_open": "register_broken",
+	"vent_block": "block_broken",
+}
+
+
+func _tex(tile_id: String) -> Texture2D:
+	var folders := PackedStringArray([
+		"res://assets/tiles/diner/",
+		"res://assets/tiles/",
+		"res://assets/props/",
+	])
+	var names := PackedStringArray([tile_id])
+	if TILE_ALIASES.has(tile_id):
+		names.append(str(TILE_ALIASES[tile_id]))
+	for key in TILE_ALIASES:
+		if str(TILE_ALIASES[key]) == tile_id:
+			names.append(str(key))
+	for folder in folders:
+		for i in names.size():
+			var path: String = folder + names[i] + ".png"
+			if ResourceLoader.exists(path):
+				var loaded := load(path) as Texture2D
+				if loaded:
+					return loaded
+	return null
+
+
+func _has_tex(tile_id: String) -> bool:
+	return _tex(tile_id) != null
+
+
+func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
+	var tileset := _make_iso_tileset()
+	if tileset.get_source_count() < 1:
+		return false
+	layer.tile_set = tileset
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var n := tileset.get_source_count()
+	var id_a := 0
+	var id_b := 1 if n > 1 else 0
+	var id_walk := 2 if n > 2 else id_b
+	var id_mat := 3 if n > 3 else id_a
+	var id_dirty := 4 if n > 4 else id_a
+	for gy in FLOOR_H:
+		for gx in FLOOR_W:
+			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
+			if gy <= 2:
+				src_id = id_b  # kitchen / service cream
+			if gx == DOOR_X:
+				src_id = id_b  # door aisle
+			if gy == SERVICE_Y:
+				src_id = id_b
+			if gx == 8 and gy == 1:
+				src_id = id_dirty
+			if gx == DOOR_X and gy >= FLOOR_H - 2:
+				src_id = id_mat
+			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
+	if n > 2 and _has_tex("floor_sidewalk"):
+		for gx in range(DOOR_X - 1, DOOR_X + 2):
+			layer.set_cell(Vector2i(gx, FLOOR_H), id_walk, Vector2i(0, 0))
+	return true
+
+
+func _make_iso_tileset() -> TileSet:
+	var tileset := TileSet.new()
+	tileset.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
+	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
+	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
+	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
+	var ids := ["floor_a", "floor_b", "floor_sidewalk", "floor_mat", "floor_dirty"]
+	for i in ids.size():
+		var tex := _tex(ids[i])
+		if tex == null:
+			continue
+		var src := TileSetAtlasSource.new()
+		src.texture = tex
+		src.texture_region_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
+		src.create_tile(Vector2i(0, 0))
+		tileset.add_source(src, i)
+	return tileset
+
+
+func _build_polygon_floor() -> void:
 	var floor_root := Node2D.new()
 	floor_root.name = "IsoFloor"
 	floor_root.z_index = -10
 	world.add_child(floor_root)
-
-	# 12x12 diamond grid — warm diner checkerboard
-	for gy in 12:
-		for gx in 12:
+	for gy in FLOOR_H:
+		for gx in FLOOR_W:
 			var tile := IsoHelper.make_floor_tile((gx + gy) % 2 == 0)
 			tile.position = IsoHelper.grid_to_world(gx, gy)
 			floor_root.add_child(tile)
 
-	# Counter strip (darker diamonds)
-	for gx in 8:
-		var counter := IsoHelper.make_diamond(Color(0.35, 0.22, 0.14), 64, 32)
-		counter.position = IsoHelper.grid_to_world(gx + 2, 2)
-		counter.z_index = 1
-		counter.add_to_group("prop")
-		floor_root.add_child(counter)
+
+func _place_enclosure() -> void:
+	var props := world.get_node_or_null("Actors") as Node2D
+	if props == null:
+		props = Node2D.new()
+		props.name = "Actors"
+		props.y_sort_enabled = true
+		world.add_child(props)
+
+	_place_wall(props, "wall_corner_in", 0, 0, false, true)
+	_place_wall(props, "wall_corner_in", FLOOR_W - 1, 0, true, true)
+	for gx in range(1, FLOOR_W - 1):
+		if gx in [2, 4, 8, 10]:
+			_place_wall(props, "window_se", gx, 0, false, true)
+		else:
+			_place_wall(props, "wall_se", gx, 0, false, true)
+
+	for gy in range(1, FLOOR_H):
+		_place_wall(props, "wall_sw", 0, gy, false, true)
+		_place_wall(props, "wall_sw", FLOOR_W - 1, gy, false, true)
+
+	for gx in range(1, FLOOR_W - 1):
+		if gx == DOOR_X:
+			_place_wall(props, "door_se", gx, FLOOR_H - 1, false, false)
+		else:
+			_place_wall(props, "wall_se", gx, FLOOR_H - 1, false, true)
+	_place_wall(props, "wall_corner_out", 0, FLOOR_H - 1, false, true)
+	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true, true)
 
 
-func _spawn_diner() -> void:
-	# Booth / table placeholders (simple diamonds you can replace with tilesets)
-	for i in 4:
-		var table := IsoHelper.make_diamond(Color(0.4, 0.25, 0.12), 48, 24)
-		table.position = IsoHelper.grid_to_world(3 + i * 2, 6)
-		table.z_index = 2
-		table.add_to_group("prop")
-		world.add_child(table)
+func _place_furniture() -> void:
+	var props := world.get_node_or_null("Actors") as Node2D
+	if props == null:
+		return
 
-	# Origin offset so the grid sits centered under the camera
-	world.position = Vector2(640, 180)
+	# Kitchen / pass: L-counter, straight, register, hatch. Stools on the guest side.
+	_place_prop(props, "counter_l_se", 2, 1, false, true)
+	_place_prop(props, "counter_se", 4, 1, false, true)
+	_place_prop(props, "register", 6, 1, false, true)
+	_place_prop(props, "hatch_se", 8, 1, false, true)
+	_place_prop(props, "trash", 10, 1, false, true)
+	_place_prop(props, "stool", 3, 2, false, false)
+	_place_prop(props, "stool", 4, 2, false, false)
+	_place_prop(props, "stool", 5, 2, false, false)
+	_place_prop(props, "stool", 6, 2, false, false)
 
-	_add_npc(GameNPC.Kind.WAITER, IsoHelper.grid_to_world(4, 5))
-	_add_npc(GameNPC.Kind.WAITER, IsoHelper.grid_to_world(7, 5))
-	var manager := _add_npc(GameNPC.Kind.MANAGER, IsoHelper.grid_to_world(5, 3))
+	# Left booth run (SE) + 2-tops.
+	_place_prop(props, "booth_double_se", 1, 5, false, true)
+	_place_prop(props, "table_empty", 2, 5, false, true)
+	_place_prop(props, "chair_se", 3, 5, false, false)
+	_place_prop(props, "plate", 2, 5, false, false, Vector2(-4, -10))
+	_place_prop(props, "glass", 2, 5, false, false, Vector2(8, -6))
+
+	_place_prop(props, "booth_double_se", 1, 7, false, true)
+	_place_prop(props, "table_condiments", 2, 7, false, true)
+	_place_prop(props, "chair_se", 3, 7, false, false)
+	_place_prop(props, "cup", 2, 7, false, false, Vector2(0, -8))
+
+	# Right booth run (SW twins via flip_h).
+	_place_prop(props, "booth_double_se", 10, 5, true, true)
+	_place_prop(props, "table_empty", 9, 5, true, true)
+	_place_prop(props, "chair_se", 8, 5, true, false)
+	_place_prop(props, "plate", 9, 5, true, false, Vector2(4, -8))
+
+	_place_prop(props, "booth_single_se", 10, 7, true, true)
+	_place_prop(props, "table_condiments", 9, 7, true, true)
+	_place_prop(props, "chair_se", 8, 7, true, false)
+
+	# Center 2-tops — leave the door aisle (gx 5) clear.
+	_place_prop(props, "table_empty", 6, 6, false, true)
+	_place_prop(props, "chair_se", 6, 7, false, false)
+	_place_prop(props, "chair_se", 7, 6, true, false)
+	_place_prop(props, "cup", 6, 6, false, false, Vector2(0, -8))
+
+	_place_prop(props, "table_empty", 7, 8, false, true)
+	_place_prop(props, "chair_se", 7, 9, false, false)
+	_place_prop(props, "chair_se", 8, 8, true, false)
+	_place_prop(props, "glass", 7, 8, false, false, Vector2(2, -6))
+
+	# Decor
+	_place_prop(props, "plant", 1, 9, false, true)
+	_place_prop(props, "plant", 10, 9, true, true)
+	_place_prop(props, "menu_sign", 4, 10, false, false)
+
+
+func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool) -> void:
+	var spr := _make_sprite(tile_id, gx, gy, flip, Vector2.ZERO)
+	if spr == null:
+		return
+	parent.add_child(spr)
+	if solid:
+		_add_blocker(parent, gx, gy, 20.0)
+
+
+func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> Sprite2D:
+	var spr := _make_sprite(tile_id, gx, gy, flip, extra)
+	if spr == null:
+		return null
+	spr.add_to_group("prop")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("flip", flip)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	parent.add_child(spr)
+	if solid or tile_id in SOLID_PROPS:
+		_add_blocker(parent, gx, gy, 11.0)
+	return spr
+
+
+func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2) -> Sprite2D:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return null
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.flip_h = flip
+	_apply_footprint_offset(sprite, tex)
+	sprite.position = _cell_world(gx, gy) + extra
+	sprite.y_sort_enabled = true
+	sprite.z_index = 0
+	if tile_id in ["plate", "glass", "cup"]:
+		sprite.scale = Vector2(0.42, 0.42)
+	return sprite
+
+
+func _add_blocker(parent: Node2D, gx: int, gy: int, radius: float) -> void:
+	# Keep the door opening and the guest-side service lane walkable.
+	# Do not punch a hole through the back wall along the door column.
+	if gx == DOOR_X and gy >= FLOOR_H - 2:
+		return
+	if gy == SERVICE_Y and gx > 0 and gx < FLOOR_W - 1:
+		return
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	body.collision_mask = 0
+	body.position = _cell_world(gx, gy)
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = radius
+	shape.shape = circle
+	body.add_child(shape)
+	parent.add_child(body)
+
+
+func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
+	var h := tex.get_height()
+	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+
+
+func _destroy_props() -> void:
+	# Jada Outburst: 1:1 texture swaps + extra smash props, with punch/flash juice.
+	var smashed := false
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if bool(spr.get_meta("outburst_extra", false)):
+			continue
+		if bool(spr.get_meta("swapped", false)):
+			continue
+		var tile_id := str(spr.get_meta("tile_id", ""))
+		if not SWAP_1TO1.has(tile_id):
+			continue
+		var broken_id: String = SWAP_1TO1[tile_id]
+		var tex := _tex(broken_id)
+		if tex == null:
+			continue
+		_smash_swap(spr, tex, broken_id)
+		gain_clout(15, "chaos clip")
+		smashed = true
+	if _scatter_outburst_extras() > 0:
+		smashed = true
+	if smashed:
+		GameAudio.play("outburst_smash")
+		_shake_camera(7.0, 0.28)
+
+
+func _smash_swap(spr: Sprite2D, tex: Texture2D, broken_id: String) -> void:
+	spr.set_meta("tile_id", broken_id)
+	spr.set_meta("swapped", true)
+	var tw := create_tween()
+	tw.set_parallel(false)
+	tw.tween_property(spr, "scale", Vector2(1.2, 1.2), 0.05)
+	tw.tween_callback(func():
+		if not is_instance_valid(spr):
+			return
+		spr.texture = tex
+		_apply_footprint_offset(spr, tex)
+		spr.modulate = Color(1.6, 1.6, 1.6)
+	)
+	tw.tween_property(spr, "scale", Vector2(1.0, 1.0), 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(spr, "modulate", Color.WHITE, 0.16)
+
+
+func _scatter_outburst_extras() -> int:
+	var props := world.get_node_or_null("Actors") as Node2D
+	if props == null:
+		return 0
+	var cell := _world_to_cell(world.to_local(player.global_position))
+	var pool: Array = EXTRA_OUTBURST.duplicate()
+	pool.shuffle()
+	var offsets: Array[Vector2i] = [
+		Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-2, 1), Vector2i(2, -1),
+	]
+	var spawned := 0
+	for off in offsets:
+		if spawned >= 5 or pool.is_empty():
+			break
+		var gx: int = cell.x + off.x
+		var gy: int = cell.y + off.y
+		if not _can_scatter_at(gx, gy):
+			continue
+		var extra_id: String = str(pool.pop_front())
+		if not _has_tex(extra_id):
+			continue
+		var spr := _place_prop(props, extra_id, gx, gy, gx >= int(FLOOR_W / 2.0), false)
+		if spr:
+			spr.set_meta("outburst_extra", true)
+			spr.scale = Vector2(0.2, 0.2)
+			var tw := create_tween()
+			tw.tween_property(spr, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			gain_clout(15, "chaos clip")
+			spawned += 1
+	return spawned
+
+
+func _can_scatter_at(gx: int, gy: int) -> bool:
+	if gx <= 0 or gy <= 0 or gx >= FLOOR_W - 1 or gy >= FLOOR_H - 1:
+		return false
+	if gx == DOOR_X or gy == SERVICE_Y:
+		return false
+	return true
+
+
+func _world_to_cell(local_pos: Vector2) -> Vector2i:
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer and layer.tile_set:
+		return layer.local_to_map(local_pos)
+	var gx := int(round((local_pos.x / (IsoHelper.TILE_W * 0.5) + local_pos.y / (IsoHelper.TILE_H * 0.5)) * 0.5))
+	var gy := int(round((local_pos.y / (IsoHelper.TILE_H * 0.5) - local_pos.x / (IsoHelper.TILE_W * 0.5)) * 0.5))
+	return Vector2i(gx, gy)
+
+
+func _spawn_cast() -> void:
+	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(4, 4))
+	waiter_a.facing = "se"
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(7, 4))
+	waiter_b.facing = "sw"
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(6, 3))
 	manager.max_interactions = 3
+	manager.facing = "se"
+	var rival := _add_npc(GameNPC.Kind.RIVAL, _cell_world(10, 8))
+	rival.facing = "sw"
 
-	_spawn_loot(IsoHelper.grid_to_world(3, 7), 15, "Fries")
-	_spawn_loot(IsoHelper.grid_to_world(6, 7), 25, "Drink")
-	_spawn_loot(IsoHelper.grid_to_world(8, 4), 40, "Tip Jar")
+	_spawn_loot(_cell_world(2, 5), 15, "Fries")
+	_spawn_loot(_cell_world(6, 6), 25, "Drink")
+	_spawn_loot(_cell_world(9, 5), 40, "Tip Jar")
 
-	# Player starts on the floor grid (world already offset)
-	player.global_position = world.to_global(IsoHelper.grid_to_world(5, 8))
+	player.global_position = world.to_global(_cell_world(DOOR_X, 8))
+
+
+func _cell_world(gx: int, gy: int) -> Vector2:
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer and layer.tile_set:
+		return layer.map_to_local(Vector2i(gx, gy))
+	return IsoHelper.grid_to_world(gx, gy)
 
 
 func _add_npc(kind: GameNPC.Kind, local_pos: Vector2) -> GameNPC:
@@ -71,10 +439,12 @@ func _add_npc(kind: GameNPC.Kind, local_pos: Vector2) -> GameNPC:
 	var npc: GameNPC = scene.instantiate()
 	npc.kind = kind
 	npc.position = local_pos
-	npc.z_index = 5
+	npc.z_index = 0
 	npc.add_to_group("npc")
 	if kind == GameNPC.Kind.SECURITY:
 		npc.add_to_group("security")
+	if kind == GameNPC.Kind.RIVAL:
+		npc.add_to_group("rival")
 	npc.input_pickable = true
-	world.add_child(npc)
+	world.get_node("Actors").add_child(npc)
 	return npc
