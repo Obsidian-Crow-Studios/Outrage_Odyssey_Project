@@ -441,25 +441,50 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 
 
 func _place_wall_fill() -> void:
-	## Face ribbons along the floor diamond only — never a full-rect backing
-	## (that painted over the checkerboard and read as an empty green pit).
+	## Ribbons sit on the outer wall ring only, so they seal sprite gaps
+	## without covering the playable checkerboard.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
-	var rise := Vector2(0.0, -64.0)
-	var n := _cell_world(0, 0) + Vector2(0.0, -IsoHelper.TILE_H * 0.5)
-	var e := _cell_world(FLOOR_W - 1, 0) + Vector2(IsoHelper.TILE_W * 0.5, 0.0)
-	var s := _cell_world(FLOOR_W - 1, FLOOR_H - 1) + Vector2(0.0, IsoHelper.TILE_H * 0.5)
-	var w := _cell_world(0, FLOOR_H - 1) + Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
-	var door_l := _cell_world(DOOR_X - 1, FLOOR_H - 1) + Vector2(IsoHelper.TILE_W * 0.5, IsoHelper.TILE_H * 0.5)
-	var door_r := _cell_world(DOOR_X + 1, FLOOR_H - 1) + Vector2(-IsoHelper.TILE_W * 0.5, IsoHelper.TILE_H * 0.5)
-	_add_wall_ribbon(fill, [n, e], rise)
-	_add_wall_ribbon(fill, [e, door_r], rise)
-	_add_wall_ribbon(fill, [door_l, w], rise)
-	_add_wall_ribbon(fill, [w, n], rise)
+	var rise := Vector2(0.0, -56.0)
+	var north: Array[Vector2] = []
+	for gx in range(-1, FLOOR_W + 1):
+		var c := _cell_world(gx, -1)
+		if gx == -1:
+			north.append(c + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		north.append(c + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, north, rise)
+	var south_a: Array[Vector2] = []
+	for gx2 in range(-1, DOOR_X):
+		var c2 := _cell_world(gx2, FLOOR_H)
+		if gx2 == -1:
+			south_a.append(c2 + Vector2(0.0, IsoHelper.TILE_H * 0.5))
+		south_a.append(c2 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, south_a, rise)
+	var south_b: Array[Vector2] = []
+	for gx3 in range(DOOR_X + 1, FLOOR_W + 1):
+		var c3 := _cell_world(gx3, FLOOR_H)
+		if gx3 == DOOR_X + 1:
+			south_b.append(c3 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
+		south_b.append(c3 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, south_b, rise)
+	var west: Array[Vector2] = []
+	for gy in range(-1, FLOOR_H + 1):
+		var c4 := _cell_world(-1, gy)
+		if gy == -1:
+			west.append(c4 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		west.append(c4 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, west, rise)
+	var east: Array[Vector2] = []
+	for gy2 in range(-1, FLOOR_H + 1):
+		var c5 := _cell_world(FLOOR_W, gy2)
+		if gy2 == -1:
+			east.append(c5 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		east.append(c5 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, east, rise)
 
 
 func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
@@ -743,13 +768,13 @@ func _scatter_outburst_extras() -> int:
 
 func _spawn_cast() -> void:
 	## Bartender: short walk behind the top-left L-bar only. Returns to serve.
-	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(1, 0))
+	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, 0))
 	bartender.facing = "se"
 	bartender.set_meta("waiter_role", "bartender")
 	bartender.waiter_role = "bartender"
 	bartender.set_station_loop(
-		world.to_global(_cell_world(1, 0)),
-		_patrol_world([Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 0)]),
+		world.to_global(_cell_world(2, 0)),
+		_patrol_world([Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 0)]),
 		26.0
 	)
 	bartender.label.text = "Bartender"
