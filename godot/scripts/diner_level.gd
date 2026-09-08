@@ -514,9 +514,9 @@ func _place_stage() -> void:
 	_place_prop(props, "hatch_se", 8, 1, false, true)
 	_place_prop(props, "counter_se", 10, 1, true, true)
 
-	## Exactly two stools, tucked under/along the top-left L-bar.
-	_place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true)
-	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true)
+	## Exactly two stools, tucked under/along the top-left L-bar (pulled north onto the counter lip).
+	_place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(8, -14))
+	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-6, -14))
 
 	## Booths / tables / chairs sit against the west and east walls.
 	_place_prop(props, "booth_double_se", 0, 4, false, true)
