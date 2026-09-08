@@ -90,6 +90,7 @@ func run(host: LevelBase) -> void:
 	var waiter_now := waiter.global_position if waiter else Vector2.ZERO
 	report["npc_moved"] = waiter != null and waiter_start.distance_to(waiter_now) > 12.0
 	report["waiter_delta"] = waiter_start.distance_to(waiter_now)
+	report["stations_after_patrol"] = _stations_bounded()
 	report["manager_present"] = manager != null
 	await _shot("04_staff_patrol")
 	report["shots"].append("04_staff_patrol")
@@ -307,6 +308,7 @@ func _layout_report() -> Dictionary:
 		"stools_at_bar": _stools_at_bar(),
 		"register_flip": _register_flip(),
 		"register_cell": _register_cell(),
+		"stations_bounded": _stations_bounded(),
 	}
 
 
@@ -390,6 +392,20 @@ func _register_cell() -> Array:
 		if n is Sprite2D and str((n as Sprite2D).get_meta("tile_id", "")) == "register":
 			return [int((n as Sprite2D).get_meta("gx", -1)), int((n as Sprite2D).get_meta("gy", -1))]
 	return []
+
+
+func _stations_bounded() -> bool:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if not (n is GameNPC):
+			continue
+		var npc := n as GameNPC
+		if npc.kind != GameNPC.Kind.WAITER:
+			continue
+		if npc.station_home == Vector2.INF:
+			return false
+		if npc.global_position.distance_to(npc.station_home) > 80.0:
+			return false
+	return true
 
 
 func _camera_report() -> Dictionary:
@@ -596,7 +612,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
 	var camera: Dictionary = report.get("camera", {})
 	var roles: Dictionary = cast.get("waiter_roles", {})
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0

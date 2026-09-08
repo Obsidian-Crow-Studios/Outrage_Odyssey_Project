@@ -1,7 +1,7 @@
 extends LevelBase
 
 ## Episode 1 diner — F5 bounce #2 (not a rebuild).
-## Cast: Jada + 1 aisle waiter + 1 register waiter + manager.
+## Cast: Jada + bartender (bar loop) + register attendant + manager.
 ## Two stools tucked at the top-left L-bar. Furniture against the sealed walls.
 
 const FLOOR_W := 12
@@ -752,37 +752,42 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Bartender: short walk behind the top-left L-bar only. Returns to serve.
+	## Bartender: waiter Pass2 sheet, short walk behind the top-left L-bar only.
 	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, 0))
 	bartender.facing = "se"
 	bartender.set_meta("waiter_role", "bartender")
 	bartender.waiter_role = "bartender"
 	bartender.set_station_loop(
 		world.to_global(_cell_world(2, 0)),
-		_patrol_world([Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 0)]),
-		26.0
+		_patrol_world([Vector2i(2, 0), Vector2i(3, 0)]),
+		26.0,
+		_patrol_world([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(2, 2)])
 	)
 	bartender.label.text = "Bartender"
-	## Register attendant: short walk behind/near the register only.
+	bartender.force_opaque()
+	## Register attendant: same waiter sheet, short walk behind the register only.
 	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0))
 	cashier.facing = "se"
 	cashier.set_meta("waiter_role", "register")
 	cashier.waiter_role = "register"
 	cashier.set_station_loop(
 		world.to_global(_cell_world(REGISTER_X, 0)),
-		_patrol_world([Vector2i(4, 0), Vector2i(REGISTER_X, 0), Vector2i(6, 0), Vector2i(REGISTER_X, 0)]),
-		24.0
+		_patrol_world([Vector2i(REGISTER_X, 0), Vector2i(4, 0)]),
+		24.0,
+		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(6, 1), Vector2i(REGISTER_X, 2)])
 	)
 	cashier.label.text = "Register"
+	cashier.force_opaque()
 	## Manager stays idle at the hatch. No floor roam.
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(8, 2))
 	manager.max_interactions = 3
 	manager.facing = "se"
 	manager.set_station()
+	manager.force_opaque()
 
-	_spawn_loot(_cell_world(1, 4), 15, "Fries", true)
-	_spawn_loot(_cell_world(1, 8), 25, "Drink", true)
-	_spawn_loot(_cell_world(10, 4), 40, "Tip Jar", true)
+	_spawn_table_loot(1, 4, 15, "Fries")
+	_spawn_table_loot(1, 8, 25, "Drink")
+	_spawn_table_loot(10, 4, 40, "Tip Jar")
 
 	player.global_position = world.to_global(_cell_world(DOOR_X, 7))
 	_props().move_child(player, -1)
@@ -795,6 +800,41 @@ func _patrol_world(cells: Array) -> Array[Vector2]:
 		var c: Vector2i = cell
 		points.append(world.to_global(_cell_world(c.x, c.y)))
 	return points
+
+
+func _table_root_at(gx: int, gy: int) -> Node2D:
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if int(spr.get_meta("gx", -99)) != gx or int(spr.get_meta("gy", -99)) != gy:
+			continue
+		if not str(spr.get_meta("tile_id", "")).begins_with("table"):
+			continue
+		return spr.get_parent() as Node2D
+	return null
+
+
+func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String) -> void:
+	var scene := preload("res://scenes/loot_item.tscn")
+	var item: LootItem = scene.instantiate()
+	item.value = value
+	item.item_name = item_name
+	item.set_meta("on_table", true)
+	var table := _table_root_at(gx, gy)
+	var parent := table if table else _props()
+	parent.add_child(item)
+	item.input_pickable = true
+	if table:
+		## Table root sorts at the south tip. Sit on the tabletop, draw above the sprite.
+		item.position = Vector2(0.0, -22.0)
+		item.z_index = 1
+		item.y_sort_enabled = false
+	else:
+		item.position = _cell_world(gx, gy) + Vector2(0.0, -6.0)
+		item.z_index = 1
+	if item.has_method("_seat_visual"):
+		item._seat_visual()
 
 
 func _cell_world(gx: int, gy: int) -> Vector2:

@@ -485,12 +485,11 @@ func _spawn_loot(at: Vector2, value: int, item_name: String, on_table := false) 
 		item.set_meta("on_table", true)
 	_actor_root().add_child(item)
 	if on_table:
-		## Sit on the tabletop, not floating above or jittered onto the floor.
-		item.position = at + Vector2(0, 8)
+		## Fallback when the caller did not parent onto a table root.
+		item.position = at + Vector2(0.0, -6.0)
 		item.z_index = 1
-		if item.sprite:
-			item.sprite.offset = Vector2(0, -20)
-			item.sprite.z_index = 1
+		if item.has_method("_seat_visual"):
+			item._seat_visual()
 	else:
 		item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
 		item.z_index = 0

@@ -19,7 +19,8 @@ var patrol_points: Array[Vector2] = []
 ## Shippable Ep1 waiters stay on short station loops. Whole-diner roam is out.
 var approach_player := false
 var station_home := Vector2.INF
-var serve_radius := 78.0
+var station_probes: Array[Vector2] = []
+var serve_radius := 110.0
 var waiter_role := ""
 
 @onready var sprite: AnimatedSprite2D = $Anim
@@ -104,14 +105,17 @@ func set_station() -> void:
 	velocity = Vector2.ZERO
 
 
-func set_station_loop(home: Vector2, points: Array[Vector2], speed: float = 26.0) -> void:
+func set_station_loop(home: Vector2, points: Array[Vector2], speed: float = 26.0, probes: Array = []) -> void:
 	station_home = home
 	patrol_points = points
+	station_probes.clear()
+	for probe in probes:
+		station_probes.append(probe)
 	_patrol_i = 0
 	move_speed = speed
 	approach_player = false
-	## Behind-bar / register lanes sit next to counter footprints.
-	collision_mask = 1
+	## Stay on the station lane. Layer 2 counters would shove staff onto the floor.
+	collision_mask = 0
 
 
 func force_opaque() -> void:
@@ -218,32 +222,37 @@ func _tick_move(delta: float) -> void:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_locomotion(false)
+		_clamp_to_station()
 		return
 	var to := dest - global_position
 	if to.length() < 10.0:
 		global_position = dest
 		if serving:
-			_wait = 0.18
+			_wait = 0.22
 			facing = "se"
 		else:
 			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-			_wait = 0.42
+			_wait = 0.95
+			facing = "se"
 		_stuck = 0.0
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_locomotion(false)
+		_clamp_to_station()
 		return
 	velocity = to.normalized() * move_speed
 	face_vector(to)
 	move_and_slide()
+	_clamp_to_station()
 	if get_real_velocity().length() < 6.0:
 		_stuck += delta
 		if _stuck > 0.4:
-			## Blocked: stop and face. Do not skip/teleport to the next diamond.
+			## Blocked: stop and face. Do not skip/teleport off the station.
 			velocity = Vector2.ZERO
 			move_and_slide()
 			_play_locomotion(false)
 			face_vector(to)
+			_clamp_to_station()
 	else:
 		_stuck = 0.0
 
@@ -254,7 +263,36 @@ func _player_wants_service() -> bool:
 	var p := get_tree().get_first_node_in_group("player") as Node2D
 	if p == null:
 		return false
-	return p.global_position.distance_to(station_home) < serve_radius
+	if p.global_position.distance_to(station_home) < serve_radius:
+		return true
+	for probe in station_probes:
+		if p.global_position.distance_to(probe) < serve_radius:
+			return true
+	return false
+
+
+func _clamp_to_station() -> void:
+	if waiter_role == "" or (patrol_points.is_empty() and station_home == Vector2.INF):
+		return
+	var min_x := INF
+	var max_x := -INF
+	var min_y := INF
+	var max_y := -INF
+	for p in patrol_points:
+		min_x = minf(min_x, p.x)
+		max_x = maxf(max_x, p.x)
+		min_y = minf(min_y, p.y)
+		max_y = maxf(max_y, p.y)
+	if station_home != Vector2.INF:
+		min_x = minf(min_x, station_home.x)
+		max_x = maxf(max_x, station_home.x)
+		min_y = minf(min_y, station_home.y)
+		max_y = maxf(max_y, station_home.y)
+	if min_x == INF:
+		return
+	var pad := 12.0
+	global_position.x = clampf(global_position.x, min_x - pad, max_x + pad)
+	global_position.y = clampf(global_position.y, min_y - pad, max_y + pad)
 
 
 func _next_dest() -> Vector2:
