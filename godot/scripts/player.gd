@@ -3,7 +3,8 @@ class_name Player
 
 const SPEED := 180.0
 const WALK_FPS := 8.0
-const PIXEL_SCALE := 1.3
+const PIXEL_SCALE := 2.0
+const FOOT_OFFSET := -32.0
 
 ## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
 const IDLE_FILES := {
@@ -11,14 +12,6 @@ const IDLE_FILES := {
 	"se": "idle_se.png",
 	"ne": "idle_ne.png",
 	"nw": "idle_nw.png",
-}
-# Desktop lock: full SE/SW cycles (jada_walk_*). Keep prior NE/NW.
-# Missing files fall back to walk_se_00 / flip_h.
-const WALK_FILES := {
-	"se": ["jada_walk_se_00.png", "jada_walk_se_01.png", "jada_walk_se_02.png", "jada_walk_se_03.png"],
-	"sw": ["jada_walk_sw_00.png", "jada_walk_sw_01.png", "jada_walk_sw_02.png", "jada_walk_sw_03.png"],
-	"ne": ["walk_ne_00.png", "walk_ne_01.png", "walk_ne_02.png", "walk_ne_03.png"],
-	"nw": ["walk_nw_00.png", "walk_nw_01.png", "walk_nw_02.png", "walk_nw_03.png"],
 }
 
 @onready var sprite: AnimatedSprite2D = $Anim
@@ -29,16 +22,21 @@ var pose := "idle"
 var facing := "se"
 var _was_moving := false
 var _has_sw_walk := false
+var _playing := ""
+var _walk_phase := 0.0
+var _last_facing := "se"
 
 
 func _ready() -> void:
+	add_to_group("player")
 	motion_mode = MOTION_MODE_FLOATING
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
-	sprite.offset = Vector2(0.0, -30.0)
+	sprite.offset = Vector2(0.0, FOOT_OFFSET)
 	sprite.play("idle_se")
+	_playing = "idle_se"
 
 
 func _physics_process(delta: float) -> void:
@@ -61,9 +59,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 
-	if moving != _was_moving or moving:
+	if moving != _was_moving or facing != _last_facing:
 		_play_locomotion(moving)
 	_was_moving = moving
+	_last_facing = facing
+	if moving:
+		_walk_phase += delta * 14.0
+		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 2.0
+	else:
+		_walk_phase = 0.0
+		sprite.offset.y = FOOT_OFFSET
 	move_and_slide()
 
 
@@ -97,11 +102,15 @@ func _play_locomotion(moving: bool) -> void:
 		flip = true
 	var anim := ("walk_" if moving else "idle_") + dir
 	sprite.flip_h = flip
-	if sprite.animation != anim or not sprite.is_playing():
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim):
-			sprite.play(anim)
-		elif sprite.sprite_frames and sprite.sprite_frames.has_animation("idle_se"):
-			sprite.play("idle_se")
+	# Never restart a playing cycle — that froze Jada on frame 0.
+	if _playing == anim and sprite.is_playing():
+		return
+	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
+		_playing = anim
+		sprite.play(anim)
+	elif sprite.sprite_frames and sprite.sprite_frames.has_animation("idle_se"):
+		_playing = "idle_se"
+		sprite.play("idle_se")
 
 
 func _apply_pose_modulate() -> void:
@@ -123,27 +132,36 @@ func _apply_pose_modulate() -> void:
 
 func _build_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
+	var idle_tex: Dictionary = {}
 	for dir in IsoHelper.FACINGS:
 		var idle_name := "idle_%s" % dir
 		frames.add_animation(idle_name)
 		frames.set_animation_loop(idle_name, true)
 		frames.set_animation_speed(idle_name, 1.0)
-		var idle_tex := IsoFrames.load_jada(str(IDLE_FILES.get(dir, "")))
-		if idle_tex:
-			frames.add_frame(idle_name, idle_tex)
-	for dir in WALK_FILES:
-		var walk_name := "walk_%s" % dir
-		frames.add_animation(walk_name)
-		frames.set_animation_loop(walk_name, true)
-		frames.set_animation_speed(walk_name, WALK_FPS)
-		var files: Array = WALK_FILES[dir]
-		for filename in files:
-			var tex := IsoFrames.load_jada(str(filename))
-			if tex:
-				frames.add_frame(walk_name, tex)
-		if frames.get_frame_count(walk_name) == 1:
-			var f0 := frames.get_frame_texture(walk_name, 0)
-			if f0:
-				frames.add_frame(walk_name, f0)
-	_has_sw_walk = frames.has_animation("walk_sw") and frames.get_frame_count("walk_sw") > 0
+		var tex := IsoFrames.load_jada(str(IDLE_FILES.get(dir, "")))
+		if tex:
+			idle_tex[dir] = tex
+			frames.add_frame(idle_name, tex)
+
+	var se_walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("se"), idle_tex.get("se") as Texture2D)
+	var sw_walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("sw"), idle_tex.get("sw") as Texture2D)
+	_has_sw_walk = IsoFrames.unique_count(IsoFrames.load_jada_walk("sw")) >= 2
+	if not _has_sw_walk:
+		sw_walk.clear()
+
+	_add_walk(frames, "se", se_walk)
+	if _has_sw_walk:
+		_add_walk(frames, "sw", sw_walk)
+	_add_walk(frames, "ne", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("ne"), idle_tex.get("ne") as Texture2D))
+	_add_walk(frames, "nw", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("nw"), idle_tex.get("nw") as Texture2D))
 	return frames
+
+
+func _add_walk(frames: SpriteFrames, dir: String, textures: Array[Texture2D]) -> void:
+	var walk_name := "walk_%s" % dir
+	frames.add_animation(walk_name)
+	frames.set_animation_loop(walk_name, true)
+	frames.set_animation_speed(walk_name, WALK_FPS)
+	for tex in textures:
+		if tex:
+			frames.add_frame(walk_name, tex)

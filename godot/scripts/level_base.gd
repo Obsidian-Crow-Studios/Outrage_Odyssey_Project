@@ -53,6 +53,8 @@ var goal_outbursts := 1
 var goal_recoveries := 1
 
 var current_npc: GameNPC = null
+var venue_camera_center := Vector2.INF
+var camera_shake := Vector2.ZERO
 
 # HUD refs
 var hp_fill: ColorRect
@@ -80,6 +82,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_apply_venue_camera()
 	if level_finished:
 		return
 	_tick_live_chat(delta)
@@ -395,6 +398,7 @@ func _outburst_mode() -> void:
 
 func _show_dialogue(npc: GameNPC) -> void:
 	current_npc = npc
+	npc.is_frozen = true
 	dialogue_panel.visible = true
 	dialogue_title.text = "%s — slight spotted" % npc.kind_name().capitalize()
 	GameAudio.play("interact_slight")
@@ -416,6 +420,7 @@ func _handle_dialogue(index: int) -> void:
 	current_npc = null
 	if npc == null:
 		return
+	npc.is_frozen = false
 	npc.interact_count += 1
 	match index:
 		0:
@@ -667,17 +672,31 @@ func _pulse_rec_dot() -> void:
 	tw.tween_property(rec_dot, "modulate:a", 1.0, 0.45)
 
 
-func _shake_camera(amount: float = 6.0, time: float = 0.25) -> void:
-	var cam := player.get_node_or_null("Camera2D") as Camera2D
+func _apply_venue_camera() -> void:
+	var cam := _game_camera()
 	if cam == null:
 		return
-	var orig := cam.offset
+	if venue_camera_center != Vector2.INF and player:
+		cam.offset = venue_camera_center - player.global_position + camera_shake
+	else:
+		cam.offset = camera_shake
+
+
+func _game_camera() -> Camera2D:
+	if player:
+		var on_player := player.get_node_or_null("Camera2D") as Camera2D
+		if on_player:
+			return on_player
+	return get_node_or_null("World/Camera2D") as Camera2D
+
+
+func _shake_camera(amount: float = 6.0, time: float = 0.25) -> void:
 	var tw := create_tween()
 	var steps := maxi(4, int(time / 0.04))
 	for i in steps:
 		var jitter := Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
-		tw.tween_property(cam, "offset", orig + jitter, time / float(steps))
-	tw.tween_property(cam, "offset", orig, 0.05)
+		tw.tween_property(self, "camera_shake", jitter, time / float(steps))
+	tw.tween_property(self, "camera_shake", Vector2.ZERO, 0.05)
 
 
 func _flash(text: String, color: Color) -> void:

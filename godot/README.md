@@ -4,26 +4,28 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 
 ## Playable slice (F5)
 
-1. Open this `godot/` folder in Godot 4
+1. Open this `godot/` folder in **Godot 4.6** (4.7 is not required and is not a ship target)
 2. Press **F5** → main menu
 3. **Start — Diner** → Episode 1
 
-Jada is Pass 2 8-bit iso (idle 4-dir; walk SE/SW unique cycles when Desktop `jada_walk_*` is present; NE/NW 4-frame). Floors, walls, and furniture build a readable diner. Outburst (Heat 100) swaps 1:1 broken pieces with smash juice and scatters extra debris. Staff/rival/thief/security load `assets/npc/` when those 28 frames are on disk.
+Jada uses Pass 2 SpriteFrames from `assets/jada/pass2/` (idle 4-dir + walk SE/SW/NE/NW). Walking cycles frames on screen. Waiters patrol / approach, manager paces the counter, rival wanders. Camera frames the whole diner so booths, counter, and floor read (not tiny ants).
 
-HUD is unchanged (HP, Heat, Clout, objectives, ● LIVE + RecDot, Held).
+Outburst (Heat 100) swaps 1:1 broken furniture with smash SFX when the wav is on disk. Staff/rival/thief/security load `assets/npc/{role}_idle|walk_{dir}.png` when those 28 Desktop frames are present; otherwise `assets/npcs/` placeholders still move.
 
-SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
+HUD is unchanged (HP, Heat, Clout, objectives, ● LIVE + RecDot, ViralTick, Held). FOCUS STOLEN and Flavor B racial spike stay deferred.
+
+SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz: `bgm_venue_01_diner` + nine diner SFX). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
 
 Do not start episodes 2–10 from this slice.
 
 ## Requirements
 
-- [Godot 4.3+](https://godotengine.org/download) (4.x Standard or .NET — Standard is fine)
+- [Godot 4.6](https://godotengine.org/download/archive/4.6-stable/) Standard (not 4.7)
 - macOS, Windows, or Linux
 
 ## Open & run
 
-1. Install Godot 4
+1. Install Godot **4.6**
 2. **Import** → select this folder: `Outrage_Odyssey_Project/godot/`
 3. Open `project.godot`
 4. Press **F5** (or Play)
@@ -32,7 +34,7 @@ Main scene: `scenes/main_menu.tscn` → **Start — Diner**
 
 ## View
 
-**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk (`jada_walk_se/sw_00..03` when present; NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). NPC lock: `assets/npc/` (see `../ArtSource/NPC_SHEET_MAP.md`).
+**Pass 2 kit:** 45° / 2:1 iso. Jada idle 4-dir + walk cycles (`jada_walk_se/sw_00..03` when present; in-repo `walk_se_00/01` + NE/NW 4-frame). Diner floors, walls, intact furniture, and broken outburst swaps (SE + flipped SW). NPC lock: `assets/npc/` with `assets/npcs/` placeholders (see `../ArtSource/NPC_SHEET_MAP.md`). Camera fits the whole playable diner.
 
 SFX one-shots: local files at `assets/sfx/sfx_*.wav` (see `assets/sfx/README.md`). `GameAudio` plays them if present.
 

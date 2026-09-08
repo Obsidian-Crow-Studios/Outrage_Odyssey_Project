@@ -7,14 +7,22 @@ extends RefCounted
 const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
 const NPC_DIRS := ["res://assets/npc/", "res://assets/npcs/"]
 
+static var _cache: Dictionary = {}
+
 
 static func load_path(path: String) -> Texture2D:
-	if path == "" or not ResourceLoader.exists(path):
+	if path == "":
+		return null
+	if _cache.has(path):
+		return _cache[path] as Texture2D
+	if not ResourceLoader.exists(path):
 		return null
 	var tex := load(path) as Texture2D
 	if tex == null:
 		return null
-	return strip_guides(tex)
+	var stripped := strip_guides(tex)
+	_cache[path] = stripped
+	return stripped
 
 
 static func load_jada(filename: String) -> Texture2D:
@@ -31,20 +39,95 @@ static func load_jada(filename: String) -> Texture2D:
 	return null
 
 
+static func load_jada_walk(dir: String) -> Array[Texture2D]:
+	var files: Array[String] = [
+		"jada_walk_%s_00.png" % dir,
+		"jada_walk_%s_01.png" % dir,
+		"jada_walk_%s_02.png" % dir,
+		"jada_walk_%s_03.png" % dir,
+		"walk_%s_00.png" % dir,
+		"walk_%s_01.png" % dir,
+		"walk_%s_02.png" % dir,
+		"walk_%s_03.png" % dir,
+		"walk_%s_0.png" % dir,
+		"walk_%s_1.png" % dir,
+		"walk_%s_2.png" % dir,
+		"walk_%s_3.png" % dir,
+	]
+	return _dedupe(files, true)
+
+
 static func load_npc(role: String, pose: String, dir: String) -> Texture2D:
-	var names: Array[String] = [
+	var cycle := load_npc_cycle(role, pose, dir)
+	if cycle.is_empty():
+		return null
+	return cycle[0]
+
+
+static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Texture2D]:
+	var files: Array[String] = [
 		"%s_%s_%s.png" % [role, pose, dir],
 		"%s_%s_%s_00.png" % [role, pose, dir],
+		"%s_%s_%s_01.png" % [role, pose, dir],
+		"%s_%s_%s_02.png" % [role, pose, dir],
+		"%s_%s_%s_03.png" % [role, pose, dir],
 		"%s_%s_%s_0.png" % [role, pose, dir],
+		"%s_%s_%s_1.png" % [role, pose, dir],
+		"%s_%s_%s_2.png" % [role, pose, dir],
+		"%s_%s_%s_3.png" % [role, pose, dir],
 	]
-	if pose == "idle" and dir == "se":
-		names.append("%s.png" % role)
-	for folder in NPC_DIRS:
-		for name in names:
-			var tex := load_path(str(folder) + name)
-			if tex:
-				return tex
-	return null
+	# Placeholders in assets/npcs/{role}.png (Desktop Pass2 PNGs drop into assets/npc/).
+	files.append("%s.png" % role)
+	var loaded := _dedupe(files, false)
+	if loaded.is_empty() and role == "rival":
+		loaded = load_npc_cycle("waiter", pose, dir)
+	return loaded
+
+
+static func unique_count(textures: Array[Texture2D]) -> int:
+	var seen: Dictionary = {}
+	for tex in textures:
+		if tex == null:
+			continue
+		seen[_pixel_key(tex)] = true
+	return seen.size()
+
+
+static func make_walk_cycle(walk_tex: Array[Texture2D], idle_tex: Texture2D) -> Array[Texture2D]:
+	var unique := _dedupe_tex(walk_tex)
+	if unique.size() >= 4:
+		return unique
+	if unique.size() >= 2:
+		var beat: Array[Texture2D] = []
+		if idle_tex:
+			beat.append(unique[0])
+			beat.append(idle_tex)
+			beat.append(unique[1])
+			beat.append(idle_tex)
+		else:
+			beat.append(unique[0])
+			beat.append(unique[1])
+			beat.append(unique[0])
+			beat.append(unique[1])
+		return beat
+	var seed: Texture2D = unique[0] if not unique.is_empty() else idle_tex
+	if seed == null:
+		return []
+	return synthesize_walk(seed)
+
+
+static func synthesize_walk(tex: Texture2D) -> Array[Texture2D]:
+	var out: Array[Texture2D] = [tex]
+	var img := tex.get_image()
+	if img == null:
+		return out
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	out.append(_shift_image(img, 0, 1))
+	out.append(tex)
+	out.append(_shift_image(img, 0, -2))
+	return out
 
 
 static func strip_guides(tex: Texture2D) -> Texture2D:
@@ -138,3 +221,58 @@ static func _aliases(filename: String) -> Array[String]:
 	elif filename.ends_with("_3.png"):
 		names.append(filename.replace("_3.png", "_03.png"))
 	return names
+
+
+static func _dedupe(files: Array[String], jada: bool) -> Array[Texture2D]:
+	var loaded: Array[Texture2D] = []
+	for filename in files:
+		var tex: Texture2D
+		if jada:
+			tex = load_jada(filename)
+		else:
+			tex = _load_npc_file(filename)
+		if tex:
+			loaded.append(tex)
+	return _dedupe_tex(loaded)
+
+
+static func _load_npc_file(filename: String) -> Texture2D:
+	for folder in NPC_DIRS:
+		var tex := load_path(str(folder) + filename)
+		if tex:
+			return tex
+	return null
+
+
+static func _dedupe_tex(textures: Array[Texture2D]) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	var seen: Dictionary = {}
+	for tex in textures:
+		if tex == null:
+			continue
+		var key := _pixel_key(tex)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		out.append(tex)
+	return out
+
+
+static func _pixel_key(tex: Texture2D) -> String:
+	var img := tex.get_image()
+	if img == null:
+		return str(tex.get_rid().get_id())
+	if img.is_compressed():
+		img.decompress()
+	return str(img.get_data().hash())
+
+
+static func _shift_image(src: Image, dx: int, dy: int) -> Texture2D:
+	var img := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.blit_rect(
+		src,
+		Rect2i(0, 0, src.get_width(), src.get_height()),
+		Vector2i(dx, dy)
+	)
+	return ImageTexture.create_from_image(img)

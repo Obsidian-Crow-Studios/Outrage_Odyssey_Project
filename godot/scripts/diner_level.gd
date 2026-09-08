@@ -41,6 +41,7 @@ func _ready() -> void:
 	super._ready()
 	GameAudio.play_venue(1)
 	_build_diner()
+	_frame_venue_camera()
 	_flash("WASD move · click staff/loot · E interact", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
@@ -51,6 +52,53 @@ func _ready() -> void:
 		tw.tween_interval(5.0)
 		tw.tween_property(banner, "modulate:a", 0.0, 0.4)
 		tw.tween_callback(banner.hide)
+
+	if _want_qc_capture():
+		var cap := QcCapture.new()
+		add_child(cap)
+		cap.run(self)
+
+
+func _want_qc_capture() -> bool:
+	if OS.get_environment("OO_CAPTURE") == "1":
+		return true
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--oo-capture":
+			return true
+	return false
+
+
+func _frame_venue_camera() -> void:
+	var cam := _game_camera()
+	if cam == null:
+		return
+	var min_p := Vector2(INF, INF)
+	var max_p := Vector2(-INF, -INF)
+	for gy in range(FLOOR_H + 1):
+		for gx in FLOOR_W:
+			var p := world.to_global(_cell_world(gx, gy))
+			min_p.x = minf(min_p.x, p.x)
+			min_p.y = minf(min_p.y, p.y)
+			max_p.x = maxf(max_p.x, p.x)
+			max_p.y = maxf(max_p.y, p.y)
+	# Walls / character heads — keep padding tight so the diner fills the screen.
+	min_p += Vector2(-36, -64)
+	max_p += Vector2(36, 48)
+	var size := max_p - min_p
+	var vp := get_viewport_rect().size
+	if vp.x < 8.0 or vp.y < 8.0:
+		vp = Vector2(1280, 720)
+	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
+	var zoom := clampf(fit * 0.97, 0.9, 3.0)
+	cam.zoom = Vector2(zoom, zoom)
+	cam.position_smoothing_enabled = false
+	cam.limit_left = int(min_p.x)
+	cam.limit_top = int(min_p.y)
+	cam.limit_right = int(max_p.x)
+	cam.limit_bottom = int(max_p.y)
+	cam.limit_smoothed = false
+	venue_camera_center = (min_p + max_p) * 0.5
+	_apply_venue_camera()
 
 
 func _build_diner() -> void:
@@ -412,19 +460,39 @@ func _world_to_cell(local_pos: Vector2) -> Vector2i:
 func _spawn_cast() -> void:
 	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(4, 4))
 	waiter_a.facing = "se"
+	waiter_a.set_patrol(_patrol_world([
+		Vector2i(3, 4), Vector2i(8, 4), Vector2i(8, 6), Vector2i(3, 6),
+	]))
 	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(7, 4))
 	waiter_b.facing = "sw"
+	waiter_b.set_patrol(_patrol_world([
+		Vector2i(9, 4), Vector2i(4, 4), Vector2i(4, 7), Vector2i(9, 7),
+	]))
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(6, 3))
 	manager.max_interactions = 3
 	manager.facing = "se"
+	manager.set_patrol(_patrol_world([
+		Vector2i(4, 3), Vector2i(8, 3), Vector2i(7, 3), Vector2i(5, 3),
+	]))
 	var rival := _add_npc(GameNPC.Kind.RIVAL, _cell_world(10, 8))
 	rival.facing = "sw"
+	rival.set_patrol(_patrol_world([
+		Vector2i(10, 8), Vector2i(8, 9), Vector2i(10, 10), Vector2i(9, 8),
+	]))
 
 	_spawn_loot(_cell_world(2, 5), 15, "Fries")
 	_spawn_loot(_cell_world(6, 6), 25, "Drink")
 	_spawn_loot(_cell_world(9, 5), 40, "Tip Jar")
 
 	player.global_position = world.to_global(_cell_world(DOOR_X, 8))
+
+
+func _patrol_world(cells: Array) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for cell in cells:
+		var c: Vector2i = cell
+		points.append(world.to_global(_cell_world(c.x, c.y)))
+	return points
 
 
 func _cell_world(gx: int, gy: int) -> Vector2:

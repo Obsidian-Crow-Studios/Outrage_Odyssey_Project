@@ -92,6 +92,22 @@ def body(img, shirt, pants, apron=None) -> None:
         put(img, x, 57, BLACK)
 
 
+def paint_rival():
+    img = canvas()
+    body(img, PURPLE_LT, GREY)
+    fill_ellipse(img, 24, 12, 8, 5, HAIR)
+    # phone-up idle: gold shades + phone
+    put(img, 23, 18, GOLD)
+    put(img, 24, 18, GOLD)
+    put(img, 29, 18, GOLD)
+    put(img, 30, 18, GOLD)
+    for y in range(28, 36):
+        put(img, 36, y, GREY)
+        put(img, 37, y, GREY_LT)
+    outline(img)
+    return img
+
+
 def paint_waiter():
     img = canvas()
     body(img, WHITE, GREY, apron=GREEN)
@@ -155,6 +171,7 @@ def main() -> None:
         "manager": paint_manager(),
         "security": paint_security(),
         "thief": paint_thief(),
+        "rival": paint_rival(),
     }
     for name, img in sprites.items():
         path = OUT / f"{name}.png"
