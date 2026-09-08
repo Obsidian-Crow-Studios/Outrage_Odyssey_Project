@@ -241,13 +241,32 @@ static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 	for folder in NPC_DIRS:
 		var tex := load_path(str(folder) + filename)
 		if tex:
-			return tex
+			return fit_to_jada_height(tex)
 	if role not in SHIP_ROLES:
 		for folder in NPC_BLOB_DIRS:
 			var tex := load_path(str(folder) + filename)
 			if tex:
-				return tex
+				return fit_to_jada_height(tex)
 	return null
+
+
+## Pass2 waiter/manager canvases are ~180×294 / ~64×180. Bake to Jada's 64px
+## height so FOOT_OFFSET and iso diamonds stay correct (sprite.scale is not enough).
+static func fit_to_jada_height(tex: Texture2D, target_h: int = 64) -> Texture2D:
+	if tex == null:
+		return null
+	var h := tex.get_height()
+	if h <= 72:
+		return tex
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var nw := maxi(1, int(round(float(tex.get_width()) * float(target_h) / float(h))))
+	img.resize(nw, target_h, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 
 
 static func _dedupe_tex(textures: Array[Texture2D]) -> Array[Texture2D]:

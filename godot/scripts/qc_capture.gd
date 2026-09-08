@@ -175,10 +175,19 @@ func _cast_report() -> Dictionary:
 	var security_n := 0
 	var thief_n := get_tree().get_nodes_in_group("thief").size()
 	var waiter_from_npc_dir := true
+	var max_npc_tex_h := 0
+	var npc_scales: Array = []
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			var npc := n as GameNPC
 			kinds.append(npc.kind_name())
+			var tex_h := 0
+			if npc.sprite and npc.sprite.sprite_frames and npc.sprite.sprite_frames.has_animation("idle_se") and npc.sprite.sprite_frames.get_frame_count("idle_se") > 0:
+				var tex := npc.sprite.sprite_frames.get_frame_texture("idle_se", 0)
+				if tex:
+					tex_h = tex.get_height()
+			max_npc_tex_h = maxi(max_npc_tex_h, tex_h)
+			npc_scales.append({"kind": npc.kind_name(), "tex_h": tex_h, "scale": npc.sprite.scale.y if npc.sprite else 0.0})
 			match npc.kind:
 				GameNPC.Kind.WAITER:
 					waiter_n += 1
@@ -206,6 +215,9 @@ func _cast_report() -> Dictionary:
 		"named_waiter_se": ResourceLoader.exists("res://assets/npc/waiter_idle_se.png"),
 		"named_waiter_walk_f0": ResourceLoader.exists("res://assets/npc/waiter_walk_se_f0.png"),
 		"named_manager_se": ResourceLoader.exists("res://assets/npc/manager_idle_se.png"),
+		"max_npc_tex_h": max_npc_tex_h,
+		"npc_fitted": max_npc_tex_h > 0 and max_npc_tex_h <= 72,
+		"npc_scales": npc_scales,
 	}
 
 
@@ -215,6 +227,7 @@ func _layout_report() -> Dictionary:
 	var chairs := 0
 	var counters := 0
 	var tables := 0
+	var plants := 0
 	var blockers := 0
 	for n in get_tree().get_nodes_in_group("prop"):
 		if n is Sprite2D:
@@ -229,6 +242,8 @@ func _layout_report() -> Dictionary:
 				counters += 1
 			elif id.begins_with("table"):
 				tables += 1
+			elif id.begins_with("plant"):
+				plants += 1
 	var world := level.world
 	for child in _all_nodes(world):
 		if child is StaticBody2D:
@@ -239,6 +254,7 @@ func _layout_report() -> Dictionary:
 		"chairs": chairs,
 		"counters": counters,
 		"tables": tables,
+		"plants": plants,
 		"static_blockers": blockers,
 	}
 
@@ -319,8 +335,8 @@ func _gate(report: Dictionary) -> Dictionary:
 	var collision: Dictionary = report.get("collision", {})
 	var outburst: Dictionary = report.get("outburst", {})
 	var layout: Dictionary = report.get("layout", {})
-	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(report.get("engine_ok", false))
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4
+	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2
 	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false))
 	return {
 		"art_sound": art,
