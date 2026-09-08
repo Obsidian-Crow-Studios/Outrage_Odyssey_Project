@@ -262,16 +262,30 @@ func _tex(tile_id: String) -> Texture2D:
 	for folder in folders:
 		for i in names.size():
 			var path: String = folder + names[i] + ".png"
-			if ResourceLoader.exists(path):
-				var loaded := load(path) as Texture2D
-				if loaded:
-					if WALL_IDS.has(tile_id):
-						loaded = _seal_wall_texture(loaded)
-					loaded = _fit_broken_texture(tile_id, loaded)
-					_tex_cache[tile_id] = loaded
-					return loaded
+			var loaded := _load_png(path)
+			if loaded:
+				if WALL_IDS.has(tile_id):
+					loaded = _seal_wall_texture(loaded)
+				loaded = _fit_broken_texture(tile_id, loaded)
+				_tex_cache[tile_id] = loaded
+				return loaded
 	_tex_cache[tile_id] = null
 	return null
+
+
+func _load_png(path: String) -> Texture2D:
+	## PR #13 slices may land without .import; ResourceLoader.exists is false
+	## until the editor imports them. Image.load still reads the PNG.
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex:
+			return tex
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.new()
+	if img.load(path) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _broken_max_width(tile_id: String) -> float:

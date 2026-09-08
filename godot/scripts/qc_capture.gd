@@ -459,11 +459,11 @@ func _kitchen_can_talk() -> bool:
 
 
 func _ext_art_wired() -> bool:
-	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_sidewalk.png"):
+	if not _png_exists("res://assets/tiles/exterior/ext_sidewalk.png"):
 		return false
-	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_street.png"):
+	if not _png_exists("res://assets/tiles/exterior/ext_street.png"):
 		return false
-	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_city_backdrop_plate.png"):
+	if not _png_exists("res://assets/tiles/exterior/ext_city_backdrop_plate.png"):
 		return false
 	var slices := 0
 	for n in get_tree().get_nodes_in_group("exterior_slice"):
@@ -472,6 +472,10 @@ func _ext_art_wired() -> bool:
 			if id.begins_with("ext_"):
 				slices += 1
 	return slices >= 8
+
+
+func _png_exists(path: String) -> bool:
+	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
 
 
 func _sidewalk_ring() -> bool:
