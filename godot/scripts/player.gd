@@ -5,6 +5,7 @@ const SPEED := 180.0
 const WALK_FPS := 8.0
 const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
+const SMASH_FPS := 10.0
 
 ## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
 const IDLE_FILES := {
@@ -25,6 +26,7 @@ var _has_sw_walk := false
 var _playing := ""
 var _walk_phase := 0.0
 var _last_facing := "se"
+var is_smashing := false
 
 
 func _ready() -> void:
@@ -44,6 +46,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_smashing:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		sprite.offset.y = FOOT_OFFSET
+		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
 	if input_dir != Vector2.ZERO:
@@ -73,6 +80,42 @@ func _physics_process(delta: float) -> void:
 
 func set_move_target(world_pos: Vector2) -> void:
 	move_target = world_pos
+
+
+func try_smash() -> bool:
+	if is_smashing:
+		return false
+	is_smashing = true
+	move_target = Vector2.INF
+	velocity = Vector2.ZERO
+	_play_smash()
+	return true
+
+
+func _play_smash() -> void:
+	var dir := facing
+	var anim := "smash_%s" % dir
+	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
+		_playing = anim
+		sprite.play(anim)
+		if not sprite.animation_finished.is_connected(_end_smash):
+			sprite.animation_finished.connect(_end_smash, CONNECT_ONE_SHOT)
+		return
+	## Stub hook — Art will drop jada_smash_* 8-dir sheets into pass2/.
+	var tw := create_tween()
+	tw.tween_property(sprite, "scale", Vector2(1.18, 0.88), 0.05)
+	tw.tween_property(sprite, "rotation", 0.18 if facing.ends_with("e") else -0.18, 0.06)
+	tw.tween_property(sprite, "scale", Vector2(0.92, 1.12), 0.07)
+	tw.tween_property(sprite, "rotation", 0.0, 0.07)
+	tw.parallel().tween_property(sprite, "scale", Vector2.ONE, 0.08)
+	tw.finished.connect(_end_smash, CONNECT_ONE_SHOT)
+
+
+func _end_smash() -> void:
+	is_smashing = false
+	sprite.rotation = 0.0
+	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+	_play_locomotion(_was_moving)
 
 
 func set_pose(new_pose: String) -> void:
@@ -153,7 +196,20 @@ func _build_frames() -> SpriteFrames:
 		_add_walk(frames, "sw", sw_walk)
 	_add_walk(frames, "ne", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("ne"), idle_tex.get("ne") as Texture2D))
 	_add_walk(frames, "nw", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("nw"), idle_tex.get("nw") as Texture2D))
+	_add_smash_anims(frames)
 	return frames
+
+
+func _add_smash_anims(frames: SpriteFrames) -> void:
+	## Ready for N/NE/E/SE/S/SW/W/NW when Art lands jada_smash_* frames.
+	for dir in IsoFrames.SMASH_DIRS_8:
+		var smash_name := "smash_%s" % dir
+		frames.add_animation(smash_name)
+		frames.set_animation_loop(smash_name, false)
+		frames.set_animation_speed(smash_name, SMASH_FPS)
+		for tex in IsoFrames.load_jada_smash(dir):
+			if tex:
+				frames.add_frame(smash_name, tex)
 
 
 func _add_walk(frames: SpriteFrames, dir: String, textures: Array[Texture2D]) -> void:

@@ -43,6 +43,27 @@ static func load_jada(filename: String) -> Texture2D:
 	return null
 
 
+## TODO Art: fill `res://assets/jada/pass2/jada_smash_{n,ne,e,se,s,sw,w,nw}_00.png`
+## (8-dir kick/swat). Loaders stay ready; missing files return empty.
+const SMASH_DIRS_8 := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+
+
+static func load_jada_smash(dir: String) -> Array[Texture2D]:
+	var files: Array[String] = [
+		"jada_smash_%s_00.png" % dir,
+		"jada_smash_%s_01.png" % dir,
+		"jada_smash_%s_02.png" % dir,
+		"jada_smash_%s_03.png" % dir,
+		"smash_%s_00.png" % dir,
+		"smash_%s_01.png" % dir,
+		"smash_%s_02.png" % dir,
+		"smash_%s_03.png" % dir,
+		"jada_smash_%s.png" % dir,
+		"smash_%s.png" % dir,
+	]
+	return _dedupe(files, true)
+
+
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
 	var files: Array[String] = [
 		"jada_walk_%s_00.png" % dir,

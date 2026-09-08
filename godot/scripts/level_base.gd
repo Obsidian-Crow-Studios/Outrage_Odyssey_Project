@@ -57,10 +57,11 @@ var venue_name := ""
 var current_npc: GameNPC = null
 var venue_camera_center := Vector2.INF
 var camera_shake := Vector2.ZERO
-## Ep1 shippable drop: rival / thief / security stay deferred.
+## Ep1 shippable drop: rival / thief / security / lawyer stay deferred.
 var spawn_rival := true
 var spawn_thieves := true
 var spawn_security := true
+var spawn_lawyer := true
 
 # HUD refs
 var hp_fill: ColorRect
@@ -97,6 +98,8 @@ func _process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("interact"):
 		_try_interact_nearest()
+	if Input.is_action_just_pressed("smash"):
+		_try_player_smash()
 
 
 func _input(event: InputEvent) -> void:
@@ -395,6 +398,7 @@ func _outburst_mode() -> void:
 	_flash("OUTBURST — peak Live moment", Color.MAGENTA)
 	_magnet_steal()
 	_destroy_props()
+	_strip_deferred_cast()
 	_refresh_objectives()
 
 	await get_tree().create_timer(15.0).timeout
@@ -452,7 +456,7 @@ func _handle_dialogue(index: int) -> void:
 			gain_clout(25, "manager demand")
 			if spawn_security and randf() < 0.35:
 				_apply_security_hit(20.0)
-			if npc.kind == GameNPC.Kind.MANAGER or randf() < 0.4:
+			if spawn_lawyer and (npc.kind == GameNPC.Kind.MANAGER or randf() < 0.4):
 				_spawn_lawyer(npc.global_position)
 			_spawn_loot(npc.global_position, 30, "Drink")
 	if not npc.can_talk():
@@ -480,12 +484,45 @@ func _spawn_loot(at: Vector2, value: int, item_name: String) -> void:
 
 
 func _spawn_lawyer(at: Vector2) -> void:
+	if not spawn_lawyer:
+		return
 	var scene := preload("res://scenes/power_up.tscn")
 	var p: GamePowerUp = scene.instantiate()
 	p.global_position = at + Vector2(0, -50)
 	p.add_to_group("powerup")
 	_actor_root().add_child(p)
 	_flash("Lawyer dropped!", Color.PURPLE)
+
+
+func _strip_deferred_cast() -> void:
+	## Venue flags win: diner keeps Law / security / thief / rival out of Outburst.
+	if not spawn_lawyer:
+		for n in get_tree().get_nodes_in_group("powerup"):
+			if n is Node:
+				(n as Node).queue_free()
+	if not spawn_thieves:
+		for n in get_tree().get_nodes_in_group("thief"):
+			if n is Node:
+				(n as Node).queue_free()
+	if not spawn_rival:
+		for n in get_tree().get_nodes_in_group("rival"):
+			if n is Node:
+				(n as Node).queue_free()
+	if not spawn_security:
+		for n in get_tree().get_nodes_in_group("security"):
+			if n is Node:
+				(n as Node).queue_free()
+		for n in get_tree().get_nodes_in_group("npc"):
+			if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.SECURITY:
+				(n as Node).queue_free()
+	if not spawn_rival:
+		for n in get_tree().get_nodes_in_group("npc"):
+			if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.RIVAL:
+				(n as Node).queue_free()
+
+
+func _try_player_smash() -> void:
+	pass
 
 
 func _collect(item: LootItem) -> void:

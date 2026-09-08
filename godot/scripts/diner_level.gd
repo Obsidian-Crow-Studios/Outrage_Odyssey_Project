@@ -1,13 +1,16 @@
 extends LevelBase
 
-## Episode 1 diner rebuild — booths + service counter + stools, tight floor.
-## Cast: Jada + 2 waiters + manager. Rival / thief / security are not spawned.
-## Collision: iso diamonds matching sprite footprints; chairs and stools block.
+## Episode 1 diner — targeted F5 bounce fixes (not a rebuild).
+## Cast: Jada + 2 waiters + manager. Deferred Law/security/thief/rival stay out.
+## Two stools at the top-left bar. Outer floor +1 tile on each edge.
 
-const FLOOR_W := 10
-const FLOOR_H := 8
-const DOOR_X := 5
-const SERVICE_Y := 3
+const FLOOR_W := 12
+const FLOOR_H := 10
+const DOOR_X := 6
+const SERVICE_Y := 4
+## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
+const SORT_FOOT := IsoHelper.TILE_H * 0.5
+const SMASH_RANGE := 72.0
 
 const SWAP_1TO1 := {
 	"booth_double_se": "booth_double_broken",
@@ -18,18 +21,43 @@ const SWAP_1TO1 := {
 	"counter_se": "counter_broken",
 	"register": "register_broken",
 	"hatch_se": "hatch_broken",
+	"chair_se": "chair_fallen",
+	"stool": "stool_snapped",
+	"plant": "plant_dumped",
 }
 
 const EXTRA_OUTBURST := [
 	"table_toppled",
 	"chair_fallen",
-	"stool_snapped",
 	"glass_shatter",
 	"plate_spill",
 	"cup_spill",
 	"menu_flat",
 	"plant_dumped",
+	"trash",
 ]
+
+## Table-top debris must not draw at sheet-cell / character size.
+const DEBRIS_SCALE := {
+	"plate_spill": 0.40,
+	"cup_spill": 0.40,
+	"glass_shatter": 0.40,
+	"menu_flat": 0.36,
+	"trash": 0.42,
+	"plate": 0.40,
+	"cup": 0.40,
+	"glass": 0.40,
+	"menu_sign": 0.40,
+}
+
+const WALL_IDS := {
+	"wall_se": true,
+	"wall_sw": true,
+	"wall_corner_in": true,
+	"wall_corner_out": true,
+	"window_se": true,
+	"door_se": true,
+}
 
 ## Ground diamonds (2:1) sized to sprite footprints, not r=11 circles.
 const FOOTPRINTS := {
@@ -60,6 +88,8 @@ const TILE_ALIASES := {
 	"vent_block": "block_broken",
 }
 
+var _tex_cache: Dictionary = {}
+
 
 func _ready() -> void:
 	venue_id = 1
@@ -68,11 +98,12 @@ func _ready() -> void:
 	spawn_rival = false
 	spawn_thieves = false
 	spawn_security = false
+	spawn_lawyer = false
 	super._ready()
 	GameAudio.play_venue(1)
 	_build_diner()
 	_frame_venue_camera()
-	_flash("WASD move · click staff/loot · E interact", Color.WHITE)
+	_flash("WASD move · click staff/loot · E interact · F smash", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
 	if banner:
@@ -143,6 +174,8 @@ func _build_diner() -> void:
 
 
 func _tex(tile_id: String) -> Texture2D:
+	if _tex_cache.has(tile_id):
+		return _tex_cache[tile_id] as Texture2D
 	var folders := PackedStringArray([
 		"res://assets/tiles/diner/",
 		"res://assets/tiles/",
@@ -160,7 +193,11 @@ func _tex(tile_id: String) -> Texture2D:
 			if ResourceLoader.exists(path):
 				var loaded := load(path) as Texture2D
 				if loaded:
+					if WALL_IDS.has(tile_id):
+						loaded = _seal_wall_texture(loaded)
+					_tex_cache[tile_id] = loaded
 					return loaded
+	_tex_cache[tile_id] = null
 	return null
 
 
@@ -219,6 +256,65 @@ func _make_iso_tileset() -> TileSet:
 	return tileset
 
 
+func _seal_wall_texture(tex: Texture2D) -> Texture2D:
+	## Black end-caps on each 64×80 wall slice show as vertical gaps.
+	## Recolor joint columns only; keep the top cornice / bottom outline.
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var min_x := w
+	var max_x := -1
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a > 0.08:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+	if max_x < min_x:
+		return tex
+	var join := 6
+	var changed := false
+	for y in range(2, h - 2):
+		for x in w:
+			if x > min_x + join and x < max_x - join:
+				continue
+			var c := img.get_pixel(x, y)
+			if c.a < 0.08:
+				continue
+			if maxf(c.r, maxf(c.g, c.b)) > 0.14:
+				continue
+			var fill := _nearby_wall_color(img, x, y)
+			if fill.a > 0.08:
+				img.set_pixel(x, y, fill)
+				changed = true
+	if not changed:
+		return tex
+	return ImageTexture.create_from_image(img)
+
+
+func _nearby_wall_color(img: Image, x: int, y: int) -> Color:
+	var w := img.get_width()
+	var h := img.get_height()
+	for rad in range(1, 5):
+		for oy in range(-rad, rad + 1):
+			for ox in range(-rad, rad + 1):
+				var nx := x + ox
+				var ny := y + oy
+				if nx < 0 or ny < 0 or nx >= w or ny >= h:
+					continue
+				var n := img.get_pixel(nx, ny)
+				if n.a < 0.12:
+					continue
+				if maxf(n.r, maxf(n.g, n.b)) <= 0.14:
+					continue
+				return n
+	return Color(0.22, 0.46, 0.31, 1.0)
+
+
 func _build_polygon_floor() -> void:
 	var floor_root := Node2D.new()
 	floor_root.name = "IsoFloor"
@@ -232,11 +328,12 @@ func _build_polygon_floor() -> void:
 
 
 func _place_enclosure() -> void:
+	_place_wall_fill()
 	var props := _props()
 	_place_wall(props, "wall_corner_in", 0, 0, false, true)
 	_place_wall(props, "wall_corner_in", FLOOR_W - 1, 0, true, true)
 	for gx in range(1, FLOOR_W - 1):
-		if gx in [2, 7]:
+		if gx in [3, 8]:
 			_place_wall(props, "window_se", gx, 0, false, true)
 		else:
 			_place_wall(props, "wall_se", gx, 0, false, true)
@@ -252,39 +349,62 @@ func _place_enclosure() -> void:
 	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true, true)
 
 
+func _place_wall_fill() -> void:
+	## Green backing so any leftover seam never reads as the dark void.
+	var fill := world.get_node_or_null("WallFill") as Node2D
+	if fill == null:
+		fill = Node2D.new()
+		fill.name = "WallFill"
+		fill.z_index = -5
+		world.add_child(fill)
+	var cells: Array[Vector2i] = []
+	for gx in FLOOR_W:
+		cells.append(Vector2i(gx, 0))
+		cells.append(Vector2i(gx, FLOOR_H - 1))
+	for gy in range(1, FLOOR_H - 1):
+		cells.append(Vector2i(0, gy))
+		cells.append(Vector2i(FLOOR_W - 1, gy))
+	for cell in cells:
+		var poly := Polygon2D.new()
+		poly.color = Color(0.22, 0.46, 0.31, 1.0)
+		poly.polygon = IsoHelper.diamond_points(IsoHelper.TILE_W + 6.0, IsoHelper.TILE_H + 4.0)
+		poly.position = _cell_world(cell.x, cell.y)
+		fill.add_child(poly)
+
+
 func _place_stage() -> void:
 	var props := _props()
-	## Back bar: L + straight + register + hatch. Door column gx=DOOR_X stays empty.
-	_place_prop(props, "counter_l_se", 1, 1, false, true)
-	_place_prop(props, "counter_se", 3, 1, false, true)
-	_place_prop(props, "register", 4, 1, false, true)
-	_place_prop(props, "counter_se", 6, 1, false, true)
-	_place_prop(props, "hatch_se", 7, 1, false, true)
-	_place_prop(props, "counter_se", 8, 1, true, true)
+	## Back bar (shifted +1,+1 after +1-tile expand). Door column stays empty.
+	_place_prop(props, "counter_l_se", 2, 2, false, true)
+	_place_prop(props, "counter_se", 4, 2, false, true)
+	_place_prop(props, "register", 5, 2, false, true)
+	_place_prop(props, "counter_se", 7, 2, false, true)
+	_place_prop(props, "hatch_se", 8, 2, false, true)
+	_place_prop(props, "counter_se", 9, 2, true, true)
 
-	## Stools at the bar — solid colliders. SERVICE_Y=3 is the waiter aisle.
-	for gx in [3, 4, 6, 7]:
-		_place_prop(props, "stool", gx, 2, gx >= DOOR_X, true)
+	## Exactly two stools, top-left bar only. SERVICE_Y is the waiter aisle.
+	_place_prop(props, "stool", 3, 3, false, true)
+	_place_prop(props, "stool", 4, 3, false, true)
 
 	## Left booth cluster
-	_place_prop(props, "booth_double_se", 1, 4, false, true)
-	_place_prop(props, "table_condiments", 2, 4, false, true)
-	_place_prop(props, "chair_se", 3, 4, false, true)
-	_place_prop(props, "booth_single_se", 1, 6, false, true)
-	_place_prop(props, "table_empty", 2, 6, false, true)
-	_place_prop(props, "chair_se", 3, 6, false, true)
+	_place_prop(props, "booth_double_se", 2, 5, false, true)
+	_place_prop(props, "table_condiments", 3, 5, false, true)
+	_place_prop(props, "chair_se", 4, 5, false, true)
+	_place_prop(props, "booth_single_se", 2, 7, false, true)
+	_place_prop(props, "table_empty", 3, 7, false, true)
+	_place_prop(props, "chair_se", 4, 7, false, true)
 
 	## Right booth cluster
-	_place_prop(props, "booth_double_se", 8, 4, true, true)
-	_place_prop(props, "table_condiments", 7, 4, true, true)
-	_place_prop(props, "chair_se", 6, 4, true, true)
-	_place_prop(props, "booth_single_se", 8, 6, true, true)
-	_place_prop(props, "table_empty", 7, 6, true, true)
-	_place_prop(props, "chair_se", 6, 6, true, true)
+	_place_prop(props, "booth_double_se", 9, 5, true, true)
+	_place_prop(props, "table_condiments", 8, 5, true, true)
+	_place_prop(props, "chair_se", 7, 5, true, true)
+	_place_prop(props, "booth_single_se", 9, 7, true, true)
+	_place_prop(props, "table_empty", 8, 7, true, true)
+	_place_prop(props, "chair_se", 7, 7, true, true)
 
 	## Plants — solid, off the aisle loops.
-	_place_prop(props, "plant", 1, 2, false, true)
-	_place_prop(props, "plant", 8, 2, true, true)
+	_place_prop(props, "plant", 2, 3, false, true)
+	_place_prop(props, "plant", 9, 3, true, true)
 
 	## Door-column gx=DOOR_X and SERVICE_Y stay empty. No center 2-tops.
 
@@ -332,10 +452,13 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.flip_h = flip
+	sprite.position = _cell_world(gx, gy) + extra + Vector2(0.0, SORT_FOOT)
 	_apply_footprint_offset(sprite, tex)
-	sprite.position = _cell_world(gx, gy) + extra
 	sprite.y_sort_enabled = true
+	sprite.z_as_relative = true
 	sprite.z_index = 0
+	if DEBRIS_SCALE.has(tile_id):
+		sprite.scale = Vector2(DEBRIS_SCALE[tile_id], DEBRIS_SCALE[tile_id])
 	return sprite
 
 
@@ -356,8 +479,8 @@ func _add_blocker(gx: int, gy: int, tile_id: String) -> void:
 
 
 func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
-	var h := tex.get_height()
-	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - h * 0.5)
+	## Node origin = visual feet (south tip). Offset keeps art sitting on the diamond.
+	sprite.offset = Vector2(0.0, -float(tex.get_height()) * 0.5)
 
 
 func _destroy_props() -> void:
@@ -385,14 +508,62 @@ func _destroy_props() -> void:
 	if smashed:
 		GameAudio.play("outburst_smash")
 		_shake_camera(7.0, 0.28)
+	_strip_deferred_cast()
+	if player:
+		_props().move_child(player, -1)
+
+
+func _try_player_smash() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not (is_in_outburst or heat >= 30.0):
+		_flash("Heat up, then F to smash", Color(1.0, 0.75, 0.4))
+		return
+	if not player.try_smash():
+		return
+	var target := _nearest_smashable(player.global_position, SMASH_RANGE)
+	if target == null:
+		return
+	var tile_id := str(target.get_meta("tile_id", ""))
+	if not SWAP_1TO1.has(tile_id):
+		return
+	var broken_id: String = SWAP_1TO1[tile_id]
+	var tex := _tex(broken_id)
+	if tex == null:
+		return
+	_smash_swap(target, tex, broken_id)
+	gain_clout(15, "kick clip")
+	GameAudio.play("outburst_smash")
+	_shake_camera(5.0, 0.18)
+
+
+func _nearest_smashable(from: Vector2, radius: float) -> Sprite2D:
+	var best: Sprite2D = null
+	var best_d := radius
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if bool(spr.get_meta("outburst_extra", false)):
+			continue
+		if bool(spr.get_meta("swapped", false)):
+			continue
+		if not SWAP_1TO1.has(str(spr.get_meta("tile_id", ""))):
+			continue
+		var d := from.distance_to(spr.global_position)
+		if d < best_d:
+			best_d = d
+			best = spr
+	return best
 
 
 func _smash_swap(spr: Sprite2D, tex: Texture2D, broken_id: String) -> void:
 	spr.set_meta("tile_id", broken_id)
 	spr.set_meta("swapped", true)
+	var rest := spr.scale
 	var tw := create_tween()
 	tw.set_parallel(false)
-	tw.tween_property(spr, "scale", Vector2(1.2, 1.2), 0.05)
+	tw.tween_property(spr, "scale", rest * 1.2, 0.05)
 	tw.tween_callback(func():
 		if not is_instance_valid(spr):
 			return
@@ -400,16 +571,16 @@ func _smash_swap(spr: Sprite2D, tex: Texture2D, broken_id: String) -> void:
 		_apply_footprint_offset(spr, tex)
 		spr.modulate = Color(1.6, 1.6, 1.6)
 	)
-	tw.tween_property(spr, "scale", Vector2(1.0, 1.0), 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spr, "scale", rest, 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(spr, "modulate", Color.WHITE, 0.16)
 
 
 func _scatter_outburst_extras() -> int:
-	## Full GDD extra set — every piece, not a cap of 5.
+	## Full GDD extra set — every piece, not a cap of 5. No extra stools.
 	var props := _props()
 	var cells: Array[Vector2i] = [
-		Vector2i(2, 5), Vector2i(3, 5), Vector2i(4, 4), Vector2i(4, 6),
-		Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(1, 5),
+		Vector2i(3, 6), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 7),
+		Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(2, 6),
 	]
 	var spawned := 0
 	for i in EXTRA_OUTBURST.size():
@@ -420,10 +591,11 @@ func _scatter_outburst_extras() -> int:
 		var spr := _place_prop(props, extra_id, cell.x, cell.y, cell.x >= DOOR_X, false)
 		if spr:
 			spr.set_meta("outburst_extra", true)
-			spr.z_index = 2
-			spr.scale = Vector2(0.2, 0.2)
+			spr.z_index = 0
+			var dest := spr.scale
+			spr.scale = dest * 0.2
 			var tw := create_tween()
-			tw.tween_property(spr, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(spr, "scale", dest, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			gain_clout(15, "chaos clip")
 			spawned += 1
 	return spawned
@@ -431,24 +603,23 @@ func _scatter_outburst_extras() -> int:
 
 func _spawn_cast() -> void:
 	## Waiter A: counter right → booth A (left) aisle → counter.
-	## Empty floor diamonds only. (6,3)→(5,4) is the aisle squeeze around the
-	## manager — not a cut through a booth/stool/plant cell.
-	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
+	## Empty floor diamonds only. No cut through a booth/stool/plant cell.
+	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(9, SERVICE_Y))
 	waiter_a.facing = "sw"
 	waiter_a.move_speed = 42.0
 	waiter_a.set_patrol(_patrol_world([
-		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y), Vector2i(6, SERVICE_Y),
-		Vector2i(DOOR_X, 4), Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6),
-		Vector2i(4, 5), Vector2i(4, 4), Vector2i(DOOR_X, 4), Vector2i(6, SERVICE_Y), Vector2i(7, SERVICE_Y),
+		Vector2i(9, SERVICE_Y), Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y),
+		Vector2i(DOOR_X, 5), Vector2i(5, 5), Vector2i(5, 6), Vector2i(5, 7),
+		Vector2i(5, 6), Vector2i(5, 5), Vector2i(DOOR_X, 5), Vector2i(7, SERVICE_Y), Vector2i(8, SERVICE_Y),
 	]))
 	## Waiter B: counter left → booth B (right) aisle → counter.
-	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, SERVICE_Y))
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(3, SERVICE_Y))
 	waiter_b.facing = "se"
 	waiter_b.move_speed = 42.0
 	waiter_b.set_patrol(_patrol_world([
-		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y),
-		Vector2i(DOOR_X, 4), Vector2i(DOOR_X, 5), Vector2i(6, 5), Vector2i(7, 5),
-		Vector2i(6, 5), Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 4), Vector2i(4, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
+		Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y), Vector2i(5, SERVICE_Y),
+		Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 6), Vector2i(7, 6), Vector2i(8, 6),
+		Vector2i(7, 6), Vector2i(DOOR_X, 6), Vector2i(DOOR_X, 5), Vector2i(5, SERVICE_Y), Vector2i(4, SERVICE_Y), Vector2i(3, SERVICE_Y),
 	]))
 	## Manager: idle at counter center. No roam.
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(DOOR_X, SERVICE_Y))
@@ -457,11 +628,13 @@ func _spawn_cast() -> void:
 	manager.move_speed = 0.0
 	manager.set_patrol([])
 
-	_spawn_loot(_cell_world(2, 4), 15, "Fries")
-	_spawn_loot(_cell_world(2, 6), 25, "Drink")
-	_spawn_loot(_cell_world(7, 4), 40, "Tip Jar")
+	_spawn_loot(_cell_world(3, 5), 15, "Fries")
+	_spawn_loot(_cell_world(3, 7), 25, "Drink")
+	_spawn_loot(_cell_world(8, 5), 40, "Tip Jar")
 
-	player.global_position = world.to_global(_cell_world(DOOR_X, 6))
+	player.global_position = world.to_global(_cell_world(DOOR_X, 8))
+	_props().move_child(player, -1)
+	_strip_deferred_cast()
 
 
 func _patrol_world(cells: Array) -> Array[Vector2]:
