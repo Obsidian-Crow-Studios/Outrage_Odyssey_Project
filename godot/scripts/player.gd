@@ -209,7 +209,8 @@ func _build_frames() -> SpriteFrames:
 	for dir in IsoHelper.FACINGS_8:
 		var walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk(dir), idle_tex.get(dir) as Texture2D)
 		if dir == "sw":
-			_has_sw_walk = IsoFrames.unique_count(IsoFrames.load_jada_walk("sw")) >= 2
+			## Real 8-dir `jada_walk_sw_f0` counts even as a single frame (cycle is synthesized).
+			_has_sw_walk = not IsoFrames.load_jada_walk("sw").is_empty()
 			if not _has_sw_walk:
 				walk.clear()
 		_add_walk(frames, dir, walk)
