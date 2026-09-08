@@ -472,7 +472,8 @@ func _gate(report: Dictionary) -> Dictionary:
 	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
-	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false)) and bool(smash.get("hook_present", false)) and bool(smash_live.get("broke", false)) and bool(outburst.get("debris_ok", false)) and bool(outburst.get("no_extra_stool", false)) and bool(cast_after.get("shippable_cast", false))
+	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0
+	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false)) and bool(smash.get("hook_present", false)) and bool(smash_live.get("broke", false)) and bool(outburst.get("debris_ok", false)) and bool(outburst.get("no_extra_stool", false)) and after_clean
 	return {
 		"art_sound": art,
 		"layout_collision": layout_ok,

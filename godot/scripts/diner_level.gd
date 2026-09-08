@@ -350,26 +350,35 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_fill() -> void:
-	## Green backing so any leftover seam never reads as the dark void.
+	## Green face backing so leftover seams never read as the dark void.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
-	var cells: Array[Vector2i] = []
 	for gx in FLOOR_W:
-		cells.append(Vector2i(gx, 0))
-		cells.append(Vector2i(gx, FLOOR_H - 1))
-	for gy in range(1, FLOOR_H - 1):
-		cells.append(Vector2i(0, gy))
-		cells.append(Vector2i(FLOOR_W - 1, gy))
-	for cell in cells:
-		var poly := Polygon2D.new()
-		poly.color = Color(0.22, 0.46, 0.31, 1.0)
-		poly.polygon = IsoHelper.diamond_points(IsoHelper.TILE_W + 6.0, IsoHelper.TILE_H + 4.0)
-		poly.position = _cell_world(cell.x, cell.y)
-		fill.add_child(poly)
+		_add_wall_face(fill, gx, 0, "se")
+		if gx != DOOR_X:
+			_add_wall_face(fill, gx, FLOOR_H - 1, "se")
+	for gy in FLOOR_H:
+		_add_wall_face(fill, 0, gy, "sw")
+		_add_wall_face(fill, FLOOR_W - 1, gy, "sw")
+
+
+func _add_wall_face(fill: Node2D, gx: int, gy: int, axis: String) -> void:
+	var poly := Polygon2D.new()
+	poly.color = Color(0.22, 0.46, 0.31, 1.0)
+	var n := Vector2(0.0, -IsoHelper.TILE_H * 0.5)
+	var e := Vector2(IsoHelper.TILE_W * 0.5, 0.0)
+	var w := Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
+	var rise := Vector2(0.0, -52.0)
+	if axis == "se":
+		poly.polygon = PackedVector2Array([n + rise, e + rise, e + Vector2(2, 1), n + Vector2(-2, 1)])
+	else:
+		poly.polygon = PackedVector2Array([n + rise, w + rise, w + Vector2(-2, 1), n + Vector2(2, 1)])
+	poly.position = _cell_world(gx, gy)
+	fill.add_child(poly)
 
 
 func _place_stage() -> void:
@@ -423,7 +432,7 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	var spr := _make_sprite(tile_id, gx, gy, flip, Vector2.ZERO)
 	if spr == null:
 		return
-	parent.add_child(spr)
+	_mount_sorted(parent, spr, gx, gy, Vector2.ZERO)
 	if solid:
 		_add_blocker(gx, gy, tile_id)
 
@@ -437,10 +446,22 @@ func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	spr.set_meta("flip", flip)
 	spr.set_meta("gx", gx)
 	spr.set_meta("gy", gy)
-	parent.add_child(spr)
+	_mount_sorted(parent, spr, gx, gy, extra)
 	if solid:
 		_add_blocker(gx, gy, tile_id)
 	return spr
+
+
+func _mount_sorted(parent: Node2D, sprite: Sprite2D, gx: int, gy: int, extra: Vector2) -> void:
+	## Parent sorts at the south tip; sprite stays at cell center for collision probes.
+	var cell := _cell_world(gx, gy) + extra
+	var root := Node2D.new()
+	root.position = cell + Vector2(0.0, SORT_FOOT)
+	root.y_sort_enabled = true
+	root.z_index = 0
+	sprite.position = Vector2(0.0, -SORT_FOOT)
+	parent.add_child(root)
+	root.add_child(sprite)
 
 
 func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2) -> Sprite2D:
@@ -452,13 +473,14 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.flip_h = flip
-	sprite.position = _cell_world(gx, gy) + extra + Vector2(0.0, SORT_FOOT)
 	_apply_footprint_offset(sprite, tex)
 	sprite.y_sort_enabled = true
 	sprite.z_as_relative = true
 	sprite.z_index = 0
 	if DEBRIS_SCALE.has(tile_id):
 		sprite.scale = Vector2(DEBRIS_SCALE[tile_id], DEBRIS_SCALE[tile_id])
+	elif WALL_IDS.has(tile_id):
+		sprite.scale = Vector2(1.08, 1.08)
 	return sprite
 
 
@@ -479,8 +501,8 @@ func _add_blocker(gx: int, gy: int, tile_id: String) -> void:
 
 
 func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
-	## Node origin = visual feet (south tip). Offset keeps art sitting on the diamond.
-	sprite.offset = Vector2(0.0, -float(tex.get_height()) * 0.5)
+	## Sprite origin stays on the cell center (same as the footprint blocker).
+	sprite.offset = Vector2(0.0, IsoHelper.TILE_H * 0.5 - float(tex.get_height()) * 0.5)
 
 
 func _destroy_props() -> void:
