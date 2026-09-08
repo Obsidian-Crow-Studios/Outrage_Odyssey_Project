@@ -52,9 +52,15 @@ var goal_steal_value := 100
 var goal_outbursts := 1
 var goal_recoveries := 1
 
+var venue_id := 1
+var venue_name := ""
 var current_npc: GameNPC = null
 var venue_camera_center := Vector2.INF
 var camera_shake := Vector2.ZERO
+## Ep1 shippable drop: rival / thief / security stay deferred.
+var spawn_rival := true
+var spawn_thieves := true
+var spawn_security := true
 
 # HUD refs
 var hp_fill: ColorRect
@@ -143,11 +149,10 @@ func _try_click_at(world_pos: Vector2) -> bool:
 			_activate_lawyer()
 			(n as Node).queue_free()
 			return true
-		if n is GameNPC:
-			var npc := n as GameNPC
-			if npc.can_talk():
-				_show_dialogue(npc)
-				return true
+		var npc := _as_npc(n)
+		if npc and npc.can_talk():
+			_show_dialogue(npc)
+			return true
 		if n is LootItem:
 			_collect(n as LootItem)
 			return true
@@ -159,6 +164,16 @@ func _try_click_at(world_pos: Vector2) -> bool:
 			return true
 	# Fallback: distance check in case physics misses Area2D
 	return _try_interact_at_point(world_pos)
+
+
+func _as_npc(n: Object) -> GameNPC:
+	if n is GameNPC:
+		return n as GameNPC
+	if n is Node:
+		var node := n as Node
+		if node.get_parent() is GameNPC:
+			return node.get_parent() as GameNPC
+	return null
 
 
 func _try_interact_at_point(world_pos: Vector2) -> bool:
@@ -435,7 +450,7 @@ func _handle_dialogue(index: int) -> void:
 			escalations_done += 1
 			go_live("extreme")
 			gain_clout(25, "manager demand")
-			if randf() < 0.35:
+			if spawn_security and randf() < 0.35:
 				_apply_security_hit(20.0)
 			if npc.kind == GameNPC.Kind.MANAGER or randf() < 0.4:
 				_spawn_lawyer(npc.global_position)
@@ -500,10 +515,13 @@ func _drop_held_items() -> void:
 		dropped.append(item)
 	held_items.clear()
 	_refresh_objectives()
-	_spawn_thieves(dropped)
+	if spawn_thieves:
+		_spawn_thieves(dropped)
 
 
 func _spawn_thieves(items: Array) -> void:
+	if not spawn_thieves:
+		return
 	var count := mini(2, items.size())
 	if count > 0:
 		GameAudio.play("thief")
@@ -560,6 +578,8 @@ func _apply_security_hit(amount: float) -> void:
 
 
 func _spawn_security_if_needed() -> void:
+	if not spawn_security:
+		return
 	for n in get_tree().get_nodes_in_group("security"):
 		return
 	var scene := preload("res://scenes/npc.tscn")
@@ -648,6 +668,8 @@ func _game_over() -> void:
 
 
 func start_rival_focus() -> void:
+	if not spawn_rival:
+		return
 	GameAudio.enter_rival()
 	if get_tree().get_nodes_in_group("rival").is_empty():
 		var scene := preload("res://scenes/rival.tscn")

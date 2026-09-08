@@ -1,13 +1,14 @@
 extends LevelBase
 
-## Pass 2 diner kit: floors/walls + intact furniture + broken outburst + Jada.
+## Episode 1 diner rebuild — booths + service counter + stools, tight floor.
+## Cast: Jada + 2 waiters + manager. Rival / thief / security are not spawned.
+## Collision: iso diamonds matching sprite footprints; chairs and stools block.
 
-const FLOOR_W := 12
-const FLOOR_H := 12
+const FLOOR_W := 10
+const FLOOR_H := 8
 const DOOR_X := 5
 const SERVICE_Y := 3
 
-# Same diamond as intact tiles. Debris must stay inside that cell.
 const SWAP_1TO1 := {
 	"booth_double_se": "booth_double_broken",
 	"booth_single_se": "booth_single_broken",
@@ -19,7 +20,6 @@ const SWAP_1TO1 := {
 	"hatch_se": "hatch_broken",
 }
 
-# New silhouettes — spawn as extras. Do not replace the intact cell.
 const EXTRA_OUTBURST := [
 	"table_toppled",
 	"chair_fallen",
@@ -31,13 +31,43 @@ const EXTRA_OUTBURST := [
 	"plant_dumped",
 ]
 
-const SOLID_PROPS := [
-	"booth_double_se", "booth_single_se", "table_empty", "table_condiments",
-	"counter_l_se", "counter_se", "register", "hatch_se", "trash", "plant",
-]
+## Ground diamonds (2:1) sized to sprite footprints, not r=11 circles.
+const FOOTPRINTS := {
+	"booth_double_se": Vector2(70, 38),
+	"booth_single_se": Vector2(54, 30),
+	"table_empty": Vector2(52, 32),
+	"table_condiments": Vector2(52, 32),
+	"chair_se": Vector2(40, 30),
+	"stool": Vector2(44, 34),
+	"counter_l_se": Vector2(80, 40),
+	"counter_se": Vector2(52, 30),
+	"register": Vector2(44, 26),
+	"hatch_se": Vector2(52, 30),
+	"plant": Vector2(36, 22),
+	"wall_se": Vector2(64, 32),
+	"wall_sw": Vector2(64, 32),
+	"wall_corner_in": Vector2(64, 32),
+	"wall_corner_out": Vector2(64, 32),
+	"window_se": Vector2(64, 32),
+	"door_se": Vector2(64, 32),
+}
+
+const TILE_ALIASES := {
+	"booth_double_torn": "booth_double_broken",
+	"booth_single_torn": "booth_single_broken",
+	"stool_tipped": "stool_snapped",
+	"register_open": "register_broken",
+	"vent_block": "block_broken",
+}
 
 
 func _ready() -> void:
+	venue_id = 1
+	venue_name = "Joe's Diner"
+	goal_recoveries = 0
+	spawn_rival = false
+	spawn_thieves = false
+	spawn_security = false
 	super._ready()
 	GameAudio.play_venue(1)
 	_build_diner()
@@ -81,16 +111,14 @@ func _frame_venue_camera() -> void:
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	# Walls / character heads. Keep padding tight; iso AABB has empty corners
-	# so we zoom a bit past fit so the diner fills 16:9 instead of sitting in a void.
-	min_p += Vector2(-14, -48)
-	max_p += Vector2(14, 22)
+	min_p += Vector2(-28, -56)
+	max_p += Vector2(28, 36)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
-	var zoom := clampf(fit * 1.28, 1.85, 2.35)
+	var zoom := clampf(fit * 1.08, 1.70, 2.15)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.position_smoothing_enabled = false
 	cam.limit_left = int(min_p.x)
@@ -110,18 +138,8 @@ func _build_diner() -> void:
 	else:
 		_build_polygon_floor()
 	_place_enclosure()
-	_place_furniture()
+	_place_stage()
 	_spawn_cast()
-
-
-# Art Director names that are not the sliced filenames.
-const TILE_ALIASES := {
-	"booth_double_torn": "booth_double_broken",
-	"booth_single_torn": "booth_single_broken",
-	"stool_tipped": "stool_snapped",
-	"register_open": "register_broken",
-	"vent_block": "block_broken",
-}
 
 
 func _tex(tile_id: String) -> Texture2D:
@@ -165,10 +183,10 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
-			if gy <= 2:
-				src_id = id_b  # kitchen / service cream
+			if gy <= 1:
+				src_id = id_b
 			if gx == DOOR_X:
-				src_id = id_b  # door aisle
+				src_id = id_b
 			if gy == SERVICE_Y:
 				src_id = id_b
 			if gx == 8 and gy == 1:
@@ -214,25 +232,17 @@ func _build_polygon_floor() -> void:
 
 
 func _place_enclosure() -> void:
-	var props := world.get_node_or_null("Actors") as Node2D
-	if props == null:
-		props = Node2D.new()
-		props.name = "Actors"
-		props.y_sort_enabled = true
-		world.add_child(props)
-
+	var props := _props()
 	_place_wall(props, "wall_corner_in", 0, 0, false, true)
 	_place_wall(props, "wall_corner_in", FLOOR_W - 1, 0, true, true)
 	for gx in range(1, FLOOR_W - 1):
-		if gx in [2, 4, 8, 10]:
+		if gx in [2, 7]:
 			_place_wall(props, "window_se", gx, 0, false, true)
 		else:
 			_place_wall(props, "wall_se", gx, 0, false, true)
-
 	for gy in range(1, FLOOR_H):
 		_place_wall(props, "wall_sw", 0, gy, false, true)
-		_place_wall(props, "wall_sw", FLOOR_W - 1, gy, false, true)
-
+		_place_wall(props, "wall_sw", FLOOR_W - 1, gy, true, true)
 	for gx in range(1, FLOOR_W - 1):
 		if gx == DOOR_X:
 			_place_wall(props, "door_se", gx, FLOOR_H - 1, false, false)
@@ -242,59 +252,51 @@ func _place_enclosure() -> void:
 	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true, true)
 
 
-func _place_furniture() -> void:
+func _place_stage() -> void:
+	var props := _props()
+	## Back bar: L + straight + register + hatch. Door column gx=DOOR_X stays empty.
+	_place_prop(props, "counter_l_se", 1, 1, false, true)
+	_place_prop(props, "counter_se", 3, 1, false, true)
+	_place_prop(props, "register", 4, 1, false, true)
+	_place_prop(props, "counter_se", 6, 1, false, true)
+	_place_prop(props, "hatch_se", 7, 1, false, true)
+	_place_prop(props, "counter_se", 8, 1, true, true)
+
+	## Stools at the bar — solid colliders. SERVICE_Y=3 is the waiter aisle.
+	for gx in [3, 4, 6, 7]:
+		_place_prop(props, "stool", gx, 2, gx >= DOOR_X, true)
+
+	## Left booth cluster
+	_place_prop(props, "booth_double_se", 1, 4, false, true)
+	_place_prop(props, "table_condiments", 2, 4, false, true)
+	_place_prop(props, "chair_se", 3, 4, false, true)
+	_place_prop(props, "booth_single_se", 1, 6, false, true)
+	_place_prop(props, "table_empty", 2, 6, false, true)
+	_place_prop(props, "chair_se", 3, 6, false, true)
+
+	## Right booth cluster
+	_place_prop(props, "booth_double_se", 8, 4, true, true)
+	_place_prop(props, "table_condiments", 7, 4, true, true)
+	_place_prop(props, "chair_se", 6, 4, true, true)
+	_place_prop(props, "booth_single_se", 8, 6, true, true)
+	_place_prop(props, "table_empty", 7, 6, true, true)
+	_place_prop(props, "chair_se", 6, 6, true, true)
+
+	## Plants — solid, off the aisle loops.
+	_place_prop(props, "plant", 1, 2, false, true)
+	_place_prop(props, "plant", 8, 2, true, true)
+
+	## Door-column gx=DOOR_X and SERVICE_Y stay empty. No center 2-tops.
+
+
+func _props() -> Node2D:
 	var props := world.get_node_or_null("Actors") as Node2D
 	if props == null:
-		return
-
-	# Kitchen / pass: L-counter, straight, register, hatch. Stools on the guest side.
-	_place_prop(props, "counter_l_se", 2, 1, false, true)
-	_place_prop(props, "counter_se", 4, 1, false, true)
-	_place_prop(props, "register", 6, 1, false, true)
-	_place_prop(props, "hatch_se", 8, 1, false, true)
-	_place_prop(props, "trash", 10, 1, false, true)
-	_place_prop(props, "stool", 3, 2, false, false)
-	_place_prop(props, "stool", 4, 2, false, false)
-	_place_prop(props, "stool", 5, 2, false, false)
-	_place_prop(props, "stool", 6, 2, false, false)
-
-	# Left booth run (SE) + 2-tops.
-	_place_prop(props, "booth_double_se", 1, 5, false, true)
-	_place_prop(props, "table_empty", 2, 5, false, true)
-	_place_prop(props, "chair_se", 3, 5, false, false)
-	_place_prop(props, "plate", 2, 5, false, false, Vector2(-4, -10))
-	_place_prop(props, "glass", 2, 5, false, false, Vector2(8, -6))
-
-	_place_prop(props, "booth_double_se", 1, 7, false, true)
-	_place_prop(props, "table_condiments", 2, 7, false, true)
-	_place_prop(props, "chair_se", 3, 7, false, false)
-	_place_prop(props, "cup", 2, 7, false, false, Vector2(0, -8))
-
-	# Right booth run (SW twins via flip_h).
-	_place_prop(props, "booth_double_se", 10, 5, true, true)
-	_place_prop(props, "table_empty", 9, 5, true, true)
-	_place_prop(props, "chair_se", 8, 5, true, false)
-	_place_prop(props, "plate", 9, 5, true, false, Vector2(4, -8))
-
-	_place_prop(props, "booth_single_se", 10, 7, true, true)
-	_place_prop(props, "table_condiments", 9, 7, true, true)
-	_place_prop(props, "chair_se", 8, 7, true, false)
-
-	# Center 2-tops — leave the door aisle (gx 5) clear.
-	_place_prop(props, "table_empty", 6, 6, false, true)
-	_place_prop(props, "chair_se", 6, 7, false, false)
-	_place_prop(props, "chair_se", 7, 6, true, false)
-	_place_prop(props, "cup", 6, 6, false, false, Vector2(0, -8))
-
-	_place_prop(props, "table_empty", 7, 8, false, true)
-	_place_prop(props, "chair_se", 7, 9, false, false)
-	_place_prop(props, "chair_se", 8, 8, true, false)
-	_place_prop(props, "glass", 7, 8, false, false, Vector2(2, -6))
-
-	# Decor
-	_place_prop(props, "plant", 1, 9, false, true)
-	_place_prop(props, "plant", 10, 9, true, true)
-	_place_prop(props, "menu_sign", 4, 10, false, false)
+		props = Node2D.new()
+		props.name = "Actors"
+		props.y_sort_enabled = true
+		world.add_child(props)
+	return props
 
 
 func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool) -> void:
@@ -303,7 +305,7 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 		return
 	parent.add_child(spr)
 	if solid:
-		_add_blocker(parent, gx, gy, 20.0)
+		_add_blocker(gx, gy, tile_id)
 
 
 func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> Sprite2D:
@@ -316,8 +318,8 @@ func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	spr.set_meta("gx", gx)
 	spr.set_meta("gy", gy)
 	parent.add_child(spr)
-	if solid or tile_id in SOLID_PROPS:
-		_add_blocker(parent, gx, gy, 11.0)
+	if solid:
+		_add_blocker(gx, gy, tile_id)
 	return spr
 
 
@@ -334,28 +336,23 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.position = _cell_world(gx, gy) + extra
 	sprite.y_sort_enabled = true
 	sprite.z_index = 0
-	if tile_id in ["plate", "glass", "cup"]:
-		sprite.scale = Vector2(0.42, 0.42)
 	return sprite
 
 
-func _add_blocker(parent: Node2D, gx: int, gy: int, radius: float) -> void:
-	# Keep the door opening and the guest-side service lane walkable.
-	# Do not punch a hole through the back wall along the door column.
-	if gx == DOOR_X and gy >= FLOOR_H - 2:
-		return
-	if gy == SERVICE_Y and gx > 0 and gx < FLOOR_W - 1:
-		return
+func _add_blocker(gx: int, gy: int, tile_id: String) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
 	body.collision_mask = 0
 	body.position = _cell_world(gx, gy)
-	var shape := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
-	circle.radius = radius
-	shape.shape = circle
-	body.add_child(shape)
-	parent.add_child(body)
+	body.add_to_group("footprint")
+	body.set_meta("tile_id", tile_id)
+	body.set_meta("gx", gx)
+	body.set_meta("gy", gy)
+	var poly := CollisionPolygon2D.new()
+	var fp: Vector2 = FOOTPRINTS.get(tile_id, Vector2(IsoHelper.TILE_W * 0.7, IsoHelper.TILE_H * 0.7))
+	poly.polygon = IsoHelper.diamond_points(fp.x, fp.y)
+	body.add_child(poly)
+	_props().add_child(body)
 
 
 func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
@@ -364,7 +361,6 @@ func _apply_footprint_offset(sprite: Sprite2D, tex: Texture2D) -> void:
 
 
 func _destroy_props() -> void:
-	# Jada Outburst: 1:1 texture swaps + extra smash props, with punch/flash juice.
 	var smashed := false
 	for n in get_tree().get_nodes_in_group("prop"):
 		if not (n is Sprite2D):
@@ -409,30 +405,22 @@ func _smash_swap(spr: Sprite2D, tex: Texture2D, broken_id: String) -> void:
 
 
 func _scatter_outburst_extras() -> int:
-	var props := world.get_node_or_null("Actors") as Node2D
-	if props == null:
-		return 0
-	var cell := _world_to_cell(world.to_local(player.global_position))
-	var pool: Array = EXTRA_OUTBURST.duplicate()
-	pool.shuffle()
-	var offsets: Array[Vector2i] = [
-		Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1),
-		Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-2, 1), Vector2i(2, -1),
+	## Full GDD extra set — every piece, not a cap of 5.
+	var props := _props()
+	var cells: Array[Vector2i] = [
+		Vector2i(2, 5), Vector2i(3, 5), Vector2i(4, 4), Vector2i(4, 6),
+		Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(1, 5),
 	]
 	var spawned := 0
-	for off in offsets:
-		if spawned >= 5 or pool.is_empty():
-			break
-		var gx: int = cell.x + off.x
-		var gy: int = cell.y + off.y
-		if not _can_scatter_at(gx, gy):
-			continue
-		var extra_id: String = str(pool.pop_front())
+	for i in EXTRA_OUTBURST.size():
+		var extra_id: String = EXTRA_OUTBURST[i]
 		if not _has_tex(extra_id):
 			continue
-		var spr := _place_prop(props, extra_id, gx, gy, gx >= int(FLOOR_W / 2.0), false)
+		var cell: Vector2i = cells[i % cells.size()]
+		var spr := _place_prop(props, extra_id, cell.x, cell.y, cell.x >= DOOR_X, false)
 		if spr:
 			spr.set_meta("outburst_extra", true)
+			spr.z_index = 2
 			spr.scale = Vector2(0.2, 0.2)
 			var tw := create_tween()
 			tw.tween_property(spr, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -441,51 +429,39 @@ func _scatter_outburst_extras() -> int:
 	return spawned
 
 
-func _can_scatter_at(gx: int, gy: int) -> bool:
-	if gx <= 0 or gy <= 0 or gx >= FLOOR_W - 1 or gy >= FLOOR_H - 1:
-		return false
-	if gx == DOOR_X or gy == SERVICE_Y:
-		return false
-	return true
-
-
-func _world_to_cell(local_pos: Vector2) -> Vector2i:
-	var layer := world.get_node_or_null("Floor") as TileMapLayer
-	if layer and layer.tile_set:
-		return layer.local_to_map(local_pos)
-	var gx := int(round((local_pos.x / (IsoHelper.TILE_W * 0.5) + local_pos.y / (IsoHelper.TILE_H * 0.5)) * 0.5))
-	var gy := int(round((local_pos.y / (IsoHelper.TILE_H * 0.5) - local_pos.x / (IsoHelper.TILE_W * 0.5)) * 0.5))
-	return Vector2i(gx, gy)
-
-
 func _spawn_cast() -> void:
-	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(4, 4))
-	waiter_a.facing = "se"
+	## Waiter A: counter right → booth A (left) aisle → counter.
+	## Empty floor diamonds only. (6,3)→(5,4) is the aisle squeeze around the
+	## manager — not a cut through a booth/stool/plant cell.
+	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
+	waiter_a.facing = "sw"
+	waiter_a.move_speed = 42.0
 	waiter_a.set_patrol(_patrol_world([
-		Vector2i(3, 4), Vector2i(8, 4), Vector2i(8, 6), Vector2i(3, 6),
+		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y), Vector2i(6, SERVICE_Y),
+		Vector2i(DOOR_X, 4), Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6),
+		Vector2i(4, 5), Vector2i(4, 4), Vector2i(DOOR_X, 4), Vector2i(6, SERVICE_Y), Vector2i(7, SERVICE_Y),
 	]))
-	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(7, 4))
-	waiter_b.facing = "sw"
+	## Waiter B: counter left → booth B (right) aisle → counter.
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, SERVICE_Y))
+	waiter_b.facing = "se"
+	waiter_b.move_speed = 42.0
 	waiter_b.set_patrol(_patrol_world([
-		Vector2i(9, 4), Vector2i(4, 4), Vector2i(4, 7), Vector2i(9, 7),
+		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y),
+		Vector2i(DOOR_X, 4), Vector2i(DOOR_X, 5), Vector2i(6, 5), Vector2i(7, 5),
+		Vector2i(6, 5), Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 4), Vector2i(4, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
 	]))
-	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(6, 3))
+	## Manager: idle at counter center. No roam.
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(DOOR_X, SERVICE_Y))
 	manager.max_interactions = 3
 	manager.facing = "se"
-	manager.set_patrol(_patrol_world([
-		Vector2i(4, 3), Vector2i(8, 3), Vector2i(7, 3), Vector2i(5, 3),
-	]))
-	var rival := _add_npc(GameNPC.Kind.RIVAL, _cell_world(10, 8))
-	rival.facing = "sw"
-	rival.set_patrol(_patrol_world([
-		Vector2i(10, 8), Vector2i(8, 9), Vector2i(10, 10), Vector2i(9, 8),
-	]))
+	manager.move_speed = 0.0
+	manager.set_patrol([])
 
-	_spawn_loot(_cell_world(2, 5), 15, "Fries")
-	_spawn_loot(_cell_world(6, 6), 25, "Drink")
-	_spawn_loot(_cell_world(9, 5), 40, "Tip Jar")
+	_spawn_loot(_cell_world(2, 4), 15, "Fries")
+	_spawn_loot(_cell_world(2, 6), 25, "Drink")
+	_spawn_loot(_cell_world(7, 4), 40, "Tip Jar")
 
-	player.global_position = world.to_global(_cell_world(DOOR_X, 8))
+	player.global_position = world.to_global(_cell_world(DOOR_X, 6))
 
 
 func _patrol_world(cells: Array) -> Array[Vector2]:
@@ -510,10 +486,5 @@ func _add_npc(kind: GameNPC.Kind, local_pos: Vector2) -> GameNPC:
 	npc.position = local_pos
 	npc.z_index = 0
 	npc.add_to_group("npc")
-	if kind == GameNPC.Kind.SECURITY:
-		npc.add_to_group("security")
-	if kind == GameNPC.Kind.RIVAL:
-		npc.add_to_group("rival")
-	npc.input_pickable = true
-	world.get_node("Actors").add_child(npc)
+	_props().add_child(npc)
 	return npc

@@ -5,7 +5,11 @@ extends RefCounted
 ## Missing Desktop files stay null so callers can fall back.
 
 const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
-const NPC_DIRS := ["res://assets/npc/", "res://assets/npcs/"]
+## Shippable Ep1 cast (waiter/manager) loads ONLY from assets/npc/.
+## Blob fallback in assets/npcs/ is deferred-cast only (rival/thief/security).
+const NPC_DIRS := ["res://assets/npc/"]
+const NPC_BLOB_DIRS := ["res://assets/npcs/"]
+const SHIP_ROLES := ["waiter", "manager"]
 
 static var _cache: Dictionary = {}
 
@@ -66,6 +70,7 @@ static func load_npc(role: String, pose: String, dir: String) -> Texture2D:
 
 static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Texture2D]:
 	var files: Array[String] = [
+		"%s_%s_%s_f0.png" % [role, pose, dir],
 		"%s_%s_%s.png" % [role, pose, dir],
 		"%s_%s_%s_00.png" % [role, pose, dir],
 		"%s_%s_%s_01.png" % [role, pose, dir],
@@ -76,9 +81,11 @@ static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Tex
 		"%s_%s_%s_2.png" % [role, pose, dir],
 		"%s_%s_%s_3.png" % [role, pose, dir],
 	]
-	# Placeholders in assets/npcs/{role}.png (Desktop Pass2 PNGs drop into assets/npc/).
-	files.append("%s.png" % role)
-	var loaded := _dedupe(files, false)
+	# Waiter/manager: named Pass2 frames under assets/npc/ only. Never
+	# assets/npcs/{role}.png blobs (those stay for deferred rival/thief/security).
+	if role not in SHIP_ROLES:
+		files.append("%s.png" % role)
+	var loaded := _dedupe(files, false, role)
 	if loaded.is_empty() and role == "rival":
 		loaded = load_npc_cycle("waiter", pose, dir)
 	return loaded
@@ -217,25 +224,56 @@ static func _aliases(filename: String) -> Array[String]:
 	return names
 
 
-static func _dedupe(files: Array[String], jada: bool) -> Array[Texture2D]:
+static func _dedupe(files: Array[String], jada: bool, role: String = "") -> Array[Texture2D]:
 	var loaded: Array[Texture2D] = []
 	for filename in files:
 		var tex: Texture2D
 		if jada:
 			tex = load_jada(filename)
 		else:
-			tex = _load_npc_file(filename)
+			tex = _load_npc_file(filename, role)
 		if tex:
 			loaded.append(tex)
 	return _dedupe_tex(loaded)
 
 
-static func _load_npc_file(filename: String) -> Texture2D:
+static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
+	## Shippable Ep1 waiter/manager never search assets/npcs/, even if a
+	## placeholder waiter.png / manager.png blob is still in the tree.
+	if role in SHIP_ROLES:
+		for folder in NPC_DIRS:
+			var tex := load_path(str(folder) + filename)
+			if tex:
+				return fit_to_jada_height(tex)
+		return null
 	for folder in NPC_DIRS:
 		var tex := load_path(str(folder) + filename)
 		if tex:
-			return tex
+			return fit_to_jada_height(tex)
+	for folder in NPC_BLOB_DIRS:
+		var tex := load_path(str(folder) + filename)
+		if tex:
+			return fit_to_jada_height(tex)
 	return null
+
+
+## Pass2 waiter/manager canvases are ~180×294 / ~64×180. Bake to Jada's 64px
+## height so FOOT_OFFSET and iso diamonds stay correct (sprite.scale is not enough).
+static func fit_to_jada_height(tex: Texture2D, target_h: int = 64) -> Texture2D:
+	if tex == null:
+		return null
+	var h := tex.get_height()
+	if h <= 72:
+		return tex
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var nw := maxi(1, int(round(float(tex.get_width()) * float(target_h) / float(h))))
+	img.resize(nw, target_h, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 
 
 static func _dedupe_tex(textures: Array[Texture2D]) -> Array[Texture2D]:
@@ -258,7 +296,7 @@ static func _pixel_key(tex: Texture2D) -> String:
 		return str(tex.get_instance_id())
 	if img.is_compressed():
 		img.decompress()
-	# PackedByteArray.hash() is not in Godot 4.6 — use the global hash().
+	# PackedByteArray.hash() is not on Image in 4.7 — use the global hash().
 	return "%s_%dx%d" % [str(hash(img.get_data())), img.get_width(), img.get_height()]
 
 

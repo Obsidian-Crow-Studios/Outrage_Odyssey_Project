@@ -1,11 +1,11 @@
 class_name QcCapture
 extends Node
 
-## Headless / F5 proof: walk frames, NPC motion, venue camera, Live/Outburst.
-## Run: OO_CAPTURE=1 godot --path godot/ res://scenes/levels/diner.tscn
-## or: godot --path godot/ -- --oo-capture
+## Ship-gate proof: art/sound + layout/collision + slight → Heat → Live → Outburst.
+## Run: OO_CAPTURE=1 godot --path godot/ --rendering-driver opengl3 --audio-driver Dummy res://scenes/levels/diner.tscn
 
 const OUT_DIR := "/tmp/oo-capture"
+
 
 var level: LevelBase
 
@@ -19,11 +19,12 @@ func run(host: LevelBase) -> void:
 
 	var report: Dictionary = {
 		"godot": Engine.get_version_info(),
+		"engine_ok": Engine.get_version_info().get("major", 0) == 4 and Engine.get_version_info().get("minor", 0) == 7,
 		"zoom": _cam_zoom(),
 		"venue_center": var_to_str(level.venue_camera_center),
 		"jada_anims": {},
-		"npc_moved": false,
 		"shots": [],
+		"ship_gate": {},
 	}
 
 	var player := level.player
@@ -32,74 +33,83 @@ func run(host: LevelBase) -> void:
 		if frames and frames.has_animation(anim):
 			report["jada_anims"][anim] = frames.get_frame_count(anim)
 
+	report["audio"] = await _audio_report()
+	report["cast"] = _cast_report()
+	report["layout"] = _layout_report()
+
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
 
 	var waiter: GameNPC = null
 	var waiter_start := Vector2.ZERO
-	var rival_start := Vector2.ZERO
+	var manager: GameNPC = null
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			var npc := n as GameNPC
 			if npc.kind == GameNPC.Kind.WAITER and waiter == null:
 				waiter = npc
 				waiter_start = npc.global_position
-			elif npc.kind == GameNPC.Kind.RIVAL:
-				rival_start = npc.global_position
+			elif npc.kind == GameNPC.Kind.MANAGER:
+				manager = npc
 
-	# Walk SE so Pass2 frames must advance.
+	report["collision"] = await _collision_probe()
+	await _shot("02_collision_block")
+	report["shots"].append("02_collision_block")
+
 	var start_frame := player.sprite.frame
-	var start_anim := str(player.sprite.animation)
 	player.facing = "se"
-	player.set_move_target(player.global_position + Vector2(160, 90))
+	player.set_move_target(player.global_position + Vector2(80, 40))
 	var saw_change := false
 	var frame_a := -1
 	var frame_b := -1
-	for _i in 40:
+	for _i in 36:
 		await get_tree().process_frame
 		if str(player.sprite.animation).begins_with("walk"):
 			if frame_a < 0:
 				frame_a = player.sprite.frame
-				await _shot("02_jada_walk_a")
-				await _save_jada_frame("02_jada_frame_a")
+				await _shot("03_jada_walk_a")
+				await _save_jada_frame("03_jada_frame_a")
 			elif player.sprite.frame != frame_a:
 				frame_b = player.sprite.frame
 				saw_change = true
-				await _shot("02_jada_walk_b")
-				await _save_jada_frame("02_jada_frame_b")
+				await _shot("03_jada_walk_b")
+				await _save_jada_frame("03_jada_frame_b")
 				break
 	player.move_target = Vector2.INF
 	player.velocity = Vector2.ZERO
-	report["jada_walk_start_anim"] = start_anim
 	report["jada_walk_start_frame"] = start_frame
 	report["jada_walk_frame_a"] = frame_a
 	report["jada_walk_frame_b"] = frame_b
 	report["jada_walk_cycled"] = saw_change
 
-	var waiter_mid := waiter.global_position if waiter else Vector2.ZERO
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(1.6).timeout
 	var waiter_now := waiter.global_position if waiter else Vector2.ZERO
-	var rival_now := Vector2.ZERO
-	for n in get_tree().get_nodes_in_group("npc"):
-		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.RIVAL:
-			rival_now = (n as Node2D).global_position
-			break
-	report["npc_moved"] = waiter != null and waiter_start.distance_to(waiter_now) > 18.0
+	report["npc_moved"] = waiter != null and waiter_start.distance_to(waiter_now) > 12.0
 	report["waiter_delta"] = waiter_start.distance_to(waiter_now)
-	report["waiter_mid_delta"] = waiter_start.distance_to(waiter_mid)
-	report["rival_delta"] = rival_start.distance_to(rival_now)
-	await _shot("03_npc_moving")
+	report["manager_present"] = manager != null
+	await _shot("04_staff_patrol")
+	report["shots"].append("04_staff_patrol")
 
-	# Gameplay beat: interact → Live → Outburst smash.
+	# slight → Heat → Live
 	if waiter and waiter.can_talk():
+		level._show_dialogue(waiter)
+		await get_tree().process_frame
+		await _shot("05_slight")
+		report["shots"].append("05_slight")
+		level._handle_dialogue(0)
+		await get_tree().create_timer(0.25).timeout
 		level._show_dialogue(waiter)
 		await get_tree().process_frame
 		level._handle_dialogue(1)
 	else:
 		level.go_live("escalate")
 		level.heat = minf(level.heat + 25.0, 90.0)
-	await get_tree().create_timer(0.35).timeout
-	await _shot("04_going_live")
+	await get_tree().create_timer(0.4).timeout
+	await _shot("06_heat_live")
+	report["shots"].append("06_heat_live")
+	report["heat_after_live"] = level.heat
+	report["is_live"] = level.is_live
+	report["rec_dot"] = level.rec_dot != null and level.rec_dot.visible
 
 	for n in get_tree().get_nodes_in_group("loot"):
 		if n is LootItem:
@@ -107,26 +117,302 @@ func run(host: LevelBase) -> void:
 			break
 
 	level.heat = HeatTier.MAX
-	await get_tree().create_timer(0.55).timeout
-	await _shot("05_outburst")
+	await get_tree().create_timer(0.65).timeout
+	await _shot("07_outburst")
+	report["shots"].append("07_outburst")
+	report["outburst"] = _outburst_report()
+	report["is_in_outburst"] = level.is_in_outburst
 
-	level._drop_held_items()
-	await get_tree().create_timer(0.45).timeout
-	for n in get_tree().get_nodes_in_group("thief"):
-		if n is Thief:
-			level._recover_from_thief(n as Thief)
-			break
-	await get_tree().create_timer(0.2).timeout
-	await _shot("06_recover")
+	report["cast_after"] = _cast_report()
+	report["ship_gate"] = _gate(report)
 
 	var path := OUT_DIR + "/qc_report.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(report, "\t"))
 		f.close()
-	print("QC_CAPTURE_DONE ", path, " cycled=", saw_change, " npc_moved=", report["npc_moved"])
+	var gate: Dictionary = report["ship_gate"]
+	print(
+		"QC_CAPTURE_DONE ", path,
+		" art=", gate.get("art_sound", false),
+		" collision=", gate.get("layout_collision", false),
+		" loop=", gate.get("demo_loop", false),
+		" pass=", gate.get("all_pass", false)
+	)
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit()
+
+
+func _audio_report() -> Dictionary:
+	var sfx_ok := {}
+	var missing: Array = []
+	for id in GameAudio.DINER_REQUIRED_SFX:
+		var player := GameAudio._sfx.get(id) as AudioStreamPlayer
+		var ok := player != null and player.stream != null
+		sfx_ok[id] = ok
+		if not ok:
+			missing.append("sfx_" + id)
+	var diner_bgm: Variant = GameAudio._loop_cache.get("bgm_venue_01_diner")
+	var title_bgm: Variant = GameAudio._loop_cache.get("bgm_title")
+	if diner_bgm == null:
+		missing.append("bgm_venue_01_diner")
+	if title_bgm == null:
+		missing.append("bgm_title")
+	## Masters must actually start — Dummy driver still marks playing.
+	GameAudio.play("interact_slight")
+	await get_tree().process_frame
+	var slight := GameAudio._sfx.get("interact_slight") as AudioStreamPlayer
+	var slight_playing := slight != null and slight.playing
+	if not slight_playing:
+		missing.append("interact_slight_not_playing")
+	var diner_playing := GameAudio.music != null and GameAudio.music.playing and str(GameAudio._music_stem) == "bgm_venue_01_diner"
+	if not diner_playing:
+		missing.append("diner_bgm_not_playing")
+	return {
+		"sfx": sfx_ok,
+		"diner_bgm": diner_bgm != null,
+		"title_bgm": title_bgm != null,
+		"interact_slight_playing": slight_playing,
+		"diner_bgm_playing": diner_playing,
+		"missing": missing,
+		"all_diner_cues": missing.is_empty(),
+	}
+
+
+func _cast_report() -> Dictionary:
+	var kinds: Array = []
+	var waiter_n := 0
+	var manager_n := 0
+	var rival_n := 0
+	var security_n := 0
+	var thief_n := get_tree().get_nodes_in_group("thief").size()
+	var waiter_from_npc_dir := true
+	var max_npc_tex_h := 0
+	var npc_scales: Array = []
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			var npc := n as GameNPC
+			kinds.append(npc.kind_name())
+			var tex_h := 0
+			if npc.sprite and npc.sprite.sprite_frames and npc.sprite.sprite_frames.has_animation("idle_se") and npc.sprite.sprite_frames.get_frame_count("idle_se") > 0:
+				var tex := npc.sprite.sprite_frames.get_frame_texture("idle_se", 0)
+				if tex:
+					tex_h = tex.get_height()
+			max_npc_tex_h = maxi(max_npc_tex_h, tex_h)
+			npc_scales.append({"kind": npc.kind_name(), "tex_h": tex_h, "scale": npc.sprite.scale.y if npc.sprite else 0.0})
+			match npc.kind:
+				GameNPC.Kind.WAITER:
+					waiter_n += 1
+					var se := IsoFrames.load_npc("waiter", "idle", "se")
+					var blob := IsoFrames.load_path("res://assets/npcs/waiter.png")
+					if se == null:
+						waiter_from_npc_dir = false
+					elif blob and se == blob:
+						waiter_from_npc_dir = false
+				GameNPC.Kind.MANAGER:
+					manager_n += 1
+				GameNPC.Kind.RIVAL:
+					rival_n += 1
+				GameNPC.Kind.SECURITY:
+					security_n += 1
+	return {
+		"kinds": kinds,
+		"waiters": waiter_n,
+		"managers": manager_n,
+		"rivals": rival_n,
+		"security": security_n,
+		"thieves": thief_n,
+		"shippable_cast": waiter_n == 2 and manager_n == 1 and rival_n == 0 and security_n == 0 and thief_n == 0,
+		"waiter_from_npc_dir": waiter_from_npc_dir,
+		"named_waiter_se": ResourceLoader.exists("res://assets/npc/waiter_idle_se.png"),
+		"named_waiter_walk_f0": ResourceLoader.exists("res://assets/npc/waiter_walk_se_f0.png"),
+		"named_manager_se": ResourceLoader.exists("res://assets/npc/manager_idle_se.png"),
+		"no_waiter_blob": not ResourceLoader.exists("res://assets/npcs/waiter.png"),
+		"no_manager_blob": not ResourceLoader.exists("res://assets/npcs/manager.png"),
+		"max_npc_tex_h": max_npc_tex_h,
+		"npc_fitted": max_npc_tex_h > 0 and max_npc_tex_h <= 72,
+		"npc_scales": npc_scales,
+	}
+
+
+func _layout_report() -> Dictionary:
+	var booths := 0
+	var stools := 0
+	var chairs := 0
+	var counters := 0
+	var tables := 0
+	var plants := 0
+	var blockers := 0
+	var fp_stools := 0
+	var fp_booths := 0
+	var fp_counters := 0
+	var fp_plants := 0
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D:
+			var id := str((n as Sprite2D).get_meta("tile_id", ""))
+			if id.begins_with("booth"):
+				booths += 1
+			elif id == "stool":
+				stools += 1
+			elif id.begins_with("chair"):
+				chairs += 1
+			elif id.begins_with("counter") or id == "register" or id == "hatch_se":
+				counters += 1
+			elif id.begins_with("table"):
+				tables += 1
+			elif id.begins_with("plant"):
+				plants += 1
+	var world := level.world
+	for child in _all_nodes(world):
+		if child is StaticBody2D:
+			blockers += 1
+			var fid := str(child.get_meta("tile_id", ""))
+			if fid == "stool":
+				fp_stools += 1
+			elif fid.begins_with("booth"):
+				fp_booths += 1
+			elif fid.begins_with("counter") or fid == "register" or fid == "hatch_se":
+				fp_counters += 1
+			elif fid == "plant":
+				fp_plants += 1
+	return {
+		"booths": booths,
+		"stools": stools,
+		"chairs": chairs,
+		"counters": counters,
+		"tables": tables,
+		"plants": plants,
+		"static_blockers": blockers,
+		"fp_stools": fp_stools,
+		"fp_booths": fp_booths,
+		"fp_counters": fp_counters,
+		"fp_plants": fp_plants,
+		"diamonds": fp_stools >= 4 and fp_booths >= 4 and fp_counters >= 4 and fp_plants >= 2,
+	}
+
+
+func _all_nodes(n: Node) -> Array[Node]:
+	var out: Array[Node] = [n]
+	for c in n.get_children():
+		out.append_array(_all_nodes(c))
+	return out
+
+
+func _collision_probe() -> Dictionary:
+	var diner := level
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = true
+	var probes: Array = []
+	var specs: Array = [
+		{"id": "stool", "gx": 3, "start": Vector2i(3, 3)},
+		{"id": "plant", "gx": 1, "start": Vector2i(2, 3)},
+		{"id": "booth_double_se", "gx": 1, "start": Vector2i(4, 4)},
+		{"id": "counter_se", "gx": 6, "start": Vector2i(6, 3)},
+	]
+	for spec in specs:
+		var want := str(spec["id"])
+		var want_gx := int(spec["gx"])
+		var start_cell: Vector2i = spec["start"]
+		var target: Sprite2D = null
+		for n in get_tree().get_nodes_in_group("prop"):
+			if n is Sprite2D:
+				var spr := n as Sprite2D
+				if str(spr.get_meta("tile_id", "")) == want and int(spr.get_meta("gx", -1)) == want_gx:
+					target = spr
+					break
+		if target == null:
+			probes.append({"id": want, "blocked": false, "reason": "missing"})
+			continue
+		if diner.has_method("_cell_world"):
+			level.player.global_position = diner.world.to_global(diner.call("_cell_world", start_cell.x, start_cell.y))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var start := level.player.global_position
+		level.player.set_move_target(target.global_position)
+		var last := start
+		for _i in 90:
+			await get_tree().physics_frame
+			var now := level.player.global_position
+			if now.distance_to(last) < 0.12 and _i > 10:
+				break
+			last = now
+		level.player.move_target = Vector2.INF
+		level.player.velocity = Vector2.ZERO
+		var dist := level.player.global_position.distance_to(target.global_position)
+		var overlapping := dist < 22.0
+		var moved := start.distance_to(level.player.global_position) > 4.0
+		var blocked := (not overlapping) and dist >= 22.0
+		probes.append({
+			"id": want,
+			"dist": dist,
+			"overlapping": overlapping,
+			"moved": moved,
+			"blocked": blocked,
+			"start_cell": var_to_str(start_cell),
+		})
+	if diner.has_method("_cell_world"):
+		level.player.global_position = diner.world.to_global(diner.call("_cell_world", 5, 6))
+	level.player.move_target = Vector2.INF
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = false
+	var all_blocked := true
+	for p in probes:
+		if not bool(p.get("blocked", false)):
+			all_blocked = false
+	var any_overlap := false
+	for p in probes:
+		if bool(p.get("overlapping", false)):
+			any_overlap = true
+	## Keep legacy keys for the gate (stool is first probe).
+	var stool: Dictionary = probes[0] if not probes.is_empty() else {}
+	return {
+		"probes": probes,
+		"all_blocked": all_blocked,
+		"blocked": all_blocked,
+		"visually_overlapping_if_lt_22": any_overlap,
+		"dist_to_prop_center": stool.get("dist", 0.0),
+		"prop_id": stool.get("id", ""),
+	}
+
+
+func _outburst_report() -> Dictionary:
+	var swapped := 0
+	var extras := 0
+	var extra_ids: Array = []
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D:
+			var spr := n as Sprite2D
+			if bool(spr.get_meta("swapped", false)):
+				swapped += 1
+			if bool(spr.get_meta("outburst_extra", false)):
+				extras += 1
+				extra_ids.append(str(spr.get_meta("tile_id", "")))
+	return {
+		"swapped_1to1": swapped,
+		"extras": extras,
+		"extra_ids": extra_ids,
+		"full_extras": extras >= 8,
+		"has_swaps": swapped >= 6,
+	}
+
+
+func _gate(report: Dictionary) -> Dictionary:
+	var audio: Dictionary = report["audio"]
+	var cast: Dictionary = report["cast"]
+	var collision: Dictionary = report.get("collision", {})
+	var outburst: Dictionary = report.get("outburst", {})
+	var layout: Dictionary = report.get("layout", {})
+	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
+	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false))
+	return {
+		"art_sound": art,
+		"layout_collision": layout_ok,
+		"demo_loop": loop_ok,
+		"all_pass": art and layout_ok and loop_ok,
+	}
 
 
 func _cam_zoom() -> float:

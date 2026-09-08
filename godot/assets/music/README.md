@@ -1,6 +1,8 @@
 # BGM
 
-Looping beds on Jeremias's Mac at `godot/assets/music/` (untracked locally; not generated here).
+Looping beds. Episode 1 F5 commits placeholder chirps for `bgm_title` and
+`bgm_venue_01_diner` (see `SOUND_CUES.md`). Sound Engineer replaces in place.
+Other venue beds remain Desktop-local until those episodes ship.
 
 Path convention: `godot/assets/music/bgm_*.wav` (`AudioStream` loop = true).
 

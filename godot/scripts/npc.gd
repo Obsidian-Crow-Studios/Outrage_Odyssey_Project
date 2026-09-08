@@ -1,4 +1,4 @@
-extends Area2D
+extends CharacterBody2D
 class_name GameNPC
 
 enum Kind { WAITER, MANAGER, SECURITY, PATRON, RIVAL }
@@ -11,11 +11,12 @@ enum Kind { WAITER, MANAGER, SECURITY, PATRON, RIVAL }
 		var changed := facing != value
 		facing = value
 		if changed and is_node_ready() and not _moving:
-			_play_idle()
+			_play_locomotion(false)
 
 var interact_count := 0
 var is_frozen := false
 var patrol_points: Array[Vector2] = []
+## Shippable Ep1 waiters stay on aisle patrols. Approach-chase caused jitter.
 var approach_player := false
 
 @onready var sprite: AnimatedSprite2D = $Anim
@@ -24,30 +25,35 @@ var approach_player := false
 var _patrol_i := 0
 var _wait := 0.0
 var _playing := ""
-var _walk_phase := 0.0
 var _moving := false
-const PIXEL_SCALE := 2.0
+var _stuck := 0.0
+const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
-const APPROACH_RANGE := 96.0
-const APPROACH_STOP := 48.0
 
 
 func _ready() -> void:
 	y_sort_enabled = true
+	motion_mode = MOTION_MODE_FLOATING
+	collision_layer = 4
+	collision_mask = 1 | 2 | 4
+	add_to_group("npc")
+	var hull := get_node_or_null("CollisionPolygon2D") as CollisionPolygon2D
+	if hull:
+		hull.polygon = IsoHelper.diamond_points(36.0, 20.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.sprite_frames = _build_frames()
-	_play_idle()
+	_fit_to_jada_height()
+	_play_locomotion(false)
 	match kind:
 		Kind.WAITER:
 			label.text = "Waiter"
-			approach_player = true
-			move_speed = 96.0
+			move_speed = 42.0
 		Kind.MANAGER:
 			label.text = "Manager"
-			move_speed = 62.0
+			move_speed = 0.0
 		Kind.SECURITY:
 			label.text = "Security"
 			move_speed = 120.0
@@ -57,15 +63,22 @@ func _ready() -> void:
 			sprite.modulate = Color(1.12, 0.82, 1.05)
 		Kind.PATRON:
 			label.text = "Patron"
-	label.position.y = -78.0
+	label.position.y = -70.0
+	var click := get_node_or_null("Click") as Area2D
+	if click:
+		click.input_pickable = true
+		click.collision_layer = 4
+		click.collision_mask = 0
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if is_frozen:
+		velocity = Vector2.ZERO
+		move_and_slide()
 		_play_locomotion(false)
 		return
 	if kind == Kind.SECURITY:
-		_apply_walk_bob(delta, _moving)
+		_play_locomotion(_moving)
 		return
 	_tick_move(delta)
 
@@ -91,8 +104,21 @@ func face_vector(dir: Vector2) -> void:
 	_play_locomotion(dir.length() > 4.0)
 
 
-func _play_idle() -> void:
-	_play_locomotion(false)
+func _fit_to_jada_height() -> void:
+	## Pass2 Art frames are uncropped (waiter ~64×180, manager ~180×294).
+	## Fit visual height to Jada's 48×64 so the diner stays readable.
+	if sprite.sprite_frames == null or not sprite.sprite_frames.has_animation("idle_se"):
+		return
+	if sprite.sprite_frames.get_frame_count("idle_se") < 1:
+		return
+	var tex := sprite.sprite_frames.get_frame_texture("idle_se", 0)
+	if tex == null:
+		return
+	var h := float(tex.get_height())
+	if h <= 72.0:
+		return
+	var s := 64.0 / h
+	sprite.scale = Vector2(s, s)
 
 
 func _has_anim(name: String) -> bool:
@@ -123,60 +149,45 @@ func _play_locomotion(moving: bool) -> void:
 func _tick_move(delta: float) -> void:
 	var dest := _next_dest()
 	if dest == Vector2.INF:
+		velocity = Vector2.ZERO
+		move_and_slide()
 		_play_locomotion(false)
-		_apply_walk_bob(delta, false)
 		return
 	if _wait > 0.0:
 		_wait -= delta
+		velocity = Vector2.ZERO
+		move_and_slide()
 		_play_locomotion(false)
-		_apply_walk_bob(delta, false)
 		return
 	var to := dest - global_position
-	if to.length() < 8.0:
-		if not _is_approaching():
-			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-			_wait = 0.12
+	if to.length() < 10.0:
+		global_position = dest
+		_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
+		_wait = 0.28
+		_stuck = 0.0
+		velocity = Vector2.ZERO
+		move_and_slide()
 		_play_locomotion(false)
-		if to.length() > 0.5:
-			face_vector(to)
-		_apply_walk_bob(delta, false)
 		return
-	global_position += to.normalized() * move_speed * delta
+	velocity = to.normalized() * move_speed
 	face_vector(to)
-	_apply_walk_bob(delta, true)
+	move_and_slide()
+	if get_real_velocity().length() < 6.0:
+		_stuck += delta
+		if _stuck > 0.4:
+			## Blocked: stop and face. Do not skip/teleport to the next diamond.
+			velocity = Vector2.ZERO
+			move_and_slide()
+			_play_locomotion(false)
+			face_vector(to)
+	else:
+		_stuck = 0.0
 
 
 func _next_dest() -> Vector2:
-	if _is_approaching():
-		var player := _player()
-		if player:
-			return player.global_position
 	if patrol_points.is_empty():
 		return Vector2.INF
 	return patrol_points[_patrol_i]
-
-
-func _is_approaching() -> bool:
-	if not approach_player or kind != Kind.WAITER:
-		return false
-	var player := _player()
-	if player == null:
-		return false
-	var d := global_position.distance_to(player.global_position)
-	return d < APPROACH_RANGE and d > APPROACH_STOP
-
-
-func _player() -> Node2D:
-	return get_tree().get_first_node_in_group("player") as Node2D
-
-
-func _apply_walk_bob(delta: float, moving: bool) -> void:
-	if moving:
-		_walk_phase += delta * 12.0
-		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 3.5
-	else:
-		_walk_phase = 0.0
-		sprite.offset.y = FOOT_OFFSET
 
 
 func _build_frames() -> SpriteFrames:

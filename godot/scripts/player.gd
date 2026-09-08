@@ -3,7 +3,7 @@ class_name Player
 
 const SPEED := 180.0
 const WALK_FPS := 8.0
-const PIXEL_SCALE := 2.0
+const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
 
 ## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
@@ -30,6 +30,10 @@ var _last_facing := "se"
 func _ready() -> void:
 	add_to_group("player")
 	motion_mode = MOTION_MODE_FLOATING
+	collision_mask = 2 | 4
+	var hull := get_node_or_null("CollisionPolygon2D") as CollisionPolygon2D
+	if hull:
+		hull.polygon = IsoHelper.diamond_points(40.0, 22.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
@@ -63,12 +67,7 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	if moving:
-		_walk_phase += delta * 14.0
-		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 3.0
-	else:
-		_walk_phase = 0.0
-		sprite.offset.y = FOOT_OFFSET
+	sprite.offset.y = FOOT_OFFSET
 	move_and_slide()
 
 

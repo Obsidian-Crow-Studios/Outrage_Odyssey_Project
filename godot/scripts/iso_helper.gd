@@ -39,6 +39,19 @@ static func make_diamond(color: Color, width: float = TILE_W, height: float = TI
 	return poly
 
 
+## 2:1 isometric diamond centered at origin. Footprint colliders for
+## CharacterBody2D / StaticBody2D so blockers match sprite occupancy.
+static func diamond_points(width: float, height: float) -> PackedVector2Array:
+	var hw := width * 0.5
+	var hh := height * 0.5
+	return PackedVector2Array([
+		Vector2(0.0, -hh),
+		Vector2(hw, 0.0),
+		Vector2(0.0, hh),
+		Vector2(-hw, 0.0),
+	])
+
+
 static func make_floor_tile(checker: bool) -> Polygon2D:
 	var c := Color(0.72, 0.55, 0.38) if checker else Color(0.62, 0.45, 0.30)
 	var poly := make_diamond(c)

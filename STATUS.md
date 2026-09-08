@@ -1,9 +1,7 @@
 # Status (2026-09-08)
 
-**Open this in Cursor: `main`.**
+**Open this in Cursor: `main`.** Rebuild in flight: PR **#8** (`cursor/ep1-diner-rebuild-c144`).
 
-PR **#3** (playable diner) and PR **#4** (anims, NPC move, closer cam, Godot 4.6) are **merged** into `main` at `9c63939`. GitHub hides them on the default Open tab — look under **Closed / Merged**.
+**Engine lock: Godot 4.7** (Desktop **4.7.1**). Do not target 4.6.
 
-Desktop: checkout **`main`**, or extract `outrage-diner-pr4-godot.tgz` over `godot/`. Engine: **Godot 4.6** (not 4.7).
-
-Do not use leftover branch `cursor/playable-diner-episode-1-1e72` (old PR #3 tarball only).
+Episode 1 diner rebuild (Jada + 2 waiters + manager, diamond collision, full outburst, audible loop) is on PR #8. Pass2 NPC frames and diner audio masters are on `main` and merged into that rebuild.
