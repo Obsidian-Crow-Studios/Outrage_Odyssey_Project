@@ -202,9 +202,18 @@ Not RNG wander. Scripted, but it **looks** random because:
 
 ---
 
-## 7. Locked scope for the *eventual* rebuild (not this PR)
+## 7. Recommended fix scope (eventual rebuild — not this PR)
 
-Jeremias’s ship gate: the later rebuild is one drop that must pass **gates 1 + 2 + 3 together**. No half-drop.
+Diagnosis stays first. When a rebuild is authorized, it is **one drop** with this locked scope. Not a half-drop.
+
+| Lock | Required |
+|------|----------|
+| **Cast** | **Jada + 2 waiters + manager only.** Rival / thief / security deferred (surplus on current `main` stays diagnosed above). |
+| **Stage** | **Booths + service counter + stools**, tight readable floor plan, **real collision**. |
+| **Outburst** | **FULL** intact → broken furniture set per GDD (not a subset). |
+| **Ship gate** | **Art/sound** + **layout/collision** + **slight → Heat → Live → Outburst demo loop** — **all three pass**, or it does not ship. |
+
+Detail (in vs out of that drop):
 
 | Lock | In | Out |
 |------|----|-----|
