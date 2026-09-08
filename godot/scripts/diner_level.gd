@@ -309,7 +309,7 @@ func _has_tex(tile_id: String) -> bool:
 
 
 func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
-	_ensure_generated_ground()
+	_ensure_exterior_tiles()
 	var tileset := _make_iso_tileset()
 	if tileset.get_source_count() < 1:
 		return false
@@ -324,6 +324,7 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	var id_street := 5 if n > 5 else id_walk
 	var id_street_b := 6 if n > 6 else id_street
 	var id_line := 7 if n > 7 else id_street
+	var id_curb := 8 if n > 8 else id_walk
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
@@ -338,7 +339,7 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 			if gx == DOOR_X and gy >= FLOOR_H - 2:
 				src_id = id_mat
 			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
-	_paint_exterior_ground(layer, id_walk, id_street, id_street_b, id_line)
+	_paint_exterior_ground(layer, id_walk, id_street, id_street_b, id_line, id_curb)
 	return true
 
 
@@ -348,7 +349,7 @@ func _make_iso_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var ids := ["floor_a", "floor_b", "floor_sidewalk", "floor_mat", "floor_dirty", "street", "street_b", "street_line"]
+	var ids := ["floor_a", "floor_b", "ext_sidewalk_tile", "floor_mat", "floor_dirty", "ext_street_tile", "ext_street_b_tile", "ext_street_line_tile", "ext_curb_tile"]
 	for i in ids.size():
 		var tex := _tex(ids[i])
 		if tex == null:
@@ -455,6 +456,7 @@ func _place_enclosure() -> void:
 	## collinear and the four corners as shared joints.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
+	_place_exterior_slices()
 	_block_leaving()
 
 
@@ -489,7 +491,66 @@ func _place_kitchen_l(props: Node2D) -> void:
 	_place_wall(props, "wall_se", KITCHEN_L.x, KITCHEN_L.y, false, true)
 
 
-func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int) -> void:
+func _place_exterior_slices() -> void:
+	## Art's 3D iso slabs, scaled to one diner cell. Decorative only — no
+	## footprints. TileMap diamonds underneath still kill the void.
+	var root := world.get_node_or_null("ExteriorSlices") as Node2D
+	if root == null:
+		root = Node2D.new()
+		root.name = "ExteriorSlices"
+		root.z_index = -9
+		root.y_sort_enabled = false
+		world.add_child(root)
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y0, false)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y0, true)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y1, false)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y1, true)
+	for gx in range(x0 + 1, x1):
+		var north_id := "ext_sidewalk_curb"
+		if gx == DOOR_X:
+			north_id = "ext_transition"
+		_stamp_ext_slice(root, north_id, gx, y0, false)
+		var south_id := "ext_street_gutter"
+		if gx == DOOR_X:
+			south_id = "ext_transition"
+		elif (gx % 3) == 0:
+			south_id = "ext_curb_seg"
+		_stamp_ext_slice(root, south_id, gx, y1, false)
+	for gy in range(y0 + 1, y1):
+		var west_id := "ext_sidewalk_curb" if (gy % 2) == 0 else "ext_sidewalk"
+		_stamp_ext_slice(root, west_id, x0, gy, false)
+		var east_id := "ext_street_gutter" if (gy % 2) == 0 else "ext_sidewalk_crack"
+		_stamp_ext_slice(root, east_id, x1, gy, true)
+	_stamp_ext_slice(root, "ext_sidewalk_manhole", x0 + 2, y1, false)
+	_stamp_ext_slice(root, "ext_street_white", x1 + 1, y0 + 2, false)
+	_stamp_ext_slice(root, "ext_street_round_curb", x0 - 1, y1 - 2, false)
+
+
+func _stamp_ext_slice(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) -> void:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	spr.flip_h = flip
+	var s := float(IsoHelper.TILE_W) / maxf(float(tex.get_width()), 1.0)
+	spr.scale = Vector2(s, s)
+	spr.position = _cell_world(gx, gy)
+	spr.z_index = 0
+	spr.add_to_group("exterior_slice")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	parent.add_child(spr)
+
+
+func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int, id_curb: int) -> void:
 	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
 	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
 	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
@@ -500,7 +561,14 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 				continue
 			var kind := _exterior_kind(gx, gy)
 			var src := id_walk
-			if kind == "street":
+			if kind == "sidewalk":
+				var edge := gx == x0 + STREET_PAD or gx == x1 - STREET_PAD or gy == y0 + STREET_PAD or gy == y1 - STREET_PAD
+				## Outer sidewalk cell is the curb/gutter against the street.
+				if edge:
+					src = id_curb
+				elif (gx + gy) % 5 == 0:
+					src = id_walk
+			elif kind == "street":
 				src = id_street if (gx + gy) % 2 == 0 else id_street_b
 				if gx == x0 + 1 or gx == x1 - 1 or gy == y0 + 1 or gy == y1 - 1:
 					if (gx + gy) % 4 == 0:
@@ -520,13 +588,74 @@ func _exterior_kind(gx: int, gy: int) -> String:
 	return "street"
 
 
-func _ensure_generated_ground() -> void:
-	if not _tex_cache.has("street"):
-		_tex_cache["street"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
-	if not _tex_cache.has("street_b"):
-		_tex_cache["street_b"] = _make_diamond_floor(Color(0.24, 0.26, 0.30, 1.0), Color(0.18, 0.20, 0.23, 1.0))
-	if not _tex_cache.has("street_line"):
-		_tex_cache["street_line"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.82, 0.72, 0.22, 1.0))
+func _ensure_exterior_tiles() -> void:
+	## Fit Art's ~233px iso slabs onto the diner's 64×32 diamonds so the
+	## surround matches the interior grid. Generated asphalt is fallback only.
+	if not _tex_cache.has("ext_sidewalk_tile"):
+		_tex_cache["ext_sidewalk_tile"] = _fit_ext_diamond("ext_sidewalk")
+		if _tex_cache["ext_sidewalk_tile"] == null:
+			_tex_cache["ext_sidewalk_tile"] = _tex("floor_sidewalk")
+	if not _tex_cache.has("ext_street_tile"):
+		_tex_cache["ext_street_tile"] = _fit_ext_diamond("ext_street")
+		if _tex_cache["ext_street_tile"] == null:
+			_tex_cache["ext_street_tile"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
+	if not _tex_cache.has("ext_street_b_tile"):
+		_tex_cache["ext_street_b_tile"] = _fit_ext_diamond("ext_street_gutter")
+		if _tex_cache["ext_street_b_tile"] == null:
+			_tex_cache["ext_street_b_tile"] = _tex_cache["ext_street_tile"]
+	if not _tex_cache.has("ext_street_line_tile"):
+		_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_yellow")
+		if _tex_cache["ext_street_line_tile"] == null:
+			_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_white")
+		if _tex_cache["ext_street_line_tile"] == null:
+			_tex_cache["ext_street_line_tile"] = _tex_cache["ext_street_tile"]
+	if not _tex_cache.has("ext_curb_tile"):
+		_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_sidewalk_curb")
+		if _tex_cache["ext_curb_tile"] == null:
+			_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_curb_seg")
+		if _tex_cache["ext_curb_tile"] == null:
+			_tex_cache["ext_curb_tile"] = _tex_cache["ext_sidewalk_tile"]
+
+
+func _fit_ext_diamond(tile_id: String) -> Texture2D:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return null
+	var src := tex.get_image()
+	if src == null:
+		return null
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width()
+	var h := src.get_height()
+	var min_x := w
+	var min_y := h
+	var max_x := -1
+	var max_y := -1
+	for y in h:
+		for x in w:
+			if src.get_pixel(x, y).a > 0.12:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+				min_y = mini(min_y, y)
+				max_y = maxi(max_y, y)
+	if max_x < min_x:
+		return null
+	var crop := src.get_region(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	crop.resize(IsoHelper.TILE_W, IsoHelper.TILE_H, Image.INTERPOLATE_NEAREST)
+	var dest := Image.create(IsoHelper.TILE_W, IsoHelper.TILE_H, false, Image.FORMAT_RGBA8)
+	dest.fill(Color(0, 0, 0, 0))
+	var cx := float(IsoHelper.TILE_W) * 0.5
+	var cy := float(IsoHelper.TILE_H) * 0.5
+	for y2 in IsoHelper.TILE_H:
+		for x2 in IsoHelper.TILE_W:
+			var u := absf((float(x2) + 0.5 - cx) / cx)
+			var v := absf((float(y2) + 0.5 - cy) / cy)
+			if u + v > 1.02:
+				continue
+			dest.set_pixel(x2, y2, crop.get_pixel(x2, y2))
+	return ImageTexture.create_from_image(dest)
 
 
 func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:

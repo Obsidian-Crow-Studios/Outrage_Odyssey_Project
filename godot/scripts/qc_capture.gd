@@ -311,7 +311,9 @@ func _layout_report() -> Dictionary:
 		"stations_bounded": _stations_bounded(),
 		"kitchen_l": _kitchen_l(),
 		"kitchen_worker": _kitchen_worker(),
+		"kitchen_can_talk": _kitchen_can_talk(),
 		"sidewalk_ring": _sidewalk_ring(),
+		"ext_art_wired": _ext_art_wired(),
 		"patrons": _patron_count(),
 	}
 
@@ -445,6 +447,31 @@ func _patron_count() -> int:
 		if node is GameNPC and (node as GameNPC).kind == GameNPC.Kind.PATRON:
 			n += 1
 	return n
+
+
+func _kitchen_can_talk() -> bool:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.PATRON:
+			var npc := n as GameNPC
+			if npc.waiter_role == "kitchen" or str(npc.get_meta("waiter_role", "")) == "kitchen":
+				return npc.can_talk()
+	return false
+
+
+func _ext_art_wired() -> bool:
+	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_sidewalk.png"):
+		return false
+	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_street.png"):
+		return false
+	if not ResourceLoader.exists("res://assets/tiles/exterior/ext_city_backdrop_plate.png"):
+		return false
+	var slices := 0
+	for n in get_tree().get_nodes_in_group("exterior_slice"):
+		if n is Sprite2D:
+			var id := str((n as Sprite2D).get_meta("tile_id", ""))
+			if id.begins_with("ext_"):
+				slices += 1
+	return slices >= 8
 
 
 func _sidewalk_ring() -> bool:
@@ -670,7 +697,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
 	var camera: Dictionary = report.get("camera", {})
 	var roles: Dictionary = cast.get("waiter_roles", {})
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false)) and bool(layout.get("ext_art_wired", false)) and bool(layout.get("kitchen_can_talk", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0

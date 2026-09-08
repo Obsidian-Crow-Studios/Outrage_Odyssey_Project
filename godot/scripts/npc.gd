@@ -352,6 +352,12 @@ func dialogue_options() -> PackedStringArray:
 				'Extreme: "Chat\'s watching. Call corporate — and my lawyer."',
 			])
 		_:
+			if waiter_role == "kitchen" or str(get_meta("waiter_role", "")) == "kitchen":
+				return PackedStringArray([
+					'Neutral: "Order up — fries are staging."',
+					'Escalate: "That ticket\'s been sitting. Hurry it."',
+					'Extreme: "Going Live on this kitchen. Chat wants the cook."',
+				])
 			return PackedStringArray([
 				'Neutral: "Excuse me?"',
 				'Escalate: "Really? You\'re gonna do me like that?"',
