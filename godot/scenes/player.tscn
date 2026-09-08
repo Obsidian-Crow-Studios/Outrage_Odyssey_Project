@@ -15,4 +15,4 @@ offset = Vector2(0, -32)
 y_sort_enabled = true
 
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(0, -8, 14, 0, 0, 8, -14, 0)
+polygon = PackedVector2Array(0, -10, 16, 0, 0, 10, -16, 0)

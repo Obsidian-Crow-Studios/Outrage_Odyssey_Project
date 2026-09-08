@@ -33,16 +33,16 @@ const EXTRA_OUTBURST := [
 
 ## Ground diamonds (2:1) sized to sprite footprints, not r=11 circles.
 const FOOTPRINTS := {
-	"booth_double_se": Vector2(64, 34),
-	"booth_single_se": Vector2(50, 26),
-	"table_empty": Vector2(50, 28),
-	"table_condiments": Vector2(50, 28),
-	"chair_se": Vector2(32, 20),
-	"stool": Vector2(28, 16),
-	"counter_l_se": Vector2(76, 36),
-	"counter_se": Vector2(48, 26),
-	"register": Vector2(40, 22),
-	"hatch_se": Vector2(48, 26),
+	"booth_double_se": Vector2(70, 38),
+	"booth_single_se": Vector2(54, 30),
+	"table_empty": Vector2(52, 32),
+	"table_condiments": Vector2(52, 32),
+	"chair_se": Vector2(40, 30),
+	"stool": Vector2(44, 34),
+	"counter_l_se": Vector2(80, 40),
+	"counter_se": Vector2(52, 30),
+	"register": Vector2(44, 26),
+	"hatch_se": Vector2(52, 30),
 	"wall_se": Vector2(64, 32),
 	"wall_sw": Vector2(64, 32),
 	"wall_corner_in": Vector2(64, 32),
@@ -447,7 +447,7 @@ func _spawn_cast() -> void:
 	_spawn_loot(_cell_world(2, 6), 25, "Drink")
 	_spawn_loot(_cell_world(7, 4), 40, "Tip Jar")
 
-	player.global_position = world.to_global(_cell_world(DOOR_X, 6))
+	player.global_position = world.to_global(_cell_world(DOOR_X, FLOOR_H - 1))
 
 
 func _patrol_world(cells: Array) -> Array[Vector2]:
