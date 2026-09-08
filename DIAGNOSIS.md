@@ -37,6 +37,21 @@ A later Episode 1 rebuild **does not ship** until **all three** pass. Do not lan
 
 **Do not treat this as “placeholders shipped instead of diner tiles.”** Floors, walls, booths, counters, and furniture **are** slices of the locked `ArtSource/tilesets/` sheets. The wrong characters are **staff/rival**, not Jada or the booth kit.
 
+### Surplus cast on current `main` (keep diagnosing; out of shippable drop)
+
+F5 today still puts a **rival** on the floor and can spawn **thief / security** during the loop. That is part of the bounce (placeholder blobs, jitter, walking through furniture). It is **not** in the next shippable Episode 1 drop.
+
+| Role | Current `main` F5 | Next shippable drop |
+|------|-------------------|---------------------|
+| Jada | yes | **in** |
+| Waiter ×2 | yes | **in** |
+| Manager | yes | **in** |
+| Rival | spawned `_cell_world(10, 8)`, patrols | **deferred — out of scope** |
+| Thief | can spawn on loot drop | **deferred — out of scope** |
+| Security | can spawn on Extreme / HP hit | **deferred — out of scope** |
+
+Do not strip rival from this diagnosis. Do not add rival/thief/security to the rebuild that has to pass the three ship gates.
+
 ---
 
 ## 1. Hard reproduce (this checkout)
