@@ -110,14 +110,14 @@ func _frame_venue_camera() -> void:
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	min_p += Vector2(-14, -48)
-	max_p += Vector2(14, 22)
+	min_p += Vector2(-28, -56)
+	max_p += Vector2(28, 36)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
-	var zoom := clampf(fit * 1.22, 1.95, 2.55)
+	var zoom := clampf(fit * 1.08, 1.70, 2.15)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.position_smoothing_enabled = false
 	cam.limit_left = int(min_p.x)

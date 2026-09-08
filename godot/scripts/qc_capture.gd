@@ -250,36 +250,42 @@ func _all_nodes(n: Node) -> Array[Node]:
 
 func _collision_probe() -> Dictionary:
 	var player := level.player
-	var table: Sprite2D = null
+	var diner := level
+	var target: Sprite2D = null
 	for n in get_tree().get_nodes_in_group("prop"):
 		if n is Sprite2D:
 			var id := str((n as Sprite2D).get_meta("tile_id", ""))
-			if id == "table_empty" or id == "table_condiments":
-				table = n as Sprite2D
+			if id == "stool" or id == "chair_se":
+				target = n as Sprite2D
 				break
-	if table == null:
-		return {"ok": false, "reason": "no table"}
+	if target == null:
+		return {"ok": false, "reason": "no stool/chair"}
+	## Stand in the door/service aisle, then walk straight into the prop.
+	if diner.has_method("_cell_world"):
+		player.global_position = diner.world.to_global(diner.call("_cell_world", 5, 3))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	var start := player.global_position
-	player.set_move_target(table.global_position)
+	player.set_move_target(target.global_position)
 	var last := start
 	for _i in 90:
-		await get_tree().process_frame
+		await get_tree().physics_frame
 		var now := player.global_position
-		if now.distance_to(last) < 0.15 and _i > 8:
+		if now.distance_to(last) < 0.12 and _i > 10:
 			break
 		last = now
 	player.move_target = Vector2.INF
 	player.velocity = Vector2.ZERO
-	var dist := player.global_position.distance_to(table.global_position)
-	## Table footprint half-width ~20; player half ~14. Stop well outside the sprite.
-	var overlapping := dist < 26.0
+	var dist := player.global_position.distance_to(target.global_position)
+	var overlapping := dist < 22.0
 	return {
-		"dist_to_table_center": dist,
+		"dist_to_prop_center": dist,
+		"prop_id": str(target.get_meta("tile_id", "")),
 		"start": var_to_str(start),
 		"stop": var_to_str(player.global_position),
-		"table": var_to_str(table.global_position),
-		"visually_overlapping_if_lt_26": overlapping,
-		"blocked": dist >= 26.0 and start.distance_to(player.global_position) > 4.0,
+		"prop": var_to_str(target.global_position),
+		"visually_overlapping_if_lt_22": overlapping,
+		"blocked": dist >= 22.0 and start.distance_to(player.global_position) > 6.0,
 	}
 
 
@@ -311,7 +317,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var outburst: Dictionary = report.get("outburst", {})
 	var layout: Dictionary = report.get("layout", {})
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false))
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_26", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4
 	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false))
 	return {
 		"art_sound": art,

@@ -170,6 +170,29 @@ func _next_dest() -> Vector2:
 	return patrol_points[_patrol_i]
 
 
+func _build_frames() -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	var role := role_id()
+	for dir in IsoHelper.FACINGS:
+		var idle_name := "idle_%s" % dir
+		frames.add_animation(idle_name)
+		frames.set_animation_loop(idle_name, true)
+		frames.set_animation_speed(idle_name, 1.0)
+		var idle_cycle := IsoFrames.load_npc_cycle(role, "idle", dir)
+		var idle_tex: Texture2D = idle_cycle[0] if not idle_cycle.is_empty() else null
+		if idle_tex:
+			frames.add_frame(idle_name, idle_tex)
+		var walk_name := "walk_%s" % dir
+		frames.add_animation(walk_name)
+		frames.set_animation_loop(walk_name, true)
+		frames.set_animation_speed(walk_name, 7.0)
+		var walk_cycle := IsoFrames.make_walk_cycle(IsoFrames.load_npc_cycle(role, "walk", dir), idle_tex)
+		for tex in walk_cycle:
+			if tex:
+				frames.add_frame(walk_name, tex)
+	return frames
+
+
 func can_talk() -> bool:
 	return kind != Kind.SECURITY and kind != Kind.RIVAL and interact_count < max_interactions and not is_frozen
 
