@@ -33,7 +33,7 @@ func run(host: LevelBase) -> void:
 		if frames and frames.has_animation(anim):
 			report["jada_anims"][anim] = frames.get_frame_count(anim)
 
-	report["audio"] = _audio_report()
+	report["audio"] = await _audio_report()
 	report["cast"] = _cast_report()
 	report["layout"] = _layout_report()
 
@@ -146,7 +146,7 @@ func run(host: LevelBase) -> void:
 func _audio_report() -> Dictionary:
 	var sfx_ok := {}
 	var missing: Array = []
-	for id in ["interact_slight", "heat_tick", "viral_threshold", "going_live", "outburst_smash", "steal_loot"]:
+	for id in GameAudio.DINER_REQUIRED_SFX:
 		var player := GameAudio._sfx.get(id) as AudioStreamPlayer
 		var ok := player != null and player.stream != null
 		sfx_ok[id] = ok
@@ -158,10 +158,22 @@ func _audio_report() -> Dictionary:
 		missing.append("bgm_venue_01_diner")
 	if title_bgm == null:
 		missing.append("bgm_title")
+	## Masters must actually start — Dummy driver still marks playing.
+	GameAudio.play("interact_slight")
+	await get_tree().process_frame
+	var slight := GameAudio._sfx.get("interact_slight") as AudioStreamPlayer
+	var slight_playing := slight != null and slight.playing
+	if not slight_playing:
+		missing.append("interact_slight_not_playing")
+	var diner_playing := GameAudio.music != null and GameAudio.music.playing and str(GameAudio._music_stem) == "bgm_venue_01_diner"
+	if not diner_playing:
+		missing.append("diner_bgm_not_playing")
 	return {
 		"sfx": sfx_ok,
 		"diner_bgm": diner_bgm != null,
 		"title_bgm": title_bgm != null,
+		"interact_slight_playing": slight_playing,
+		"diner_bgm_playing": diner_playing,
 		"missing": missing,
 		"all_diner_cues": missing.is_empty(),
 	}

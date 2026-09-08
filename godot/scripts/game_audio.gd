@@ -1,8 +1,8 @@
 extends Node
 
 ## SFX one-shots + looping BGM. Episode 1 diner SFX and `bgm_venue_01_diner`
-## are committed masters at locked filenames (SOUND_CUES.md). Missing files
-## stay silent. Cues keep these exact names on the default bus.
+## are committed masters at locked filenames (SOUND_CUES.md). Diner masters
+## must load and play — no silent no-op when the wav is in git.
 ## Sound Engineer: sfx_interact_slight ~95ms; sfx_outburst_smash ~0.45s.
 
 const SFX_DIR := "res://assets/sfx/"
@@ -43,6 +43,11 @@ const SFX := {
 	"lose_bit_ended": "sfx_lose_bit_ended.wav",
 }
 
+const DINER_REQUIRED_SFX := [
+	"interact_slight", "heat_tick", "viral_threshold", "going_live",
+	"outburst_smash", "steal_loot", "thief", "win_venue_dominated", "lose_bit_ended",
+]
+
 var _sfx: Dictionary = {}
 var _loop_cache: Dictionary = {}
 var music: AudioStreamPlayer
@@ -70,6 +75,17 @@ func _ready() -> void:
 		_loop_cache[stem] = _load_loop(MUSIC_DIR + str(stem) + ".wav")
 	for stem in EXTRA_BEDS:
 		_loop_cache[stem] = _load_loop(MUSIC_DIR + stem + ".wav")
+	_assert_diner_masters()
+
+
+func _assert_diner_masters() -> void:
+	for id in DINER_REQUIRED_SFX:
+		var player := _sfx.get(id) as AudioStreamPlayer
+		var path := SFX_DIR + str(SFX[id])
+		if player == null or player.stream == null:
+			push_error("GameAudio: diner SFX master did not load: %s (%s). Silent no-op is not allowed." % [id, path])
+	if _loop_cache.get(BGM_VENUE_DINER) == null:
+		push_error("GameAudio: diner BGM master did not load: %s. Silent no-op is not allowed." % (MUSIC_DIR + BGM_VENUE_DINER + ".wav"))
 
 
 func _load_oneshot(path: String) -> AudioStream:
@@ -85,7 +101,11 @@ func _load_oneshot(path: String) -> AudioStream:
 
 func play(id: String) -> void:
 	var player := _sfx.get(id) as AudioStreamPlayer
-	if player == null or player.stream == null:
+	if player == null:
+		push_error("GameAudio: unknown cue '%s'" % id)
+		return
+	if player.stream == null:
+		push_error("GameAudio: cue '%s' has no stream at %s — refusing silent no-op" % [id, SFX_DIR + str(SFX.get(id, ""))])
 		return
 	player.play()
 
@@ -93,6 +113,7 @@ func play(id: String) -> void:
 func heat_tick() -> void:
 	var player := _sfx.get("heat_tick") as AudioStreamPlayer
 	if player == null or player.stream == null:
+		push_error("GameAudio: heat_tick has no stream — refusing silent no-op")
 		return
 	# Retrigger-cut: one voice, never stacked.
 	player.stop()
@@ -104,7 +125,12 @@ func play_bgm(stem: String) -> void:
 	if _music_stem == id and music and music.playing:
 		return
 	var stream := _loop_stream(id)
-	if stream == null or music == null:
+	if music == null:
+		push_error("GameAudio: music player missing")
+		return
+	if stream == null:
+		if id == BGM_VENUE_DINER:
+			push_error("GameAudio: diner BGM has no stream — refusing silent no-op")
 		return
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()
