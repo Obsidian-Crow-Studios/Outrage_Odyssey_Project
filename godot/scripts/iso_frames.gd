@@ -99,16 +99,10 @@ static func make_walk_cycle(walk_tex: Array[Texture2D], idle_tex: Texture2D) -> 
 		return unique
 	if unique.size() >= 2:
 		var beat: Array[Texture2D] = []
-		if idle_tex:
-			beat.append(unique[0])
-			beat.append(idle_tex)
-			beat.append(unique[1])
-			beat.append(idle_tex)
-		else:
-			beat.append(unique[0])
-			beat.append(unique[1])
-			beat.append(unique[0])
-			beat.append(unique[1])
+		beat.append(unique[0])
+		beat.append(unique[1])
+		beat.append(unique[0])
+		beat.append(unique[1])
 		return beat
 	var seed: Texture2D = unique[0] if not unique.is_empty() else idle_tex
 	if seed == null:
@@ -124,9 +118,9 @@ static func synthesize_walk(tex: Texture2D) -> Array[Texture2D]:
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
-	out.append(_shift_image(img, 0, 1))
+	out.append(_shift_image(img, 0, 3))
 	out.append(tex)
-	out.append(_shift_image(img, 0, -2))
+	out.append(_shift_image(img, 0, -3))
 	return out
 
 
@@ -261,10 +255,11 @@ static func _dedupe_tex(textures: Array[Texture2D]) -> Array[Texture2D]:
 static func _pixel_key(tex: Texture2D) -> String:
 	var img := tex.get_image()
 	if img == null:
-		return str(tex.get_rid().get_id())
+		return str(tex.get_instance_id())
 	if img.is_compressed():
 		img.decompress()
-	return str(img.get_data().hash())
+	# PackedByteArray.hash() is not in Godot 4.6 — use the global hash().
+	return "%s_%dx%d" % [str(hash(img.get_data())), img.get_width(), img.get_height()]
 
 
 static func _shift_image(src: Image, dx: int, dy: int) -> Texture2D:

@@ -373,7 +373,6 @@ func _outburst_mode() -> void:
 	is_in_outburst = true
 	outbursts_done += 1
 	player.is_invincible = true
-	player.modulate.a = 0.65
 	player.sync_pose(heat, true, true)
 	if not is_live:
 		go_live("extreme")

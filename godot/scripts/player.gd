@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	_last_facing = facing
 	if moving:
 		_walk_phase += delta * 14.0
-		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 2.0
+		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 3.0
 	else:
 		_walk_phase = 0.0
 		sprite.offset.y = FOOT_OFFSET

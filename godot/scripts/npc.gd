@@ -28,8 +28,8 @@ var _walk_phase := 0.0
 var _moving := false
 const PIXEL_SCALE := 2.0
 const FOOT_OFFSET := -32.0
-const APPROACH_RANGE := 180.0
-const APPROACH_STOP := 52.0
+const APPROACH_RANGE := 96.0
+const APPROACH_STOP := 48.0
 
 
 func _ready() -> void:
@@ -44,16 +44,16 @@ func _ready() -> void:
 		Kind.WAITER:
 			label.text = "Waiter"
 			approach_player = true
-			move_speed = 78.0
+			move_speed = 96.0
 		Kind.MANAGER:
 			label.text = "Manager"
-			move_speed = 52.0
+			move_speed = 62.0
 		Kind.SECURITY:
 			label.text = "Security"
 			move_speed = 120.0
 		Kind.RIVAL:
 			label.text = "Rival"
-			move_speed = 60.0
+			move_speed = 74.0
 			sprite.modulate = Color(1.12, 0.82, 1.05)
 		Kind.PATRON:
 			label.text = "Patron"
@@ -135,7 +135,7 @@ func _tick_move(delta: float) -> void:
 	if to.length() < 8.0:
 		if not _is_approaching():
 			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-			_wait = 0.35
+			_wait = 0.12
 		_play_locomotion(false)
 		if to.length() > 0.5:
 			face_vector(to)
@@ -173,7 +173,7 @@ func _player() -> Node2D:
 func _apply_walk_bob(delta: float, moving: bool) -> void:
 	if moving:
 		_walk_phase += delta * 12.0
-		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 2.0
+		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 3.5
 	else:
 		_walk_phase = 0.0
 		sprite.offset.y = FOOT_OFFSET

@@ -35,6 +35,18 @@ func run(host: LevelBase) -> void:
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
 
+	var waiter: GameNPC = null
+	var waiter_start := Vector2.ZERO
+	var rival_start := Vector2.ZERO
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			var npc := n as GameNPC
+			if npc.kind == GameNPC.Kind.WAITER and waiter == null:
+				waiter = npc
+				waiter_start = npc.global_position
+			elif npc.kind == GameNPC.Kind.RIVAL:
+				rival_start = npc.global_position
+
 	# Walk SE so Pass2 frames must advance.
 	var start_frame := player.sprite.frame
 	var start_anim := str(player.sprite.animation)
@@ -64,17 +76,18 @@ func run(host: LevelBase) -> void:
 	report["jada_walk_frame_b"] = frame_b
 	report["jada_walk_cycled"] = saw_change
 
-	var waiter: GameNPC = null
-	var waiter_start := Vector2.ZERO
-	for n in get_tree().get_nodes_in_group("npc"):
-		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.WAITER:
-			waiter = n
-			waiter_start = (n as Node2D).global_position
-			break
-	await get_tree().create_timer(1.2).timeout
+	var waiter_mid := waiter.global_position if waiter else Vector2.ZERO
+	await get_tree().create_timer(2.0).timeout
 	var waiter_now := waiter.global_position if waiter else Vector2.ZERO
-	report["npc_moved"] = waiter != null and waiter_start.distance_to(waiter_now) > 8.0
+	var rival_now := Vector2.ZERO
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.RIVAL:
+			rival_now = (n as Node2D).global_position
+			break
+	report["npc_moved"] = waiter != null and waiter_start.distance_to(waiter_now) > 18.0
 	report["waiter_delta"] = waiter_start.distance_to(waiter_now)
+	report["waiter_mid_delta"] = waiter_start.distance_to(waiter_mid)
+	report["rival_delta"] = rival_start.distance_to(rival_now)
 	await _shot("03_npc_moving")
 
 	# Gameplay beat: interact → Live → Outburst smash.
@@ -96,6 +109,15 @@ func run(host: LevelBase) -> void:
 	level.heat = HeatTier.MAX
 	await get_tree().create_timer(0.55).timeout
 	await _shot("05_outburst")
+
+	level._drop_held_items()
+	await get_tree().create_timer(0.45).timeout
+	for n in get_tree().get_nodes_in_group("thief"):
+		if n is Thief:
+			level._recover_from_thief(n as Thief)
+			break
+	await get_tree().create_timer(0.2).timeout
+	await _shot("06_recover")
 
 	var path := OUT_DIR + "/qc_report.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)

@@ -74,22 +74,23 @@ func _frame_venue_camera() -> void:
 		return
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	for gy in range(FLOOR_H + 1):
+	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var p := world.to_global(_cell_world(gx, gy))
 			min_p.x = minf(min_p.x, p.x)
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	# Walls / character heads — keep padding tight so the diner fills the screen.
-	min_p += Vector2(-36, -64)
-	max_p += Vector2(36, 48)
+	# Walls / character heads. Keep padding tight; iso AABB has empty corners
+	# so we zoom a bit past fit so the diner fills 16:9 instead of sitting in a void.
+	min_p += Vector2(-14, -48)
+	max_p += Vector2(14, 22)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
-	var zoom := clampf(fit * 0.97, 0.9, 3.0)
+	var zoom := clampf(fit * 1.28, 1.85, 2.35)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.position_smoothing_enabled = false
 	cam.limit_left = int(min_p.x)
