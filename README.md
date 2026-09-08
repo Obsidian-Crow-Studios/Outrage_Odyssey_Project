@@ -1,10 +1,10 @@
 # Outrage Odyssey
 
-Satirical glam-influencer chaos game. **Active engine: Godot 4** (Steam / desktop target).
+Satirical glam-influencer chaos game. **Active engine: Godot 4.6** (Steam / desktop target).
 
 ## Open the game
 
-1. Install [Godot 4](https://godotengine.org/download)
+1. Install [Godot 4.6](https://godotengine.org/download/archive/4.6-stable/)
 2. Open the **`godot/`** folder (`project.godot`)
 3. Press **F5**
 

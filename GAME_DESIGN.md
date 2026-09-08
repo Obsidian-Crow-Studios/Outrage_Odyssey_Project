@@ -1,6 +1,6 @@
 # Outrage Odyssey — Design One-Pager
 
-**Platform:** Godot 4 · Desktop (Steam target)  
+**Platform:** Godot 4.6 · Desktop (Steam target)  
 **Camera:** Top-down 45° / isometric tiles  
 **Status:** Mechanics revisit · Active build in `godot/`  
 **Project path:** `~/Desktop/Outrage_Odyssey_Project/godot`  

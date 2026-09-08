@@ -26,9 +26,8 @@ position = Vector2(0, 280)
 y_sort_enabled = true
 
 [node name="Camera2D" type="Camera2D" parent="World/Actors/Player"]
-zoom = Vector2(1.5, 1.5)
-position_smoothing_enabled = true
-position_smoothing_speed = 8.0
+zoom = Vector2(1.85, 1.85)
+position_smoothing_enabled = false
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

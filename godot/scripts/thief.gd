@@ -4,17 +4,22 @@ class_name Thief
 var stolen: LootItem = null
 var target_item: LootItem = null
 const SPEED := 180.0
+const PIXEL_SCALE := 2.0
+const FOOT_OFFSET := -32.0
 
 @onready var sprite: AnimatedSprite2D = $Anim
 
 var facing := "se"
+var _playing := ""
+var _walk_phase := 0.0
 
 
 func _ready() -> void:
 	y_sort_enabled = true
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
-	sprite.offset = Vector2(0, -28)
+	sprite.offset = Vector2(0, FOOT_OFFSET)
+	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.sprite_frames = _build_frames()
 	_play_anim(false)
 
@@ -28,6 +33,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2(-180.0, -80.0)
 		facing = IsoHelper.facing_from_vector(velocity)
 		_play_anim(true)
+		_bob(delta, true)
 		move_and_slide()
 		stolen.global_position = global_position + Vector2(0, -24)
 		if global_position.x < -200.0 or global_position.y < -200.0:
@@ -37,6 +43,7 @@ func _physics_process(delta: float) -> void:
 	if target_item == null or not is_instance_valid(target_item):
 		velocity = Vector2.ZERO
 		_play_anim(false)
+		_bob(delta, false)
 		return
 
 	var to_item := target_item.global_position - global_position
@@ -47,6 +54,7 @@ func _physics_process(delta: float) -> void:
 	velocity = to_item.normalized() * SPEED
 	facing = IsoHelper.facing_from_vector(velocity)
 	_play_anim(true)
+	_bob(delta, true)
 	move_and_slide()
 
 
@@ -77,9 +85,20 @@ func _play_anim(moving: bool) -> void:
 	if not _has_anim(anim):
 		anim = "idle_se"
 	sprite.flip_h = flip
-	if sprite.animation != anim or not sprite.is_playing():
-		if _has_anim(anim):
-			sprite.play(anim)
+	if _playing == anim and sprite.is_playing():
+		return
+	if _has_anim(anim):
+		_playing = anim
+		sprite.play(anim)
+
+
+func _bob(delta: float, moving: bool) -> void:
+	if moving:
+		_walk_phase += delta * 12.0
+		sprite.offset.y = FOOT_OFFSET + sin(_walk_phase) * 2.0
+	else:
+		_walk_phase = 0.0
+		sprite.offset.y = FOOT_OFFSET
 
 
 func _build_frames() -> SpriteFrames:
@@ -88,15 +107,17 @@ func _build_frames() -> SpriteFrames:
 		var idle_name := "idle_%s" % dir
 		frames.add_animation(idle_name)
 		frames.set_animation_loop(idle_name, true)
-		var idle_tex := IsoFrames.load_npc("thief", "idle", dir)
+		frames.set_animation_speed(idle_name, 1.0)
+		var idle_cycle := IsoFrames.load_npc_cycle("thief", "idle", dir)
+		var idle_tex: Texture2D = idle_cycle[0] if not idle_cycle.is_empty() else null
 		if idle_tex:
 			frames.add_frame(idle_name, idle_tex)
 		var walk_name := "walk_%s" % dir
 		frames.add_animation(walk_name)
 		frames.set_animation_loop(walk_name, true)
 		frames.set_animation_speed(walk_name, 7.0)
-		var walk_tex := IsoFrames.load_npc("thief", "walk", dir)
-		if walk_tex:
-			frames.add_frame(walk_name, walk_tex)
-			frames.add_frame(walk_name, walk_tex)
+		var walk_cycle := IsoFrames.make_walk_cycle(IsoFrames.load_npc_cycle("thief", "walk", dir), idle_tex)
+		for tex in walk_cycle:
+			if tex:
+				frames.add_frame(walk_name, tex)
 	return frames
