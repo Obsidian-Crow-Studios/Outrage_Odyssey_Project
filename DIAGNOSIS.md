@@ -1,10 +1,26 @@
 # Episode 1 diner bounce — diagnosis (Godot 4.6 / `main`)
 
+**This PR is diagnosis only.** Reproduce + this file + `diagnosis_artifacts/`. No shippable drop, no “good enough” partial asset commit, no collision rewrite.
+
 **Reproduce:** clean checkout of `main` → Godot **4.6.stable** → open `godot/` → F5 → **Start — Diner**.  
-**Engine used here:** `4.6-stable (official)` `89cea1439`, GL Compatibility / OpenGL 3 + llvmpipe.  
-**Not in scope for this PR:** Episode 1 redesign, new art, new audio, collision/patrol rewrite.
+**Engine used here:** `4.6-stable (official)` `89cea1439`, GL Compatibility / OpenGL 3 + llvmpipe.
 
 Jeremias’s bounce after a Desktop pull is **reproduced on a clean `main` clone**. It is not a Godot 4.7 mismatch and not a missing diner layout. The F5 diner **does boot**. What fails is the Desktop-local lock (audio + NPC sheets + full Jada walk strips) plus undersized / ignored collision.
+
+### Ship gate (locked — later rebuild only)
+
+A later Episode 1 rebuild **does not ship** until **all three** pass. Do not land art without collision, collision without the demo loop, or a half-drop of wavs/NPC frames “so F5 isn’t silent.”
+
+| # | Gate | Fail on current `main` |
+|---|------|-------------------------|
+| **1** | **Art / sound** match locked sheets + cue list | NPC lock frames absent (placeholders). Desktop Jada walk strips absent. **0 wavs** in git. |
+| **2** | **Ordered layout + collision** | Tiny circle blockers; chairs/stools unblocked; NPCs ignore physics; y-sort/scale soup. |
+| **3** | **slight → Heat → Live → Outburst** demo loop | HUD/Live/Outburst *code* runs, but silent, overlapping, and on placeholder staff — not a shippable demo. |
+
+**Shippable cast for that rebuild (locked):** **Jada + two waiters + manager only.** Rival, thief, and security are **deferred**. Current `main` still *spawns a rival* (and can spawn thief/security mid-loop) — that surplus is diagnosed below and is **out of scope** for the next shippable drop.
+
+**Shippable stage (locked):** booths + service counter + stools; tight readable floor plan; real collision.  
+**Outburst (locked):** full intact → broken furniture set per GDD — not a subset.
 
 ---
 
@@ -50,7 +66,7 @@ Evidence (this PR):
 | `diagnosis_artifacts/engine_npc_placeholder_*.png` | `assets/npcs/` blobs actually drawn. |
 | `diagnosis_artifacts/qc_report.json` | Collision probe + missing-asset counts. |
 | `diagnosis_artifacts/asset_inventory.json` | Git inventory: **0/28** NPC lock frames, **0/9** SFX, **0** diner BGM, **0** `jada_walk_se/sw_00..03`. |
-| `diagnosis_artifacts/godot_console_warnings.txt` | Missing wav + placeholder NPC warnings. |
+| `diagnosis_artifacts/godot_console_warnings.txt` | Missing SFX/BGM paths + NPC fallback to `assets/npcs/` during capture. |
 
 ### Collision probe (qc)
 
@@ -93,6 +109,8 @@ Lock (`ArtSource/NPC_SHEET_MAP.md`, `godot/assets/npc/README.md`): **28 frames**
 
 Git history: commit `27ebeaa` **wired** Desktop NPC paths and explicitly said placeholders remain if Desktop PNGs are not in the checkout. **Those PNGs were never committed.**
 
+Current `main` still instantiates a **rival** in `_spawn_cast` (plus thief/security during the loop). Shippable rebuild cast is **Jada + 2 waiters + manager only** — rival/thief/security stay diagnosed here and stay **out of that drop**.
+
 ### Tiles / furniture — locked sheets **are** what F5 draws
 
 | Sheet | Slices in git |
@@ -122,9 +140,9 @@ Tarball `4be3fc6`: *“Copy Desktop wavs, npc Pass2 PNGs, and jada_walk strips b
 
 After a **clean pull/clone** (or extracting `outrage-diner-pr4-godot.tgz` onto a machine that does not still have those untracked files), F5 is silent.
 
-This PR adds `push_warning` on missing SFX/BGM so the console names the files. It does **not** add wavs.
+Capture log `godot_console_warnings.txt` / `godot_diner_capture.log` lists every missing SFX/BGM path the autoload looks up. This PR does **not** add wavs.
 
-**Note:** this cloud VM also has no ALSA device (`All audio drivers failed, falling back to the dummy driver`). That is environment-only. On Desktop the missing-file warnings are the product bug.
+**Note:** this cloud VM also has no ALSA device (`All audio drivers failed, falling back to the dummy driver`). That is environment-only. On Desktop the product bug is missing files, not a missing sound card.
 
 ---
 
@@ -159,23 +177,27 @@ Not RNG wander. Scripted, but it **looks** random because:
 
 ---
 
-## 6. What this PR changed (minimal)
+## 6. What this PR is (diagnosis only)
 
-- **Diagnosis artifacts + `DIAGNOSIS.md` + `tools/inventory_ep1.py`.**
-- **`GameAudio` / `IsoFrames` `push_warning`** when wavs / `assets/npc/` frames are missing (so F5 console matches the bounce instead of failing silently).
-- **`QcCapture` diagnosis dump + table collision probe**; diner loads that script by path so a QC parse error cannot block F5.
+- `DIAGNOSIS.md`
+- `diagnosis_artifacts/` (F5 + QC screenshots, demo video, inventory JSON, Godot log, collision probe)
+- `tools/inventory_ep1.py` (re-runnable git vs lock-path inventory)
 
-**Not done (needs Desktop binaries or a real Episode 1 pass):** commit/LFS wavs; commit 28 NPC frames + `jada_walk_se/sw_00..03`; iso diamond colliders; NPC `CharacterBody2D` + patrol that respects aisles; scale/y-sort pass.
+**No engine/gameplay delta.** No wavs, no NPC sheets, no collider retune, no “commit whatever Desktop files we have so F5 isn’t quiet.”
 
 ---
 
-## 7. Suggested next PR (Supervisor + Jeremias)
+## 7. Locked scope for the *eventual* rebuild (not this PR)
 
-Co-define Episode 1 **after** locking these three drops into git (or Git LFS), then a mechanics pass:
+Jeremias’s ship gate: the later rebuild is one drop that must pass **gates 1 + 2 + 3 together**. No half-drop.
 
-1. **Asset drop (blocking feel):** `godot/assets/sfx/*.wav`, `godot/assets/music/bgm_title.wav` + `bgm_venue_01_diner.wav`, `godot/assets/npc/` 28 frames, `jada_walk_se/sw_00..03`.
-2. **Collision:** diamond or capsule matching `IsoHelper` 64×32 footprint; chairs/stools either solid or clearly walk-under; NPCs on world layer.
-3. **Staff AI:** drop `approach_player` hysteresis or add a dwell; patrol only walkable cells (service lane + door aisle).
-4. **Y-sort / scale:** one foot origin for actors and props; stop drawing Jada at 2× if tiles stay 1×.
+| Lock | In | Out |
+|------|----|-----|
+| **Cast** | Jada, **2 waiters**, **manager** | Rival, thief, security (current `main` still spawns a rival at `(10,8)` — surplus; defer) |
+| **Stage** | Booths + service counter + stools; tight readable floor plan | Scattered 2-tops / plant clutter that fights collision and camera |
+| **Collision** | Real footprints (characters cannot walk through booths/counter/stools) | r=11 circles, unblocked chairs, NPCs that ignore world |
+| **Art / sound** | Locked Pass 2 sheets + full cue list (`sfx_*`, diner BGM) actually in the shipped project | Placeholders, silent `ResourceLoader` misses, Desktop-only untracked files |
+| **Outburst** | **Full** intact → broken furniture set per GDD | Partial smash / extras-only |
+| **Demo loop** | slight → Heat → Live → Outburst, on the shippable cast/stage, with cues | HUD-only loop on blob NPCs through furniture |
 
-Until (1) lands, every clean `main` clone will bounce the same way Desktop did after pull.
+Until that rebuild exists, every clean `main` clone will bounce the same way Desktop did after pull. That is expected. Do not paper it with a partial commit.
