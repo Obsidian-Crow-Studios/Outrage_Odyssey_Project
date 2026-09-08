@@ -48,6 +48,7 @@ func _ready() -> void:
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.y_sort_enabled = false
+	sprite.use_parent_material = false
 	sprite.sprite_frames = _build_frames()
 	_fit_to_jada_height()
 	_play_locomotion(false)
@@ -115,14 +116,28 @@ func set_station_loop(home: Vector2, points: Array[Vector2], speed: float = 26.0
 
 func force_opaque() -> void:
 	## Staff must stay solid. LIVE/Outburst must not ghost waiters/manager.
-	modulate = Color(modulate.r, modulate.g, modulate.b, 1.0)
-	self_modulate = Color(self_modulate.r, self_modulate.g, self_modulate.b, 1.0)
+	## Assign whole Colors — `modulate.a = 1` on a copy does not write back.
+	_clamp_canvas_opaque(self)
 	if sprite:
-		var c := sprite.modulate
-		c.a = 1.0
-		sprite.modulate = c
-		sprite.self_modulate.a = 1.0
+		_clamp_canvas_opaque(sprite)
+		if kind != Kind.RIVAL:
+			sprite.modulate = Color.WHITE
+			sprite.self_modulate = Color.WHITE
 		sprite.y_sort_enabled = false
+		sprite.use_parent_material = false
+	var n := get_parent()
+	while n is CanvasItem:
+		_clamp_canvas_opaque(n as CanvasItem)
+		n = n.get_parent()
+
+
+func _clamp_canvas_opaque(ci: CanvasItem) -> void:
+	var m := ci.modulate
+	m.a = 1.0
+	ci.modulate = m
+	var s := ci.self_modulate
+	s.a = 1.0
+	ci.self_modulate = s
 
 
 func role_id() -> String:

@@ -340,15 +340,23 @@ func _staff_opaque() -> bool:
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			var npc := n as GameNPC
-			if npc.modulate.a < 0.98:
+			if not _canvas_opaque(npc):
 				return false
-			if npc.sprite and npc.sprite.modulate.a < 0.98:
+			if npc.sprite and not _canvas_opaque(npc.sprite):
 				return false
 	if level.player:
-		if level.player.modulate.a < 0.98:
+		if not _canvas_opaque(level.player):
 			return false
-		if level.player.sprite and level.player.sprite.modulate.a < 0.98:
+		if level.player.sprite and not _canvas_opaque(level.player.sprite):
 			return false
+	return true
+
+
+func _canvas_opaque(ci: CanvasItem) -> bool:
+	if ci.modulate.a < 0.98:
+		return false
+	if ci.self_modulate.a < 0.98:
+		return false
 	return true
 
 
@@ -592,7 +600,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0
-	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false)) and bool(smash.get("hook_present", false)) and bool(smash_live.get("broke", false)) and bool(outburst.get("debris_ok", false)) and bool(outburst.get("no_extra_stool", false)) and after_clean
+	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false)) and bool(smash.get("hook_present", false)) and bool(smash_live.get("broke", false)) and bool(outburst.get("debris_ok", false)) and bool(outburst.get("no_extra_stool", false)) and after_clean and bool(cast_after.get("staff_opaque", false))
 	return {
 		"art_sound": art,
 		"layout_collision": layout_ok,

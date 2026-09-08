@@ -46,11 +46,15 @@ func _ready() -> void:
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.offset = Vector2(0.0, FOOT_OFFSET)
 	sprite.y_sort_enabled = false
+	sprite.use_parent_material = false
 	sprite.play("idle_se")
 	_playing = "idle_se"
+	_apply_pose_modulate()
 
 
 func _physics_process(delta: float) -> void:
+	## Re-assert opaque every tick so invincible / LIVE / Outburst cannot ghost Jada.
+	_apply_pose_modulate()
 	if is_smashing:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -177,19 +181,21 @@ func _has_anim(name: String) -> bool:
 
 func _apply_pose_modulate() -> void:
 	# Keep the 8-bit sheet on screen; heat/Live is juice, not a portrait swap.
+	# Explicit a=1. Invincible used to set modulate.a = 0.7 and ghost the cast.
+	if sprite == null:
+		return
 	match pose:
 		"live":
-			sprite.modulate = Color(1.15, 0.72, 0.95)
+			sprite.modulate = Color(1.15, 0.72, 0.95, 1.0)
 		"angry":
-			sprite.modulate = Color(1.12, 0.82, 0.82)
+			sprite.modulate = Color(1.12, 0.82, 0.82, 1.0)
 		"point":
-			sprite.modulate = Color(1.08, 0.95, 0.82)
+			sprite.modulate = Color(1.08, 0.95, 0.82, 1.0)
 		_:
 			sprite.modulate = Color.WHITE
-	## Stay opaque. Invincible used to ghost Jada (and looked like staff y-sort bleed).
-	sprite.modulate.a = 1.0
-	self_modulate.a = 1.0
-	modulate.a = 1.0
+	sprite.self_modulate = Color.WHITE
+	modulate = Color(modulate.r, modulate.g, modulate.b, 1.0)
+	self_modulate = Color.WHITE
 
 
 func _build_frames() -> SpriteFrames:

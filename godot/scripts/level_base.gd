@@ -407,8 +407,10 @@ func _outburst_mode() -> void:
 	is_in_outburst = false
 	player.is_invincible = false
 	player.modulate = Color.WHITE
+	player.self_modulate = Color.WHITE
 	if player.sprite:
-		player.sprite.modulate.a = 1.0
+		player.sprite.modulate = Color.WHITE
+		player.sprite.self_modulate = Color.WHITE
 	heat = 0.0
 	player.sync_pose(heat, is_live, false)
 	_refresh_objectives()
@@ -604,7 +606,8 @@ func _activate_lawyer() -> void:
 	for n in get_tree().get_nodes_in_group("security"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
-			(n as CanvasItem).modulate.a = 0.45
+			var sec := n as CanvasItem
+			sec.modulate = Color(0.62, 0.62, 0.85, 1.0)
 	get_tree().create_timer(12.0).timeout.connect(_unfreeze_security, CONNECT_ONE_SHOT)
 
 
