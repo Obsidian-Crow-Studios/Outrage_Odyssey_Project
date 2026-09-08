@@ -16,8 +16,12 @@ enum Kind { WAITER, MANAGER, SECURITY, PATRON, RIVAL }
 var interact_count := 0
 var is_frozen := false
 var patrol_points: Array[Vector2] = []
-## Shippable Ep1 waiters stay on aisle patrols. Approach-chase caused jitter.
+## Shippable Ep1 waiters stay on short station loops. Whole-diner roam is out.
 var approach_player := false
+var station_home := Vector2.INF
+var station_probes: Array[Vector2] = []
+var serve_radius := 110.0
+var waiter_role := ""
 
 @onready var sprite: AnimatedSprite2D = $Anim
 @onready var label: Label = $Label
@@ -44,6 +48,8 @@ func _ready() -> void:
 	sprite.centered = true
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+	sprite.y_sort_enabled = false
+	sprite.use_parent_material = false
 	sprite.sprite_frames = _build_frames()
 	_fit_to_jada_height()
 	_play_locomotion(false)
@@ -63,6 +69,7 @@ func _ready() -> void:
 			sprite.modulate = Color(1.12, 0.82, 1.05)
 		Kind.PATRON:
 			label.text = "Patron"
+	force_opaque()
 	label.position.y = -70.0
 	var click := get_node_or_null("Click") as Area2D
 	if click:
@@ -72,6 +79,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	force_opaque()
 	if is_frozen:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -86,6 +94,54 @@ func _physics_process(delta: float) -> void:
 func set_patrol(points: Array[Vector2]) -> void:
 	patrol_points = points
 	_patrol_i = 0
+
+
+func set_station() -> void:
+	patrol_points.clear()
+	_patrol_i = 0
+	station_home = Vector2.INF
+	move_speed = 0.0
+	approach_player = false
+	velocity = Vector2.ZERO
+
+
+func set_station_loop(home: Vector2, points: Array[Vector2], speed: float = 26.0, probes: Array = []) -> void:
+	station_home = home
+	patrol_points = points
+	station_probes.clear()
+	for probe in probes:
+		station_probes.append(probe)
+	_patrol_i = 0
+	move_speed = speed
+	approach_player = false
+	## Stay on the station lane. Layer 2 counters would shove staff onto the floor.
+	collision_mask = 0
+
+
+func force_opaque() -> void:
+	## Staff must stay solid. LIVE/Outburst must not ghost waiters/manager.
+	## Assign whole Colors — `modulate.a = 1` on a copy does not write back.
+	_clamp_canvas_opaque(self)
+	if sprite:
+		_clamp_canvas_opaque(sprite)
+		if kind != Kind.RIVAL:
+			sprite.modulate = Color.WHITE
+			sprite.self_modulate = Color.WHITE
+		sprite.y_sort_enabled = false
+		sprite.use_parent_material = false
+	var n := get_parent()
+	while n is CanvasItem:
+		_clamp_canvas_opaque(n as CanvasItem)
+		n = n.get_parent()
+
+
+func _clamp_canvas_opaque(ci: CanvasItem) -> void:
+	var m := ci.modulate
+	m.a = 1.0
+	ci.modulate = m
+	var s := ci.self_modulate
+	s.a = 1.0
+	ci.self_modulate = s
 
 
 func role_id() -> String:
@@ -154,7 +210,8 @@ func _play_locomotion(moving: bool) -> void:
 
 
 func _tick_move(delta: float) -> void:
-	var dest := _next_dest()
+	var serving := _player_wants_service()
+	var dest := station_home if serving and station_home != Vector2.INF else _next_dest()
 	if dest == Vector2.INF:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -165,30 +222,77 @@ func _tick_move(delta: float) -> void:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_locomotion(false)
+		_clamp_to_station()
 		return
 	var to := dest - global_position
 	if to.length() < 10.0:
 		global_position = dest
-		_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-		_wait = 0.28
+		if serving:
+			_wait = 0.22
+			facing = "se"
+		else:
+			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
+			_wait = 0.95
+			facing = "se"
 		_stuck = 0.0
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_locomotion(false)
+		_clamp_to_station()
 		return
 	velocity = to.normalized() * move_speed
 	face_vector(to)
 	move_and_slide()
+	_clamp_to_station()
 	if get_real_velocity().length() < 6.0:
 		_stuck += delta
 		if _stuck > 0.4:
-			## Blocked: stop and face. Do not skip/teleport to the next diamond.
+			## Blocked: stop and face. Do not skip/teleport off the station.
 			velocity = Vector2.ZERO
 			move_and_slide()
 			_play_locomotion(false)
 			face_vector(to)
+			_clamp_to_station()
 	else:
 		_stuck = 0.0
+
+
+func _player_wants_service() -> bool:
+	if station_home == Vector2.INF:
+		return false
+	var p := get_tree().get_first_node_in_group("player") as Node2D
+	if p == null:
+		return false
+	if p.global_position.distance_to(station_home) < serve_radius:
+		return true
+	for probe in station_probes:
+		if p.global_position.distance_to(probe) < serve_radius:
+			return true
+	return false
+
+
+func _clamp_to_station() -> void:
+	if waiter_role == "" or (patrol_points.is_empty() and station_home == Vector2.INF):
+		return
+	var min_x := INF
+	var max_x := -INF
+	var min_y := INF
+	var max_y := -INF
+	for p in patrol_points:
+		min_x = minf(min_x, p.x)
+		max_x = maxf(max_x, p.x)
+		min_y = minf(min_y, p.y)
+		max_y = maxf(max_y, p.y)
+	if station_home != Vector2.INF:
+		min_x = minf(min_x, station_home.x)
+		max_x = maxf(max_x, station_home.x)
+		min_y = minf(min_y, station_home.y)
+		max_y = maxf(max_y, station_home.y)
+	if min_x == INF:
+		return
+	var pad := 12.0
+	global_position.x = clampf(global_position.x, min_x - pad, max_x + pad)
+	global_position.y = clampf(global_position.y, min_y - pad, max_y + pad)
 
 
 func _next_dest() -> Vector2:
@@ -248,6 +352,12 @@ func dialogue_options() -> PackedStringArray:
 				'Extreme: "Chat\'s watching. Call corporate — and my lawyer."',
 			])
 		_:
+			if waiter_role == "kitchen" or str(get_meta("waiter_role", "")) == "kitchen":
+				return PackedStringArray([
+					'Neutral: "Order up — fries are staging."',
+					'Escalate: "That ticket\'s been sitting. Hurry it."',
+					'Extreme: "Going Live on this kitchen. Chat wants the cook."',
+				])
 			return PackedStringArray([
 				'Neutral: "Excuse me?"',
 				'Escalate: "Really? You\'re gonna do me like that?"',

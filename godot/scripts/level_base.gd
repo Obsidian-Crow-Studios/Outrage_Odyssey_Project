@@ -406,7 +406,11 @@ func _outburst_mode() -> void:
 		return
 	is_in_outburst = false
 	player.is_invincible = false
-	player.modulate.a = 1.0
+	player.modulate = Color.WHITE
+	player.self_modulate = Color.WHITE
+	if player.sprite:
+		player.sprite.modulate = Color.WHITE
+		player.sprite.self_modulate = Color.WHITE
 	heat = 0.0
 	player.sync_pose(heat, is_live, false)
 	_refresh_objectives()
@@ -472,14 +476,23 @@ func _actor_root() -> Node2D:
 	return actors if actors else world
 
 
-func _spawn_loot(at: Vector2, value: int, item_name: String) -> void:
+func _spawn_loot(at: Vector2, value: int, item_name: String, on_table := false) -> void:
 	var scene := preload("res://scenes/loot_item.tscn")
 	var item: LootItem = scene.instantiate()
 	item.value = value
 	item.item_name = item_name
+	if on_table:
+		item.set_meta("on_table", true)
 	_actor_root().add_child(item)
-	item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
-	item.z_index = 0
+	if on_table:
+		## Fallback when the caller did not parent onto a table root.
+		item.position = at + Vector2(0.0, -6.0)
+		item.z_index = 1
+		if item.has_method("_seat_visual"):
+			item._seat_visual()
+	else:
+		item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
+		item.z_index = 0
 	item.input_pickable = true
 
 
@@ -592,7 +605,8 @@ func _activate_lawyer() -> void:
 	for n in get_tree().get_nodes_in_group("security"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
-			(n as CanvasItem).modulate.a = 0.45
+			var sec := n as CanvasItem
+			sec.modulate = Color(0.62, 0.62, 0.85, 1.0)
 	get_tree().create_timer(12.0).timeout.connect(_unfreeze_security, CONNECT_ONE_SHOT)
 
 
@@ -734,18 +748,25 @@ func _apply_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
-	if venue_camera_center != Vector2.INF and player:
-		cam.offset = venue_camera_center - player.global_position + camera_shake
-	else:
-		cam.offset = camera_shake
+	## Parent-follow + offset = venue_center - player inverts pan (move left → camera right).
+	if player and cam.get_parent() == player:
+		var host: Node = world if world else self
+		player.remove_child(cam)
+		host.add_child(cam)
+	if venue_camera_center != Vector2.INF:
+		cam.global_position = venue_camera_center
+	cam.offset = camera_shake
 
 
 func _game_camera() -> Camera2D:
+	var world_cam := get_node_or_null("World/Camera2D") as Camera2D
+	if world_cam:
+		return world_cam
 	if player:
 		var on_player := player.get_node_or_null("Camera2D") as Camera2D
 		if on_player:
 			return on_player
-	return get_node_or_null("World/Camera2D") as Camera2D
+	return null
 
 
 func _shake_camera(amount: float = 6.0, time: float = 0.25) -> void:

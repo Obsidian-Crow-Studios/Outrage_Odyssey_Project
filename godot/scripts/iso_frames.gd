@@ -28,7 +28,13 @@ static func load_path(path: String) -> Texture2D:
 	var tex := load(path) as Texture2D
 	if tex == null:
 		return null
-	var stripped := strip_guides(tex)
+	## Do not punch character frames — guide flood-fill ate cream shirts / legs
+	## and made staff look see-through on the floor. Art's Pass2 waiter/manager
+	## sheets are already hard-opaque; keep engine import from fringing them.
+	var is_actor := path.contains("/jada/") or path.contains("/npc/")
+	var stripped := tex if is_actor else strip_guides(tex)
+	if is_actor:
+		stripped = harden_binary_alpha(stripped)
 	_cache[path] = stripped
 	return stripped
 
@@ -323,6 +329,36 @@ static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 		if tex:
 			return fit_to_jada_height(tex)
 	return null
+
+
+## Pixel-art staff: body pixels must stay a=1. Import "fix alpha border"
+## and LIVE modulate were the see-through waiters, not sheet holes.
+static func harden_binary_alpha(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var changed := false
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a >= 0.5 and c.a < 0.999:
+				c.a = 1.0
+				img.set_pixel(x, y, c)
+				changed = true
+			elif c.a > 0.0 and c.a < 0.5:
+				c.a = 0.0
+				img.set_pixel(x, y, c)
+				changed = true
+	if not changed:
+		return tex
+	return ImageTexture.create_from_image(img)
 
 
 ## Pass2 waiter/manager canvases are ~180×294 / ~64×180. Bake to Jada's 64px

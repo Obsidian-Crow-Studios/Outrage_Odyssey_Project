@@ -1,13 +1,25 @@
 extends LevelBase
 
-## Episode 1 diner — targeted F5 bounce fixes (not a rebuild).
-## Cast: Jada + 2 waiters + manager. Deferred Law/security/thief/rival stay out.
-## Two stools at the top-left bar. Outer floor +1 tile on each edge.
+## Episode 1 diner — F5 bounce #2 (not a rebuild).
+## Cast: Jada + bartender (bar loop) + register attendant + manager + kitchen.
+## Two stools tucked at the top-left L-bar. Furniture against the sealed walls.
+## Exterior sidewalk/street is decorative; walk stays inside the restaurant.
 
 const FLOOR_W := 12
 const FLOOR_H := 10
 const DOOR_X := 6
-const SERVICE_Y := 4
+const SERVICE_Y := 3
+const REGISTER_X := 5
+const REGISTER_Y := 1
+const STOOL_A := Vector2i(1, 2)
+const STOOL_B := Vector2i(2, 2)
+## Half-wall left of the north window at gx=8, forming a clean L with that window wall.
+const KITCHEN_L := Vector2i(7, 0)
+const KITCHEN_WINDOW := Vector2i(8, -1)
+const KITCHEN_WORKER := Vector2i(8, 0)
+## One sidewalk cell outside the wall ring; street fills past that to kill the void.
+const SIDEWALK_PAD := 1
+const STREET_PAD := 3
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -71,13 +83,14 @@ const FOOTPRINTS := {
 	"counter_se": Vector2(52, 30),
 	"register": Vector2(44, 26),
 	"hatch_se": Vector2(52, 30),
-	"plant": Vector2(36, 22),
+	"plant": Vector2(48, 28),
 	"wall_se": Vector2(64, 32),
 	"wall_sw": Vector2(64, 32),
 	"wall_corner_in": Vector2(64, 32),
 	"wall_corner_out": Vector2(64, 32),
 	"window_se": Vector2(64, 32),
 	"door_se": Vector2(64, 32),
+	"floor_sidewalk": Vector2(64, 32),
 }
 
 const TILE_ALIASES := {
@@ -143,6 +156,7 @@ func _ready() -> void:
 	GameAudio.play_venue(1)
 	_build_diner()
 	_frame_venue_camera()
+	_place_city_plate()
 	_flash("WASD move · click staff/loot · E interact · F smash", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
@@ -169,29 +183,42 @@ func _want_qc_capture() -> bool:
 	return false
 
 
+func _process(delta: float) -> void:
+	super._process(delta)
+	_clamp_player_inside()
+
+
 func _frame_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	for gy in FLOOR_H:
-		for gx in FLOOR_W:
+	## Include the sidewalk ring so the camera shows pavement instead of the void.
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
 			var p := world.to_global(_cell_world(gx, gy))
 			min_p.x = minf(min_p.x, p.x)
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	min_p += Vector2(-28, -56)
-	max_p += Vector2(28, 36)
+	min_p += Vector2(-20, -40)
+	max_p += Vector2(20, 28)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
-	var zoom := clampf(fit * 1.08, 1.70, 2.15)
+	var zoom := clampf(fit * 1.04, 1.42, 2.05)
 	cam.zoom = Vector2(zoom, zoom)
+	cam.enabled = true
 	cam.position_smoothing_enabled = false
+	cam.drag_horizontal_enabled = false
+	cam.drag_vertical_enabled = false
 	cam.limit_left = int(min_p.x)
 	cam.limit_top = int(min_p.y)
 	cam.limit_right = int(max_p.x)
@@ -218,6 +245,7 @@ func _tex(tile_id: String) -> Texture2D:
 		return _tex_cache[tile_id] as Texture2D
 	var folders := PackedStringArray([
 		"res://assets/tiles/diner/",
+		"res://assets/tiles/exterior/",
 		"res://assets/tiles/",
 		"res://assets/props/",
 	])
@@ -234,16 +262,30 @@ func _tex(tile_id: String) -> Texture2D:
 	for folder in folders:
 		for i in names.size():
 			var path: String = folder + names[i] + ".png"
-			if ResourceLoader.exists(path):
-				var loaded := load(path) as Texture2D
-				if loaded:
-					if WALL_IDS.has(tile_id):
-						loaded = _seal_wall_texture(loaded)
-					loaded = _fit_broken_texture(tile_id, loaded)
-					_tex_cache[tile_id] = loaded
-					return loaded
+			var loaded := _load_png(path)
+			if loaded:
+				if WALL_IDS.has(tile_id):
+					loaded = _seal_wall_texture(loaded)
+				loaded = _fit_broken_texture(tile_id, loaded)
+				_tex_cache[tile_id] = loaded
+				return loaded
 	_tex_cache[tile_id] = null
 	return null
+
+
+func _load_png(path: String) -> Texture2D:
+	## PR #13 slices may land without .import; ResourceLoader.exists is false
+	## until the editor imports them. Image.load still reads the PNG.
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex:
+			return tex
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.new()
+	if img.load(path) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _broken_max_width(tile_id: String) -> float:
@@ -281,6 +323,7 @@ func _has_tex(tile_id: String) -> bool:
 
 
 func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
+	_ensure_exterior_tiles()
 	var tileset := _make_iso_tileset()
 	if tileset.get_source_count() < 1:
 		return false
@@ -292,6 +335,10 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	var id_walk := 2 if n > 2 else id_b
 	var id_mat := 3 if n > 3 else id_a
 	var id_dirty := 4 if n > 4 else id_a
+	var id_street := 5 if n > 5 else id_walk
+	var id_street_b := 6 if n > 6 else id_street
+	var id_line := 7 if n > 7 else id_street
+	var id_curb := 8 if n > 8 else id_walk
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
@@ -306,9 +353,7 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 			if gx == DOOR_X and gy >= FLOOR_H - 2:
 				src_id = id_mat
 			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
-	if n > 2 and _has_tex("floor_sidewalk"):
-		for gx in range(DOOR_X - 1, DOOR_X + 2):
-			layer.set_cell(Vector2i(gx, FLOOR_H), id_walk, Vector2i(0, 0))
+	_paint_exterior_ground(layer, id_walk, id_street, id_street_b, id_line, id_curb)
 	return true
 
 
@@ -318,7 +363,7 @@ func _make_iso_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var ids := ["floor_a", "floor_b", "floor_sidewalk", "floor_mat", "floor_dirty"]
+	var ids := ["floor_a", "floor_b", "ext_sidewalk_tile", "floor_mat", "floor_dirty", "ext_street_tile", "ext_street_b_tile", "ext_street_line_tile", "ext_curb_tile"]
 	for i in ids.size():
 		var tex := _tex(ids[i])
 		if tex == null:
@@ -400,32 +445,325 @@ func _build_polygon_floor() -> void:
 			var tile := IsoHelper.make_floor_tile((gx + gy) % 2 == 0)
 			tile.position = IsoHelper.grid_to_world(gx, gy)
 			floor_root.add_child(tile)
+	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
+	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
+			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+				continue
+			var kind := _exterior_kind(gx, gy)
+			var c := Color(0.34, 0.34, 0.38) if kind == "sidewalk" else Color(0.22, 0.24, 0.28)
+			if kind == "street" and (gx + gy) % 2 == 0:
+				c = Color(0.18, 0.20, 0.24)
+			var tile2 := IsoHelper.make_diamond(c)
+			tile2.position = IsoHelper.grid_to_world(gx, gy)
+			floor_root.add_child(tile2)
 
 
 func _place_enclosure() -> void:
 	_place_wall_fill()
 	var props := _props()
-	_place_wall(props, "wall_corner_in", 0, 0, false, true)
-	_place_wall(props, "wall_corner_in", FLOOR_W - 1, 0, true, true)
-	for gx in range(1, FLOOR_W - 1):
+	## One outer ring, snapped to the iso grid. Per-face world nudges put the
+	## SE corner on three planes (folded paper). Extra=ZERO keeps each face
+	## collinear and the four corners as shared joints.
+	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
+	_place_kitchen_l(props)
+	_place_exterior_slices()
+	_block_leaving()
+
+
+func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
+	## wall_se / window_se / door_se occupy the RIGHT half of the diamond
+	## (SE edge, runs +gy = east/west columns). wall_sw occupies the LEFT
+	## half (SW edge, runs +gx = north/south rows). Using SE tiles on the
+	## south row made each segment a fin — folded-paper stagger.
+	_place_wall(props, "wall_corner_in", x0, y0, false, true)
+	_place_wall(props, "wall_corner_in", x1, y0, true, true)
+	for gx in range(x0 + 1, x1):
 		if gx in [3, 8]:
-			_place_wall(props, "window_se", gx, 0, false, true)
+			_place_wall(props, "window_se", gx, y0, true, true)
 		else:
-			_place_wall(props, "wall_se", gx, 0, false, true)
-	for gy in range(1, FLOOR_H):
-		_place_wall(props, "wall_sw", 0, gy, false, true)
-		_place_wall(props, "wall_sw", FLOOR_W - 1, gy, true, true)
-	for gx in range(1, FLOOR_W - 1):
+			_place_wall(props, "wall_sw", gx, y0, false, true)
+	for gy in range(y0 + 1, y1):
+		_place_wall(props, "wall_se", x0, gy, false, true)
+		_place_wall(props, "wall_se", x1, gy, false, true)
+	for gx2 in range(x0 + 1, x1):
+		if gx2 == DOOR_X:
+			_place_wall(props, "door_se", gx2, y1, true, false)
+		else:
+			_place_wall(props, "wall_sw", gx2, y1, false, true)
+	_place_wall(props, "wall_corner_out", x0, y1, false, true)
+	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+
+
+func _place_kitchen_l(props: Node2D) -> void:
+	## North window at gx=8 is window_se (SE half). The wall immediately left of
+	## it must share that column axis so the half-wall + window read as one L,
+	## not a staggered SW/SE pair on the north row.
+	_place_wall(props, "wall_se", KITCHEN_L.x, KITCHEN_L.y, false, true)
+
+
+func _place_exterior_slices() -> void:
+	## Art's 3D iso slabs, scaled to one diner cell. Decorative only — no
+	## footprints. TileMap diamonds underneath still kill the void.
+	var root := world.get_node_or_null("ExteriorSlices") as Node2D
+	if root == null:
+		root = Node2D.new()
+		root.name = "ExteriorSlices"
+		root.z_index = -9
+		root.y_sort_enabled = false
+		world.add_child(root)
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y0, false)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y0, true)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y1, false)
+	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y1, true)
+	for gx in range(x0 + 1, x1):
+		var north_id := "ext_sidewalk_curb"
 		if gx == DOOR_X:
-			_place_wall(props, "door_se", gx, FLOOR_H - 1, false, false)
-		else:
-			_place_wall(props, "wall_se", gx, FLOOR_H - 1, false, true)
-	_place_wall(props, "wall_corner_out", 0, FLOOR_H - 1, false, true)
-	_place_wall(props, "wall_corner_out", FLOOR_W - 1, FLOOR_H - 1, true, true)
+			north_id = "ext_transition"
+		_stamp_ext_slice(root, north_id, gx, y0, false)
+		var south_id := "ext_street_gutter"
+		if gx == DOOR_X:
+			south_id = "ext_transition"
+		elif (gx % 3) == 0:
+			south_id = "ext_curb_seg"
+		_stamp_ext_slice(root, south_id, gx, y1, false)
+	for gy in range(y0 + 1, y1):
+		var west_id := "ext_sidewalk_curb" if (gy % 2) == 0 else "ext_sidewalk"
+		_stamp_ext_slice(root, west_id, x0, gy, false)
+		var east_id := "ext_street_gutter" if (gy % 2) == 0 else "ext_sidewalk_crack"
+		_stamp_ext_slice(root, east_id, x1, gy, true)
+	_stamp_ext_slice(root, "ext_sidewalk_manhole", x0 + 2, y1, false)
+	_stamp_ext_slice(root, "ext_street_white", x1 + 1, y0 + 2, false)
+	_stamp_ext_slice(root, "ext_street_round_curb", x0 - 1, y1 - 2, false)
+
+
+func _stamp_ext_slice(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) -> void:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	spr.flip_h = flip
+	var s := float(IsoHelper.TILE_W) / maxf(float(tex.get_width()), 1.0)
+	spr.scale = Vector2(s, s)
+	spr.position = _cell_world(gx, gy)
+	spr.z_index = 0
+	spr.add_to_group("exterior_slice")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	parent.add_child(spr)
+
+
+func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int, id_curb: int) -> void:
+	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
+	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
+			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+				continue
+			var kind := _exterior_kind(gx, gy)
+			var src := id_walk
+			if kind == "sidewalk":
+				var edge := gx == x0 + STREET_PAD or gx == x1 - STREET_PAD or gy == y0 + STREET_PAD or gy == y1 - STREET_PAD
+				## Outer sidewalk cell is the curb/gutter against the street.
+				if edge:
+					src = id_curb
+				elif (gx + gy) % 5 == 0:
+					src = id_walk
+			elif kind == "street":
+				src = id_street if (gx + gy) % 2 == 0 else id_street_b
+				if gx == x0 + 1 or gx == x1 - 1 or gy == y0 + 1 or gy == y1 - 1:
+					if (gx + gy) % 4 == 0:
+						src = id_line
+			layer.set_cell(Vector2i(gx, gy), src, Vector2i(0, 0))
+
+
+func _exterior_kind(gx: int, gy: int) -> String:
+	if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+		return "interior"
+	var sw0 := -1 - SIDEWALK_PAD
+	var sw1 := FLOOR_W + SIDEWALK_PAD
+	var sh0 := -1 - SIDEWALK_PAD
+	var sh1 := FLOOR_H + SIDEWALK_PAD
+	if gx >= sw0 and gx <= sw1 and gy >= sh0 and gy <= sh1:
+		return "sidewalk"
+	return "street"
+
+
+func _ensure_exterior_tiles() -> void:
+	## Fit Art's ~233px iso slabs onto the diner's 64×32 diamonds so the
+	## surround matches the interior grid. Generated asphalt is fallback only.
+	if not _tex_cache.has("ext_sidewalk_tile"):
+		_tex_cache["ext_sidewalk_tile"] = _fit_ext_diamond("ext_sidewalk")
+		if _tex_cache["ext_sidewalk_tile"] == null:
+			_tex_cache["ext_sidewalk_tile"] = _tex("floor_sidewalk")
+	if not _tex_cache.has("ext_street_tile"):
+		_tex_cache["ext_street_tile"] = _fit_ext_diamond("ext_street")
+		if _tex_cache["ext_street_tile"] == null:
+			_tex_cache["ext_street_tile"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
+	if not _tex_cache.has("ext_street_b_tile"):
+		_tex_cache["ext_street_b_tile"] = _fit_ext_diamond("ext_street_gutter")
+		if _tex_cache["ext_street_b_tile"] == null:
+			_tex_cache["ext_street_b_tile"] = _tex_cache["ext_street_tile"]
+	if not _tex_cache.has("ext_street_line_tile"):
+		_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_yellow")
+		if _tex_cache["ext_street_line_tile"] == null:
+			_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_white")
+		if _tex_cache["ext_street_line_tile"] == null:
+			_tex_cache["ext_street_line_tile"] = _tex_cache["ext_street_tile"]
+	if not _tex_cache.has("ext_curb_tile"):
+		_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_sidewalk_curb")
+		if _tex_cache["ext_curb_tile"] == null:
+			_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_curb_seg")
+		if _tex_cache["ext_curb_tile"] == null:
+			_tex_cache["ext_curb_tile"] = _tex_cache["ext_sidewalk_tile"]
+
+
+func _fit_ext_diamond(tile_id: String) -> Texture2D:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return null
+	var src := tex.get_image()
+	if src == null:
+		return null
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width()
+	var h := src.get_height()
+	var min_x := w
+	var min_y := h
+	var max_x := -1
+	var max_y := -1
+	for y in h:
+		for x in w:
+			if src.get_pixel(x, y).a > 0.12:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+				min_y = mini(min_y, y)
+				max_y = maxi(max_y, y)
+	if max_x < min_x:
+		return null
+	var crop := src.get_region(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	crop.resize(IsoHelper.TILE_W, IsoHelper.TILE_H, Image.INTERPOLATE_NEAREST)
+	var dest := Image.create(IsoHelper.TILE_W, IsoHelper.TILE_H, false, Image.FORMAT_RGBA8)
+	dest.fill(Color(0, 0, 0, 0))
+	var cx := float(IsoHelper.TILE_W) * 0.5
+	var cy := float(IsoHelper.TILE_H) * 0.5
+	for y2 in IsoHelper.TILE_H:
+		for x2 in IsoHelper.TILE_W:
+			var u := absf((float(x2) + 0.5 - cx) / cx)
+			var v := absf((float(y2) + 0.5 - cy) / cy)
+			if u + v > 1.02:
+				continue
+			dest.set_pixel(x2, y2, crop.get_pixel(x2, y2))
+	return ImageTexture.create_from_image(dest)
+
+
+func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
+	var w := IsoHelper.TILE_W
+	var h := IsoHelper.TILE_H
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var cx := float(w) * 0.5
+	var cy := float(h) * 0.5
+	for y in h:
+		for x in w:
+			var u := absf((float(x) + 0.5 - cx) / cx)
+			var v := absf((float(y) + 0.5 - cy) / cy)
+			if u + v > 1.02:
+				continue
+			var c := c0 if ((x >> 3) + (y >> 2)) % 2 == 0 else c1
+			if u + v > 0.92:
+				c = c.darkened(0.18)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+func _place_city_plate() -> void:
+	var back := get_node_or_null("Backdrop") as Polygon2D
+	if back:
+		back.color = Color(0.22, 0.24, 0.27, 1.0)
+	var tex := _tex("ext_city_backdrop_plate")
+	if tex == null:
+		return
+	var spr := get_node_or_null("CityPlate") as Sprite2D
+	if spr == null:
+		spr = Sprite2D.new()
+		spr.name = "CityPlate"
+		spr.z_index = -15
+		spr.centered = true
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(spr)
+		move_child(spr, 0)
+	spr.texture = tex
+	var vp := get_viewport_rect().size
+	if vp.x < 8.0 or vp.y < 8.0:
+		vp = Vector2(1280, 720)
+	var cam := _game_camera()
+	var zoom := cam.zoom.x if cam else 1.6
+	var world_vp := vp / maxf(zoom, 0.01)
+	var sx := world_vp.x / maxf(float(tex.get_width()), 1.0)
+	var sy := world_vp.y / maxf(float(tex.get_height()), 1.0)
+	var s := maxf(sx, sy) * 1.12
+	spr.scale = Vector2(s, s)
+	if venue_camera_center != Vector2.INF:
+		spr.global_position = venue_camera_center + Vector2(0.0, -40.0)
+	else:
+		spr.position = Vector2.ZERO
+
+
+func _block_leaving() -> void:
+	## Outer walls already seal three sides. The south door is visual-only, so
+	## pin a leave-blocker on the opening and a sidewalk belt just outside.
+	_add_blocker(DOOR_X, FLOOR_H, "door_se")
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	for gx in range(x0, x1 + 1):
+		_add_blocker(gx, y0, "floor_sidewalk")
+		_add_blocker(gx, y1, "floor_sidewalk")
+	for gy in range(y0 + 1, y1):
+		_add_blocker(x0, gy, "floor_sidewalk")
+		_add_blocker(x1, gy, "floor_sidewalk")
+
+
+func _clamp_player_inside() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	var local := player.position
+	var cell := Vector2i.ZERO
+	if layer and layer.tile_set:
+		cell = layer.local_to_map(local)
+	else:
+		var gx := int(round((local.x / float(IsoHelper.TILE_W) + local.y / float(IsoHelper.TILE_H))))
+		var gy := int(round((local.y / float(IsoHelper.TILE_H) - local.x / float(IsoHelper.TILE_W))))
+		cell = Vector2i(gx, gy)
+	if cell.x >= 0 and cell.x < FLOOR_W and cell.y >= 0 and cell.y < FLOOR_H:
+		return
+	var clamped := Vector2i(clampi(cell.x, 0, FLOOR_W - 1), clampi(cell.y, 0, FLOOR_H - 1))
+	player.position = _cell_world(clamped.x, clamped.y)
+	player.velocity = Vector2.ZERO
+	player.move_target = Vector2.INF
 
 
 func _place_wall_fill() -> void:
-	## Continuous face ribbons so per-tile wall slices cannot leak the void.
+	## Two-point ribbons on the four outer-ring corners. Walking cell tips
+	## mixed N/E/S vertices into a sawtooth behind the sprites.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
@@ -433,41 +771,17 @@ func _place_wall_fill() -> void:
 		fill.z_index = -5
 		world.add_child(fill)
 	var rise := Vector2(0.0, -56.0)
-	var north: Array[Vector2] = []
-	for gx in FLOOR_W:
-		var c := _cell_world(gx, 0)
-		if gx == 0:
-			north.append(c + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		north.append(c + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, north, rise)
-	var south_a: Array[Vector2] = []
-	for gx in range(0, DOOR_X):
-		var c2 := _cell_world(gx, FLOOR_H - 1)
-		if gx == 0:
-			south_a.append(c2 + Vector2(0.0, IsoHelper.TILE_H * 0.5))
-		south_a.append(c2 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, south_a, rise)
-	var south_b: Array[Vector2] = []
-	for gx2 in range(DOOR_X + 1, FLOOR_W):
-		var c2b := _cell_world(gx2, FLOOR_H - 1)
-		if gx2 == DOOR_X + 1:
-			south_b.append(c2b + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
-		south_b.append(c2b + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, south_b, rise)
-	var west: Array[Vector2] = []
-	for gy in FLOOR_H:
-		var c3 := _cell_world(0, gy)
-		if gy == 0:
-			west.append(c3 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		west.append(c3 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, west, rise)
-	var east: Array[Vector2] = []
-	for gy2 in FLOOR_H:
-		var c4 := _cell_world(FLOOR_W - 1, gy2)
-		if gy2 == 0:
-			east.append(c4 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		east.append(c4 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, east, rise)
+	var nw := _cell_world(-1, -1)
+	var ne := _cell_world(FLOOR_W, -1)
+	var se := _cell_world(FLOOR_W, FLOOR_H)
+	var sw := _cell_world(-1, FLOOR_H)
+	_add_wall_ribbon(fill, [nw, ne], rise)
+	_add_wall_ribbon(fill, [ne, se], rise)
+	var door_e := _cell_world(DOOR_X + 1, FLOOR_H)
+	var door_w := _cell_world(DOOR_X - 1, FLOOR_H)
+	_add_wall_ribbon(fill, [se, door_e], rise)
+	_add_wall_ribbon(fill, [door_w, sw], rise)
+	_add_wall_ribbon(fill, [sw, nw], rise)
 
 
 func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
@@ -488,37 +802,37 @@ func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> v
 
 func _place_stage() -> void:
 	var props := _props()
-	## Back bar (shifted +1,+1 after +1-tile expand). Door column stays empty.
-	_place_prop(props, "counter_l_se", 2, 2, false, true)
-	_place_prop(props, "counter_se", 4, 2, false, true)
-	_place_prop(props, "register", 5, 2, false, true)
-	_place_prop(props, "counter_se", 7, 2, false, true)
-	_place_prop(props, "hatch_se", 8, 2, false, true)
-	_place_prop(props, "counter_se", 9, 2, true, true)
+	## Bar against the north wall. L-piece is the top-left corner.
+	_place_prop(props, "counter_l_se", 1, 1, false, true)
+	_place_prop(props, "counter_se", 3, 1, false, true)
+	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
+	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
+	_place_prop(props, "counter_se", 7, 1, false, true)
+	_place_prop(props, "hatch_se", 8, 1, false, true)
+	_place_prop(props, "counter_se", 10, 1, true, true)
 
-	## Exactly two stools, top-left bar only. SERVICE_Y is the waiter aisle.
-	_place_prop(props, "stool", 3, 3, false, true)
-	_place_prop(props, "stool", 4, 3, false, true)
+	## Exactly two stools, tucked under/along the top-left L-bar (pulled north onto the counter lip).
+	_place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(8, -14))
+	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-6, -14))
 
-	## Left booth cluster
-	_place_prop(props, "booth_double_se", 2, 5, false, true)
-	_place_prop(props, "table_condiments", 3, 5, false, true)
-	_place_prop(props, "chair_se", 4, 5, false, true)
-	_place_prop(props, "booth_single_se", 2, 7, false, true)
-	_place_prop(props, "table_empty", 3, 7, false, true)
-	_place_prop(props, "chair_se", 4, 7, false, true)
+	## Booths / tables / chairs sit against the west and east walls.
+	_place_prop(props, "booth_double_se", 0, 4, false, true)
+	_place_prop(props, "table_condiments", 1, 4, false, true)
+	_place_prop(props, "chair_se", 2, 4, false, true)
+	_place_prop(props, "booth_single_se", 0, 8, false, true)
+	_place_prop(props, "table_empty", 1, 8, false, true)
+	_place_prop(props, "chair_se", 2, 8, false, true)
 
-	## Right booth cluster
-	_place_prop(props, "booth_double_se", 9, 5, true, true)
-	_place_prop(props, "table_condiments", 8, 5, true, true)
-	_place_prop(props, "chair_se", 7, 5, true, true)
-	_place_prop(props, "booth_single_se", 9, 7, true, true)
-	_place_prop(props, "table_empty", 8, 7, true, true)
-	_place_prop(props, "chair_se", 7, 7, true, true)
+	_place_prop(props, "booth_double_se", 11, 4, true, true)
+	_place_prop(props, "table_condiments", 10, 4, true, true)
+	_place_prop(props, "chair_se", 9, 4, true, true)
+	_place_prop(props, "booth_single_se", 11, 8, true, true)
+	_place_prop(props, "table_empty", 10, 8, true, true)
+	_place_prop(props, "chair_se", 9, 8, true, true)
 
-	## Plants — solid, off the aisle loops.
-	_place_prop(props, "plant", 2, 3, false, true)
-	_place_prop(props, "plant", 9, 3, true, true)
+	## Plants against the walls between booth rows — not mid-room.
+	_place_prop(props, "plant", 0, 6, false, true)
+	_place_prop(props, "plant", 11, 6, true, true)
 
 	## Door-column gx=DOOR_X and SERVICE_Y stay empty. No center 2-tops.
 
@@ -533,11 +847,16 @@ func _props() -> Node2D:
 	return props
 
 
-func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool) -> void:
-	var spr := _make_sprite(tile_id, gx, gy, flip, Vector2.ZERO)
+func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> void:
+	var spr := _make_sprite(tile_id, gx, gy, flip, extra)
 	if spr == null:
 		return
-	_mount_sorted(parent, spr, gx, gy, Vector2.ZERO)
+	spr.add_to_group("wall")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	spr.set_meta("flip", flip)
+	_mount_sorted(parent, spr, gx, gy, extra)
 	if solid:
 		_add_blocker(gx, gy, tile_id)
 
@@ -579,11 +898,15 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.centered = true
 	sprite.flip_h = flip
 	_apply_footprint_offset(sprite, tex)
-	sprite.y_sort_enabled = true
+	sprite.y_sort_enabled = false
 	sprite.z_as_relative = true
 	sprite.z_index = 0
+	sprite.modulate = Color.WHITE
+	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		sprite.scale = Vector2(1.16, 1.16)
+		## Native 64×80 on the 64×32 diamond. Overscale made neighboring
+		## pillars miss their joints and read as folded-paper steps.
+		sprite.scale = Vector2(1.0, 1.0)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
@@ -725,8 +1048,8 @@ func _scatter_outburst_extras() -> int:
 	## Full GDD extra set — every piece, not a cap of 5. No extra stools.
 	var props := _props()
 	var cells: Array[Vector2i] = [
-		Vector2i(3, 6), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 7),
-		Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(2, 6),
+		Vector2i(4, 5), Vector2i(5, 5), Vector2i(6, 5), Vector2i(4, 6),
+		Vector2i(7, 5), Vector2i(5, 6), Vector2i(7, 6), Vector2i(6, 7),
 	]
 	var spawned := 0
 	for i in EXTRA_OUTBURST.size():
@@ -748,37 +1071,57 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Waiter A: counter right → booth A (left) aisle → counter.
-	## Empty floor diamonds only. No cut through a booth/stool/plant cell.
-	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(9, SERVICE_Y))
-	waiter_a.facing = "sw"
-	waiter_a.move_speed = 42.0
-	waiter_a.set_patrol(_patrol_world([
-		Vector2i(9, SERVICE_Y), Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y),
-		Vector2i(DOOR_X, 5), Vector2i(5, 5), Vector2i(5, 6), Vector2i(5, 7),
-		Vector2i(5, 6), Vector2i(5, 5), Vector2i(DOOR_X, 5), Vector2i(7, SERVICE_Y), Vector2i(8, SERVICE_Y),
-	]))
-	## Waiter B: counter left → booth B (right) aisle → counter.
-	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(3, SERVICE_Y))
-	waiter_b.facing = "se"
-	waiter_b.move_speed = 42.0
-	waiter_b.set_patrol(_patrol_world([
-		Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y), Vector2i(5, SERVICE_Y),
-		Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 6), Vector2i(7, 6), Vector2i(8, 6),
-		Vector2i(7, 6), Vector2i(DOOR_X, 6), Vector2i(DOOR_X, 5), Vector2i(5, SERVICE_Y), Vector2i(4, SERVICE_Y), Vector2i(3, SERVICE_Y),
-	]))
-	## Manager: idle at counter center. No roam.
-	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(DOOR_X, SERVICE_Y))
+	## Bartender: waiter Pass2 sheet, short walk behind the top-left L-bar only.
+	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, 0))
+	bartender.facing = "se"
+	bartender.set_meta("waiter_role", "bartender")
+	bartender.waiter_role = "bartender"
+	bartender.set_station_loop(
+		world.to_global(_cell_world(2, 0)),
+		_patrol_world([Vector2i(2, 0), Vector2i(3, 0)]),
+		26.0,
+		_patrol_world([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(2, 2)])
+	)
+	bartender.label.text = "Bartender"
+	bartender.force_opaque()
+	## Register attendant: same waiter sheet, short walk behind the register only.
+	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0))
+	cashier.facing = "se"
+	cashier.set_meta("waiter_role", "register")
+	cashier.waiter_role = "register"
+	cashier.set_station_loop(
+		world.to_global(_cell_world(REGISTER_X, 0)),
+		_patrol_world([Vector2i(REGISTER_X, 0), Vector2i(4, 0)]),
+		24.0,
+		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(6, 1), Vector2i(REGISTER_X, 2)])
+	)
+	cashier.label.text = "Register"
+	cashier.force_opaque()
+	## Manager stays idle at the hatch. No floor roam.
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(8, 2))
 	manager.max_interactions = 3
 	manager.facing = "se"
-	manager.move_speed = 0.0
-	manager.set_patrol([])
+	manager.set_station()
+	manager.force_opaque()
+	## Kitchen worker behind the register-right L (waiter sheet, not a floor waiter).
+	var cook := _add_npc(GameNPC.Kind.PATRON, _cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y))
+	cook.facing = "se"
+	cook.set_meta("waiter_role", "kitchen")
+	cook.waiter_role = "kitchen"
+	cook.set_station_loop(
+		world.to_global(_cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y)),
+		_patrol_world([Vector2i(KITCHEN_WORKER.x, KITCHEN_WORKER.y), Vector2i(9, 0)]),
+		18.0,
+		_patrol_world([Vector2i(8, 1), Vector2i(9, 1)])
+	)
+	cook.label.text = "Kitchen"
+	cook.force_opaque()
 
-	_spawn_loot(_cell_world(3, 5), 15, "Fries")
-	_spawn_loot(_cell_world(3, 7), 25, "Drink")
-	_spawn_loot(_cell_world(8, 5), 40, "Tip Jar")
+	_spawn_table_loot(1, 4, 15, "Fries")
+	_spawn_table_loot(1, 8, 25, "Drink")
+	_spawn_table_loot(10, 4, 40, "Tip Jar")
 
-	player.global_position = world.to_global(_cell_world(DOOR_X, 8))
+	player.global_position = world.to_global(_cell_world(DOOR_X, 7))
 	_props().move_child(player, -1)
 	_strip_deferred_cast()
 
@@ -789,6 +1132,41 @@ func _patrol_world(cells: Array) -> Array[Vector2]:
 		var c: Vector2i = cell
 		points.append(world.to_global(_cell_world(c.x, c.y)))
 	return points
+
+
+func _table_root_at(gx: int, gy: int) -> Node2D:
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if int(spr.get_meta("gx", -99)) != gx or int(spr.get_meta("gy", -99)) != gy:
+			continue
+		if not str(spr.get_meta("tile_id", "")).begins_with("table"):
+			continue
+		return spr.get_parent() as Node2D
+	return null
+
+
+func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String) -> void:
+	var scene := preload("res://scenes/loot_item.tscn")
+	var item: LootItem = scene.instantiate()
+	item.value = value
+	item.item_name = item_name
+	item.set_meta("on_table", true)
+	var table := _table_root_at(gx, gy)
+	var parent := table if table else _props()
+	parent.add_child(item)
+	item.input_pickable = true
+	if table:
+		## Table root sorts at the south tip. Sit on the tabletop, draw above the sprite.
+		item.position = Vector2(0.0, -22.0)
+		item.z_index = 1
+		item.y_sort_enabled = false
+	else:
+		item.position = _cell_world(gx, gy) + Vector2(0.0, -6.0)
+		item.z_index = 1
+	if item.has_method("_seat_visual"):
+		item._seat_visual()
 
 
 func _cell_world(gx: int, gy: int) -> Vector2:
@@ -806,4 +1184,5 @@ func _add_npc(kind: GameNPC.Kind, local_pos: Vector2) -> GameNPC:
 	npc.z_index = 0
 	npc.add_to_group("npc")
 	_props().add_child(npc)
+	npc.force_opaque()
 	return npc

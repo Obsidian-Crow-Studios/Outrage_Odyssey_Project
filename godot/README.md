@@ -8,7 +8,7 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 2. Press **F5** → main menu
 3. **Start — Diner** → Episode 1
 
-Jada uses Pass 2 SpriteFrames from `assets/jada/pass2/` (idle 4-dir + walk SE/SW/NE/NW). Walking cycles frames on screen. Shippable cast is **Jada + 2 waiters + manager**. Waiters patrol aisles; manager idles at the counter. Rival / thief / security are not spawned. Camera frames the whole diner so booths, counter, and floor read.
+Jada uses Pass 2 SpriteFrames from `assets/jada/pass2/` (idle 4-dir + walk SE/SW/NE/NW). Walking cycles frames on screen. Shippable cast is **Jada + 2 waiters + manager**. One waiter patrols the aisles; the other stands at the register. Manager idles at the counter. Rival / thief / security are not spawned. Venue camera stays locked on the diner (no inverted pan).
 
 Outburst (Heat 100) swaps the full intact→broken set from `assets/tiles/diner/` (and `assets/props/`) plus all 8 extra smash silhouettes. Waiter/manager load `assets/npc/` Pass2 frames (`waiter_walk_*_f0.png`); no `assets/npcs/` blob fallback for that cast.
 
