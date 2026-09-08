@@ -91,20 +91,21 @@ static func load_jada_smash(dir: String) -> Array[Texture2D]:
 
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
 	## Prefer `jada_walk_{dir}_f0` (8-dir). Do not mix in the old 4-dir walk_se_00 cycle.
+	## (jada_walk_*_00 aliases to walk_*_00 via load_jada, which would blend sheets.)
 	var preferred: Array[String] = [
 		"jada_walk_%s_f0.png" % dir,
 		"jada_walk_%s_f1.png" % dir,
 		"jada_walk_%s_f2.png" % dir,
 		"jada_walk_%s_f3.png" % dir,
-		"jada_walk_%s_00.png" % dir,
-		"jada_walk_%s_01.png" % dir,
-		"jada_walk_%s_02.png" % dir,
-		"jada_walk_%s_03.png" % dir,
 	]
 	var loaded := _dedupe(preferred, true)
 	if not loaded.is_empty():
 		return loaded
 	var files: Array[String] = [
+		"jada_walk_%s_00.png" % dir,
+		"jada_walk_%s_01.png" % dir,
+		"jada_walk_%s_02.png" % dir,
+		"jada_walk_%s_03.png" % dir,
 		"walk_%s_f0.png" % dir,
 		"walk_%s_f1.png" % dir,
 		"walk_%s_f2.png" % dir,
