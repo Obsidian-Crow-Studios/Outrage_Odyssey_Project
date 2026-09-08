@@ -46,6 +46,7 @@ BGM loops: `assets/music/bgm_*.wav` â€” title + diner play on F5; `play_venue(1â
 |--------|--------|
 | Move | **WASD** or arrows, or **click** ground |
 | Interact / steal | **E** / **Space**, or **click** NPC / loot |
+| Smash furniture | **F** / **J** (Heat or Outburst, near a prop) |
 | Dialogue | Click a choice button |
 
 ## What's ported

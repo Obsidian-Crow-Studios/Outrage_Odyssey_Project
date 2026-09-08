@@ -29,13 +29,14 @@ func run(host: LevelBase) -> void:
 
 	var player := level.player
 	var frames := player.sprite.sprite_frames
-	for anim in ["idle_se", "walk_se", "walk_ne", "walk_nw", "walk_sw"]:
+	for anim in ["idle_se", "idle_n", "walk_se", "walk_ne", "walk_nw", "walk_sw", "walk_e", "smash_se"]:
 		if frames and frames.has_animation(anim):
 			report["jada_anims"][anim] = frames.get_frame_count(anim)
 
 	report["audio"] = await _audio_report()
 	report["cast"] = _cast_report()
 	report["layout"] = _layout_report()
+	report["smash"] = _smash_hook_report()
 
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
@@ -116,6 +117,10 @@ func run(host: LevelBase) -> void:
 			level._collect(n as LootItem)
 			break
 
+	report["smash_live"] = await _smash_probe()
+	await _shot("06b_jada_smash")
+	report["shots"].append("06b_jada_smash")
+
 	level.heat = HeatTier.MAX
 	await get_tree().create_timer(0.65).timeout
 	await _shot("07_outburst")
@@ -186,6 +191,7 @@ func _cast_report() -> Dictionary:
 	var rival_n := 0
 	var security_n := 0
 	var thief_n := get_tree().get_nodes_in_group("thief").size()
+	var lawyer_n := get_tree().get_nodes_in_group("powerup").size()
 	var waiter_from_npc_dir := true
 	var max_npc_tex_h := 0
 	var npc_scales: Array = []
@@ -222,7 +228,8 @@ func _cast_report() -> Dictionary:
 		"rivals": rival_n,
 		"security": security_n,
 		"thieves": thief_n,
-		"shippable_cast": waiter_n == 2 and manager_n == 1 and rival_n == 0 and security_n == 0 and thief_n == 0,
+		"lawyers": lawyer_n,
+		"shippable_cast": waiter_n == 2 and manager_n == 1 and rival_n == 0 and security_n == 0 and thief_n == 0 and lawyer_n == 0,
 		"waiter_from_npc_dir": waiter_from_npc_dir,
 		"named_waiter_se": ResourceLoader.exists("res://assets/npc/waiter_idle_se.png"),
 		"named_waiter_walk_f0": ResourceLoader.exists("res://assets/npc/waiter_walk_se_f0.png"),
@@ -287,7 +294,10 @@ func _layout_report() -> Dictionary:
 		"fp_booths": fp_booths,
 		"fp_counters": fp_counters,
 		"fp_plants": fp_plants,
-		"diamonds": fp_stools >= 4 and fp_booths >= 4 and fp_counters >= 4 and fp_plants >= 2,
+		"diamonds": fp_stools == 2 and fp_booths >= 4 and fp_counters >= 4 and fp_plants >= 2,
+		"floor_w": 12,
+		"floor_h": 10,
+		"two_bar_stools": stools == 2,
 	}
 
 
@@ -305,10 +315,10 @@ func _collision_probe() -> Dictionary:
 			(n as GameNPC).is_frozen = true
 	var probes: Array = []
 	var specs: Array = [
-		{"id": "stool", "gx": 3, "start": Vector2i(3, 3)},
-		{"id": "plant", "gx": 1, "start": Vector2i(2, 3)},
-		{"id": "booth_double_se", "gx": 1, "start": Vector2i(4, 4)},
-		{"id": "counter_se", "gx": 6, "start": Vector2i(6, 3)},
+		{"id": "stool", "gx": 3, "start": Vector2i(3, 4)},
+		{"id": "plant", "gx": 2, "start": Vector2i(3, 4)},
+		{"id": "booth_double_se", "gx": 2, "start": Vector2i(5, 5)},
+		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 4)},
 	]
 	for spec in specs:
 		var want := str(spec["id"])
@@ -352,7 +362,7 @@ func _collision_probe() -> Dictionary:
 			"start_cell": var_to_str(start_cell),
 		})
 	if diner.has_method("_cell_world"):
-		level.player.global_position = diner.world.to_global(diner.call("_cell_world", 5, 6))
+		level.player.global_position = diner.world.to_global(diner.call("_cell_world", 6, 8))
 	level.player.move_target = Vector2.INF
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
@@ -377,6 +387,51 @@ func _collision_probe() -> Dictionary:
 	}
 
 
+func _smash_hook_report() -> Dictionary:
+	var player := level.player
+	var has_try := player != null and player.has_method("try_smash")
+	var frames := player.sprite.sprite_frames if player else null
+	var smash_anims: Array = []
+	if frames:
+		for dir in IsoFrames.SMASH_DIRS_8:
+			var name := "smash_%s" % dir
+			if frames.has_animation(name):
+				smash_anims.append({"dir": dir, "frames": frames.get_frame_count(name)})
+	return {
+		"hook_present": has_try and smash_anims.size() == 8,
+		"try_smash": has_try,
+		"smash_anims": smash_anims,
+		"input_mapped": InputMap.has_action("smash"),
+		"actions_dir": ResourceLoader.exists("res://assets/jada/actions/jada_smash_se_00.png"),
+		"pass2_smash": ResourceLoader.exists("res://assets/jada/pass2/jada_smash_se_00.png"),
+		"jada_idle_n": ResourceLoader.exists("res://assets/jada/pass2/jada_idle_n.png"),
+		"jada_walk_se_f0": ResourceLoader.exists("res://assets/jada/pass2/jada_walk_se_f0.png"),
+		"diner_chair_tipped": ResourceLoader.exists("res://assets/tiles/diner/diner_chair_tipped.png") or ResourceLoader.exists("res://assets/props/diner_chair_tipped.png"),
+	}
+
+
+func _smash_probe() -> Dictionary:
+	var diner := level
+	level.heat = maxf(level.heat, 35.0)
+	var chair: Sprite2D = null
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D and str((n as Sprite2D).get_meta("tile_id", "")) == "chair_se":
+			chair = n as Sprite2D
+			break
+	if chair == null or not diner.has_method("_cell_world"):
+		return {"broke": false, "reason": "no_chair"}
+	level.player.global_position = chair.global_position + Vector2(0, 28)
+	await get_tree().physics_frame
+	diner.call("_try_player_smash")
+	await get_tree().create_timer(0.72).timeout
+	var broke := chair != null and bool(chair.get_meta("swapped", false))
+	return {
+		"broke": broke,
+		"tile_after": str(chair.get_meta("tile_id", "")) if chair else "",
+		"player_smashing": level.player.is_smashing,
+	}
+
+
 func _outburst_report() -> Dictionary:
 	var swapped := 0
 	var extras := 0
@@ -389,12 +444,28 @@ func _outburst_report() -> Dictionary:
 			if bool(spr.get_meta("outburst_extra", false)):
 				extras += 1
 				extra_ids.append(str(spr.get_meta("tile_id", "")))
+	var debris_ok := true
+	var debris_scales: Array = []
+	for n in get_tree().get_nodes_in_group("prop"):
+		if n is Sprite2D:
+			var spr := n as Sprite2D
+			var id := str(spr.get_meta("tile_id", ""))
+			if id in ["plate_spill", "cup_spill", "menu_flat", "trash", "glass_shatter"]:
+				var vis := 0.0
+				if spr.texture:
+					vis = float(spr.texture.get_width()) * spr.scale.x
+				debris_scales.append({"id": id, "scale": spr.scale.x, "vis_w": vis})
+				if vis > 36.0:
+					debris_ok = false
 	return {
 		"swapped_1to1": swapped,
 		"extras": extras,
 		"extra_ids": extra_ids,
-		"full_extras": extras >= 8,
+		"full_extras": extras >= 7,
 		"has_swaps": swapped >= 6,
+		"no_extra_stool": not extra_ids.has("stool_snapped") and not extra_ids.has("stool"),
+		"debris_ok": debris_ok,
+		"debris_scales": debris_scales,
 	}
 
 
@@ -404,9 +475,13 @@ func _gate(report: Dictionary) -> Dictionary:
 	var collision: Dictionary = report.get("collision", {})
 	var outburst: Dictionary = report.get("outburst", {})
 	var layout: Dictionary = report.get("layout", {})
+	var smash: Dictionary = report.get("smash", {})
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) >= 4 and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
-	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false))
+	var smash_live: Dictionary = report.get("smash_live", {})
+	var cast_after: Dictionary = report.get("cast_after", {})
+	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0
+	var loop_ok := bool(report.get("is_live", false)) and bool(report.get("is_in_outburst", false)) and bool(outburst.get("full_extras", false)) and bool(outburst.get("has_swaps", false)) and bool(report.get("rec_dot", false)) and bool(smash.get("hook_present", false)) and bool(smash_live.get("broke", false)) and bool(outburst.get("debris_ok", false)) and bool(outburst.get("no_extra_stool", false)) and after_clean
 	return {
 		"art_sound": art,
 		"layout_collision": layout_ok,

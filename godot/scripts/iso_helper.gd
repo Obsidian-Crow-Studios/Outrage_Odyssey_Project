@@ -5,17 +5,47 @@ extends RefCounted
 ## Do not flatten facing back to Pass 1 cardinals (S/E/W/N).
 const TILE_W := 64
 const TILE_H := 32
+## Pass 2 lock used 4-dir. Art 8-dir (N/NE/E/SE/S/SW/W/NW) is preferred when files exist.
 const FACINGS := ["sw", "se", "ne", "nw"]
+const FACINGS_8 := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 
 static func facing_from_vector(dir: Vector2) -> String:
 	if dir == Vector2.ZERO:
 		return "se"
+	## Screen-space 8-way. Diagonals are the iso axes (SE/SW/NE/NW);
+	## near-equal components are N/E/S/W. Missing 8-dir sheets fall back in anim play.
 	var se_nw := dir.x + dir.y
 	var sw_ne := dir.y - dir.x
-	if absf(se_nw) >= absf(sw_ne):
+	var aa := absf(se_nw)
+	var bb := absf(sw_ne)
+	if absf(aa - bb) <= maxf(aa, bb) * 0.414:
+		if absf(dir.x) >= absf(dir.y):
+			return "e" if dir.x >= 0.0 else "w"
+		return "s" if dir.y >= 0.0 else "n"
+	if aa >= bb:
 		return "se" if se_nw >= 0.0 else "nw"
 	return "sw" if sw_ne >= 0.0 else "ne"
+
+
+static func anim_fallbacks(dir: String) -> PackedStringArray:
+	match dir:
+		"n":
+			return PackedStringArray(["n", "ne", "nw", "se"])
+		"e":
+			return PackedStringArray(["e", "se", "ne"])
+		"s":
+			return PackedStringArray(["s", "se", "sw"])
+		"w":
+			return PackedStringArray(["w", "sw", "nw"])
+		"ne":
+			return PackedStringArray(["ne", "n", "e", "se"])
+		"nw":
+			return PackedStringArray(["nw", "n", "w", "se"])
+		"sw":
+			return PackedStringArray(["sw", "s", "w", "se"])
+		_:
+			return PackedStringArray(["se", "s", "e"])
 
 
 static func grid_to_world(gx: int, gy: int) -> Vector2:
