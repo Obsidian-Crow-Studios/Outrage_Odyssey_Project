@@ -419,19 +419,25 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
+	## wall_se / window_se / door_se occupy the RIGHT half of the diamond
+	## (SE edge, runs +gy = east/west columns). wall_sw occupies the LEFT
+	## half (SW edge, runs +gx = north/south rows). Using SE tiles on the
+	## south row made each segment a fin — folded-paper stagger.
 	_place_wall(props, "wall_corner_in", x0, y0, false, true)
 	_place_wall(props, "wall_corner_in", x1, y0, true, true)
 	for gx in range(x0 + 1, x1):
-		var id := "window_se" if gx in [3, 8] else "wall_se"
-		_place_wall(props, id, gx, y0, false, true)
+		if gx in [3, 8]:
+			_place_wall(props, "window_se", gx, y0, true, true)
+		else:
+			_place_wall(props, "wall_sw", gx, y0, false, true)
 	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_sw", x0, gy, false, true)
-		_place_wall(props, "wall_sw", x1, gy, true, true)
+		_place_wall(props, "wall_se", x0, gy, false, true)
+		_place_wall(props, "wall_se", x1, gy, false, true)
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
-			_place_wall(props, "door_se", gx2, y1, false, false)
+			_place_wall(props, "door_se", gx2, y1, true, false)
 		else:
-			_place_wall(props, "wall_se", gx2, y1, false, true)
+			_place_wall(props, "wall_sw", gx2, y1, false, true)
 	_place_wall(props, "wall_corner_out", x0, y1, false, true)
 	_place_wall(props, "wall_corner_out", x1, y1, true, true)
 
