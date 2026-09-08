@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxstealloot00"
-path="res://.godot/imported/sfx_steal_loot.wav-wavsfx_steal_loot.sample"
+uid="uid://d4mw2va0oyobn"
+path="res://.godot/imported/sfx_steal_loot.wav-78b402f57c893827063edbe6b750c678.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_steal_loot.wav"
+dest_files=["res://.godot/imported/sfx_steal_loot.wav-78b402f57c893827063edbe6b750c678.sample"]
 
 [params]
 

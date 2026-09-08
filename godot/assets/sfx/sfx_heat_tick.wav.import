@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxheattick000"
-path="res://.godot/imported/sfx_heat_tick.wav-wavsfx_heat_tick.sample"
+uid="uid://d4bhygiwcuubn"
+path="res://.godot/imported/sfx_heat_tick.wav-a495c0bd104ede21c76bd81cf0fd8b8d.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_heat_tick.wav"
+dest_files=["res://.godot/imported/sfx_heat_tick.wav-a495c0bd104ede21c76bd81cf0fd8b8d.sample"]
 
 [params]
 

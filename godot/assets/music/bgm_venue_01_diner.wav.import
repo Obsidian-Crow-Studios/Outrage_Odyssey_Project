@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wbgmvenue01dine"
-path="res://.godot/imported/bgm_venue_01_diner.wav-wavbgm_venue_01_diner.sample"
+uid="uid://coh58u1x6rqty"
+path="res://.godot/imported/bgm_venue_01_diner.wav-4da04f91048840db4cf1339effbe2642.sample"
 
 [deps]
 
 source_file="res://assets/music/bgm_venue_01_diner.wav"
+dest_files=["res://.godot/imported/bgm_venue_01_diner.wav-4da04f91048840db4cf1339effbe2642.sample"]
 
 [params]
 

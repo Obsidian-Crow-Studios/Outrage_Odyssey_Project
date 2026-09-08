@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxgoinglive00"
-path="res://.godot/imported/sfx_going_live.wav-wavsfx_going_live.sample"
+uid="uid://d4ar6840i58bn"
+path="res://.godot/imported/sfx_going_live.wav-986df142b6146c3cccb652a12d983df7.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_going_live.wav"
+dest_files=["res://.godot/imported/sfx_going_live.wav-986df142b6146c3cccb652a12d983df7.sample"]
 
 [params]
 

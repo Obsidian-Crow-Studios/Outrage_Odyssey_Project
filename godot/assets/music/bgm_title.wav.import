@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wbgmtitle000000"
-path="res://.godot/imported/bgm_title.wav-wavbgm_title.sample"
+uid="uid://cogbfl1x6f87l"
+path="res://.godot/imported/bgm_title.wav-02b753b7f6504e885e346847f356d2cc.sample"
 
 [deps]
 
 source_file="res://assets/music/bgm_title.wav"
+dest_files=["res://.godot/imported/bgm_title.wav-02b753b7f6504e885e346847f356d2cc.sample"]
 
 [params]
 

@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxlosebitende"
-path="res://.godot/imported/sfx_lose_bit_ended.wav-wavsfx_lose_bit_ended.sample"
+uid="uid://d4fshyywtohm1"
+path="res://.godot/imported/sfx_lose_bit_ended.wav-a338d40e35c7654af6971cad0c4b6feb.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_lose_bit_ended.wav"
+dest_files=["res://.godot/imported/sfx_lose_bit_ended.wav-a338d40e35c7654af6971cad0c4b6feb.sample"]
 
 [params]
 

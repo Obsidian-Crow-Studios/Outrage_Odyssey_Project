@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nwaiterwalkne00"
-path="res://.godot/imported/waiter_walk_ne.png-npcwaiter_walk_neiso.ctex"
+uid="uid://doyqfj4kqflh8"
+path="res://.godot/imported/waiter_walk_ne.png-9ba93801518b9d501d766f41b3d8e444.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/npc/waiter_walk_ne.png"
-dest_files=["res://.godot/imported/waiter_walk_ne.png-npcwaiter_walk_neiso.ctex"]
+dest_files=["res://.godot/imported/waiter_walk_ne.png-9ba93801518b9d501d766f41b3d8e444.ctex"]
 
 [params]
 

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nwaiteridlesw00"
-path="res://.godot/imported/waiter_idle_sw.png-npcwaiter_idle_swiso.ctex"
+uid="uid://doyqe47kkk4h8"
+path="res://.godot/imported/waiter_idle_sw.png-0bc57fd7d3816406d5deb479cb830b36.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/npc/waiter_idle_sw.png"
-dest_files=["res://.godot/imported/waiter_idle_sw.png-npcwaiter_idle_swiso.ctex"]
+dest_files=["res://.godot/imported/waiter_idle_sw.png-0bc57fd7d3816406d5deb479cb830b36.ctex"]
 
 [params]
 

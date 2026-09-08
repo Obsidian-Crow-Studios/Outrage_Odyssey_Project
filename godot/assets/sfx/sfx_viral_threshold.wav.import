@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxviralthresh"
-path="res://.godot/imported/sfx_viral_threshold.wav-wavsfx_viral_threshold.sample"
+uid="uid://bqutdywudcd"
+path="res://.godot/imported/sfx_viral_threshold.wav-094a8b4e03d09be35cc859d9f380bf6b.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_viral_threshold.wav"
+dest_files=["res://.godot/imported/sfx_viral_threshold.wav-094a8b4e03d09be35cc859d9f380bf6b.sample"]
 
 [params]
 

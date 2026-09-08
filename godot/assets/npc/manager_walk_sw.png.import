@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nmanagerwalksw0"
-path="res://.godot/imported/manager_walk_sw.png-npcmanager_walk_swiso.ctex"
+uid="uid://dxcdxenfg403j"
+path="res://.godot/imported/manager_walk_sw.png-c6ea7aa68f51103d1516f41e75749897.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/npc/manager_walk_sw.png"
-dest_files=["res://.godot/imported/manager_walk_sw.png-npcmanager_walk_swiso.ctex"]
+dest_files=["res://.godot/imported/manager_walk_sw.png-c6ea7aa68f51103d1516f41e75749897.ctex"]
 
 [params]
 

@@ -429,7 +429,7 @@ func _spawn_cast() -> void:
 		Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
 	]))
 	## Door-aisle patrol (gx=DOOR_X).
-	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(DOOR_X, 6))
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(DOOR_X, 5))
 	waiter_b.facing = "nw"
 	waiter_b.set_patrol(_patrol_world([
 		Vector2i(DOOR_X, 6), Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 4), Vector2i(DOOR_X, SERVICE_Y),
@@ -447,7 +447,7 @@ func _spawn_cast() -> void:
 	_spawn_loot(_cell_world(2, 6), 25, "Drink")
 	_spawn_loot(_cell_world(7, 4), 40, "Tip Jar")
 
-	player.global_position = world.to_global(_cell_world(DOOR_X, FLOOR_H - 1))
+	player.global_position = world.to_global(_cell_world(DOOR_X, 6))
 
 
 func _patrol_world(cells: Array) -> Array[Vector2]:

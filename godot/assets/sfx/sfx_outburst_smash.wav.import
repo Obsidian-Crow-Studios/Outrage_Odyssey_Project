@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxoutburstsma"
-path="res://.godot/imported/sfx_outburst_smash.wav-wavsfx_outburst_smash.sample"
+uid="uid://d4iyiwj6s4mvw"
+path="res://.godot/imported/sfx_outburst_smash.wav-0a266bb21d0e49a18c15bb02bf82e17f.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_outburst_smash.wav"
+dest_files=["res://.godot/imported/sfx_outburst_smash.wav-0a266bb21d0e49a18c15bb02bf82e17f.sample"]
 
 [params]
 

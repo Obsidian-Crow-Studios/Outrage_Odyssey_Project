@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nmanageridlesw0"
-path="res://.godot/imported/manager_idle_sw.png-npcmanager_idle_swiso.ctex"
+uid="uid://dxcdxd8igx03j"
+path="res://.godot/imported/manager_idle_sw.png-2066abefd05d2794f195959971ea3c4b.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/npc/manager_idle_sw.png"
-dest_files=["res://.godot/imported/manager_idle_sw.png-npcmanager_idle_swiso.ctex"]
+dest_files=["res://.godot/imported/manager_idle_sw.png-2066abefd05d2794f195959971ea3c4b.ctex"]
 
 [params]
 

@@ -2,12 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://wsfxinteractsli"
-path="res://.godot/imported/sfx_interact_slight.wav-wavsfx_interact_slight.sample"
+uid="uid://d4cri0goc4mu5"
+path="res://.godot/imported/sfx_interact_slight.wav-60ed72e63958232c6e046d433d36e5b7.sample"
 
 [deps]
 
 source_file="res://assets/sfx/sfx_interact_slight.wav"
+dest_files=["res://.godot/imported/sfx_interact_slight.wav-60ed72e63958232c6e046d433d36e5b7.sample"]
 
 [params]
 
