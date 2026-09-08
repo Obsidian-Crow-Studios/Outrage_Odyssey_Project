@@ -426,23 +426,24 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Waiter A: counter right → left booth aisle → counter. Slow, diamond snaps.
+	## Waiter A: counter right → booth A (left) aisle → counter.
+	## Axis-aligned empty diamonds only — no diagonal cuts through furniture.
 	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
 	waiter_a.facing = "sw"
 	waiter_a.move_speed = 42.0
 	waiter_a.set_patrol(_patrol_world([
-		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y),
-		Vector2i(DOOR_X, 4), Vector2i(4, 5), Vector2i(4, 6),
-		Vector2i(4, 5), Vector2i(DOOR_X, 4), Vector2i(7, SERVICE_Y),
+		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y), Vector2i(6, SERVICE_Y),
+		Vector2i(DOOR_X, 4), Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6),
+		Vector2i(4, 5), Vector2i(4, 4), Vector2i(DOOR_X, 4), Vector2i(6, SERVICE_Y), Vector2i(7, SERVICE_Y),
 	]))
-	## Waiter B: counter left → right booth / door aisle → counter.
+	## Waiter B: counter left → booth B (right) aisle → counter.
 	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, SERVICE_Y))
 	waiter_b.facing = "se"
 	waiter_b.move_speed = 42.0
 	waiter_b.set_patrol(_patrol_world([
-		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y),
-		Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 6),
-		Vector2i(DOOR_X, 5), Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
+		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y),
+		Vector2i(DOOR_X, 4), Vector2i(DOOR_X, 5), Vector2i(6, 5), Vector2i(7, 5),
+		Vector2i(6, 5), Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 4), Vector2i(4, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
 	]))
 	## Manager: idle at counter center. No roam.
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(DOOR_X, SERVICE_Y))

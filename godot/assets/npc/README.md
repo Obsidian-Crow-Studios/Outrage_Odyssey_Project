@@ -11,6 +11,7 @@ manager_idle_{se,sw,ne,nw}.png
 ```
 
 `IsoFrames` loads those names from `res://assets/npc/` only for waiter/manager.
-**Do not** fall back to `assets/npcs/` blobs for the shippable cast.
+**Do not** fall back to `assets/npcs/` blobs for the shippable cast. Placeholder
+`waiter.png` / `manager.png` blobs are removed from `assets/npcs/`.
 
 Rival / thief / security frames stay deferred (may still use `assets/npcs/` placeholders).

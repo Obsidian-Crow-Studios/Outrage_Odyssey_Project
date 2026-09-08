@@ -81,8 +81,8 @@ static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Tex
 		"%s_%s_%s_2.png" % [role, pose, dir],
 		"%s_%s_%s_3.png" % [role, pose, dir],
 	]
-	# Deferred roles may still use assets/npcs/{role}.png blobs. Shippable
-	# waiter/manager must resolve named frames under assets/npc/ only.
+	# Waiter/manager: named Pass2 frames under assets/npc/ only. Never
+	# assets/npcs/{role}.png blobs (those stay for deferred rival/thief/security).
 	if role not in SHIP_ROLES:
 		files.append("%s.png" % role)
 	var loaded := _dedupe(files, false, role)
@@ -238,15 +238,22 @@ static func _dedupe(files: Array[String], jada: bool, role: String = "") -> Arra
 
 
 static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
+	## Shippable Ep1 waiter/manager never search assets/npcs/, even if a
+	## placeholder waiter.png / manager.png blob is still in the tree.
+	if role in SHIP_ROLES:
+		for folder in NPC_DIRS:
+			var tex := load_path(str(folder) + filename)
+			if tex:
+				return fit_to_jada_height(tex)
+		return null
 	for folder in NPC_DIRS:
 		var tex := load_path(str(folder) + filename)
 		if tex:
 			return fit_to_jada_height(tex)
-	if role not in SHIP_ROLES:
-		for folder in NPC_BLOB_DIRS:
-			var tex := load_path(str(folder) + filename)
-			if tex:
-				return fit_to_jada_height(tex)
+	for folder in NPC_BLOB_DIRS:
+		var tex := load_path(str(folder) + filename)
+		if tex:
+			return fit_to_jada_height(tex)
 	return null
 
 
