@@ -350,34 +350,64 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_fill() -> void:
-	## Green face backing so leftover seams never read as the dark void.
+	## Continuous face ribbons so per-tile wall slices cannot leak the void.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
+	var rise := Vector2(0.0, -56.0)
+	var north: Array[Vector2] = []
 	for gx in FLOOR_W:
-		_add_wall_face(fill, gx, 0, "se")
-		if gx != DOOR_X:
-			_add_wall_face(fill, gx, FLOOR_H - 1, "se")
+		var c := _cell_world(gx, 0)
+		if gx == 0:
+			north.append(c + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		north.append(c + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, north, rise)
+	var south_a: Array[Vector2] = []
+	for gx in range(0, DOOR_X):
+		var c2 := _cell_world(gx, FLOOR_H - 1)
+		if gx == 0:
+			south_a.append(c2 + Vector2(0.0, IsoHelper.TILE_H * 0.5))
+		south_a.append(c2 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, south_a, rise)
+	var south_b: Array[Vector2] = []
+	for gx2 in range(DOOR_X + 1, FLOOR_W):
+		var c2b := _cell_world(gx2, FLOOR_H - 1)
+		if gx2 == DOOR_X + 1:
+			south_b.append(c2b + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
+		south_b.append(c2b + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, south_b, rise)
+	var west: Array[Vector2] = []
 	for gy in FLOOR_H:
-		_add_wall_face(fill, 0, gy, "sw")
-		_add_wall_face(fill, FLOOR_W - 1, gy, "sw")
+		var c3 := _cell_world(0, gy)
+		if gy == 0:
+			west.append(c3 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		west.append(c3 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, west, rise)
+	var east: Array[Vector2] = []
+	for gy2 in FLOOR_H:
+		var c4 := _cell_world(FLOOR_W - 1, gy2)
+		if gy2 == 0:
+			east.append(c4 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
+		east.append(c4 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
+	_add_wall_ribbon(fill, east, rise)
 
 
-func _add_wall_face(fill: Node2D, gx: int, gy: int, axis: String) -> void:
+func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
+	if bottoms.size() < 2:
+		return
 	var poly := Polygon2D.new()
 	poly.color = Color(0.22, 0.46, 0.31, 1.0)
-	var n := Vector2(0.0, -IsoHelper.TILE_H * 0.5)
-	var e := Vector2(IsoHelper.TILE_W * 0.5, 0.0)
-	var w := Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
-	var rise := Vector2(0.0, -52.0)
-	if axis == "se":
-		poly.polygon = PackedVector2Array([n + rise, e + rise, e + Vector2(2, 1), n + Vector2(-2, 1)])
-	else:
-		poly.polygon = PackedVector2Array([n + rise, w + rise, w + Vector2(-2, 1), n + Vector2(2, 1)])
-	poly.position = _cell_world(gx, gy)
+	var pts: PackedVector2Array = PackedVector2Array()
+	for p in bottoms:
+		pts.append(p + rise)
+	var i := bottoms.size() - 1
+	while i >= 0:
+		pts.append(bottoms[i])
+		i -= 1
+	poly.polygon = pts
 	fill.add_child(poly)
 
 
@@ -480,7 +510,7 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	if DEBRIS_SCALE.has(tile_id):
 		sprite.scale = Vector2(DEBRIS_SCALE[tile_id], DEBRIS_SCALE[tile_id])
 	elif WALL_IDS.has(tile_id):
-		sprite.scale = Vector2(1.08, 1.08)
+		sprite.scale = Vector2(1.16, 1.16)
 	return sprite
 
 
