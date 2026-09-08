@@ -262,9 +262,10 @@ func _collision_probe() -> Dictionary:
 				break
 	if target == null:
 		return {"ok": false, "reason": "no stool/chair"}
-	## Stand in the door/service aisle, then walk straight into the prop.
+	## Stand on the service aisle in front of that prop — not the manager's tile.
+	var gx := int(target.get_meta("gx", 3))
 	if diner.has_method("_cell_world"):
-		player.global_position = diner.world.to_global(diner.call("_cell_world", 5, 3))
+		player.global_position = diner.world.to_global(diner.call("_cell_world", gx, 3))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var start := player.global_position

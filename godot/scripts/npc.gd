@@ -42,6 +42,7 @@ func _ready() -> void:
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.sprite_frames = _build_frames()
+	_fit_to_jada_height()
 	_play_idle()
 	match kind:
 		Kind.WAITER:
@@ -100,8 +101,21 @@ func face_vector(dir: Vector2) -> void:
 	_play_locomotion(dir.length() > 4.0)
 
 
-func _play_idle() -> void:
-	_play_locomotion(false)
+func _fit_to_jada_height() -> void:
+	## Pass2 Art frames are uncropped (waiter ~64×180, manager ~180×294).
+	## Fit visual height to Jada's 48×64 so the diner stays readable.
+	if sprite.sprite_frames == null or not sprite.sprite_frames.has_animation("idle_se"):
+		return
+	if sprite.sprite_frames.get_frame_count("idle_se") < 1:
+		return
+	var tex := sprite.sprite_frames.get_frame_texture("idle_se", 0)
+	if tex == null:
+		return
+	var h := float(tex.get_height())
+	if h <= 72.0:
+		return
+	var s := 64.0 / h
+	sprite.scale = Vector2(s, s)
 
 
 func _has_anim(name: String) -> bool:
