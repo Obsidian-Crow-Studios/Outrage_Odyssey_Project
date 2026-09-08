@@ -25,5 +25,9 @@ func _ready() -> void:
 	if ResourceLoader.exists(path):
 		sprite.texture = load(path) as Texture2D
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sprite.offset = Vector2(0, -12)
-		sprite.scale = Vector2(0.45, 0.45)
+		if bool(get_meta("on_table", false)):
+			sprite.offset = Vector2(0, -20)
+			sprite.scale = Vector2(0.38, 0.38)
+		else:
+			sprite.offset = Vector2(0, -12)
+			sprite.scale = Vector2(0.45, 0.45)

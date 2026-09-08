@@ -50,7 +50,7 @@ func run(host: LevelBase) -> void:
 			var npc := n as GameNPC
 			if npc.kind == GameNPC.Kind.WAITER:
 				var role := str(npc.get_meta("waiter_role", ""))
-				if waiter == null or role == "patrol":
+				if waiter == null or role == "bartender":
 					waiter = npc
 					waiter_start = npc.global_position
 			elif npc.kind == GameNPC.Kind.MANAGER:
@@ -311,20 +311,28 @@ func _layout_report() -> Dictionary:
 
 
 func _waiter_roles() -> Dictionary:
-	var patrol_n := 0
+	var bartender_n := 0
 	var register_n := 0
+	var roam_n := 0
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.WAITER:
 			var npc := n as GameNPC
 			var role := str(npc.get_meta("waiter_role", ""))
-			if role == "register" or npc.patrol_points.is_empty():
-				register_n += 1
-			else:
-				patrol_n += 1
+			if role == "":
+				role = npc.waiter_role
+			match role:
+				"bartender":
+					bartender_n += 1
+				"register":
+					register_n += 1
+				_:
+					roam_n += 1
 	return {
-		"patrol": patrol_n,
+		"bartender": bartender_n,
 		"register": register_n,
-		"split": patrol_n == 1 and register_n == 1,
+		"roam": roam_n,
+		"split": bartender_n == 1 and register_n == 1 and roam_n == 0,
+		"patrol": bartender_n,
 	}
 
 
@@ -417,8 +425,8 @@ func _collision_probe() -> Dictionary:
 	var probes: Array = []
 	var specs: Array = [
 		{"id": "stool", "gx": 1, "start": Vector2i(3, 3)},
-		{"id": "plant", "gx": 1, "start": Vector2i(3, 6)},
-		{"id": "booth_double_se", "gx": 1, "start": Vector2i(3, 4)},
+		{"id": "plant", "gx": 0, "start": Vector2i(2, 6)},
+		{"id": "booth_double_se", "gx": 0, "start": Vector2i(2, 4)},
 		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 3)},
 	]
 	for spec in specs:

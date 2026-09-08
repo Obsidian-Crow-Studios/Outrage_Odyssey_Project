@@ -412,29 +412,32 @@ func _build_polygon_floor() -> void:
 func _place_enclosure() -> void:
 	_place_wall_fill()
 	var props := _props()
-	## Inner ring on the floor edge, plus an outer ring so joints cannot leak void.
-	_place_wall_ring(props, 0, FLOOR_W - 1, 0, FLOOR_H - 1)
+	## One outer ring only. A second diamond-offset ring reads as folded paper.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	_place_wall(props, "wall_corner_in", x0, y0, false, true)
-	_place_wall(props, "wall_corner_in", x1, y0, true, true)
+	## Nudges pull east/south faces onto one iso plane so the bottom-right
+	## corner is a continuous perimeter instead of a stepped zigzag.
+	var n_off := Vector2(0, -6)
+	var e_off := Vector2(16, 2)
+	var s_off := Vector2(-4, 10)
+	var w_off := Vector2(-16, 2)
+	_place_wall(props, "wall_corner_in", x0, y0, false, true, n_off + w_off)
+	_place_wall(props, "wall_corner_in", x1, y0, true, true, n_off + e_off)
 	for gx in range(x0 + 1, x1):
-		if gx in [3, 8]:
-			_place_wall(props, "window_se", gx, y0, false, true)
-		else:
-			_place_wall(props, "wall_se", gx, y0, false, true)
+		var id := "window_se" if gx in [3, 8] else "wall_se"
+		_place_wall(props, id, gx, y0, false, true, n_off)
 	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_sw", x0, gy, false, true)
-		_place_wall(props, "wall_sw", x1, gy, true, true)
+		_place_wall(props, "wall_sw", x0, gy, false, true, w_off)
+		_place_wall(props, "wall_sw", x1, gy, true, true, e_off)
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
-			_place_wall(props, "door_se", gx2, y1, false, false)
+			_place_wall(props, "door_se", gx2, y1, false, false, s_off)
 		else:
-			_place_wall(props, "wall_se", gx2, y1, false, true)
-	_place_wall(props, "wall_corner_out", x0, y1, false, true)
-	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+			_place_wall(props, "wall_se", gx2, y1, false, true, s_off)
+	_place_wall(props, "wall_corner_out", x0, y1, false, true, s_off + w_off)
+	_place_wall(props, "wall_corner_out", x1, y1, true, true, s_off + e_off)
 
 
 func _place_wall_fill() -> void:
@@ -500,23 +503,23 @@ func _place_stage() -> void:
 	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true)
 
 	## Booths / tables / chairs sit against the west and east walls.
-	_place_prop(props, "booth_double_se", 1, 4, false, true)
-	_place_prop(props, "table_condiments", 2, 4, false, true)
-	_place_prop(props, "chair_se", 3, 4, false, true)
-	_place_prop(props, "booth_single_se", 1, 8, false, true)
-	_place_prop(props, "table_empty", 2, 8, false, true)
-	_place_prop(props, "chair_se", 3, 8, false, true)
+	_place_prop(props, "booth_double_se", 0, 4, false, true)
+	_place_prop(props, "table_condiments", 1, 4, false, true)
+	_place_prop(props, "chair_se", 2, 4, false, true)
+	_place_prop(props, "booth_single_se", 0, 8, false, true)
+	_place_prop(props, "table_empty", 1, 8, false, true)
+	_place_prop(props, "chair_se", 2, 8, false, true)
 
-	_place_prop(props, "booth_double_se", 10, 4, true, true)
-	_place_prop(props, "table_condiments", 9, 4, true, true)
-	_place_prop(props, "chair_se", 8, 4, true, true)
-	_place_prop(props, "booth_single_se", 10, 8, true, true)
-	_place_prop(props, "table_empty", 9, 8, true, true)
-	_place_prop(props, "chair_se", 8, 8, true, true)
+	_place_prop(props, "booth_double_se", 11, 4, true, true)
+	_place_prop(props, "table_condiments", 10, 4, true, true)
+	_place_prop(props, "chair_se", 9, 4, true, true)
+	_place_prop(props, "booth_single_se", 11, 8, true, true)
+	_place_prop(props, "table_empty", 10, 8, true, true)
+	_place_prop(props, "chair_se", 9, 8, true, true)
 
 	## Plants against the walls between booth rows — not mid-room.
-	_place_prop(props, "plant", 1, 6, false, true)
-	_place_prop(props, "plant", 10, 6, true, true)
+	_place_prop(props, "plant", 0, 6, false, true)
+	_place_prop(props, "plant", 11, 6, true, true)
 
 	## Door-column gx=DOOR_X and SERVICE_Y stay empty. No center 2-tops.
 
@@ -531,11 +534,11 @@ func _props() -> Node2D:
 	return props
 
 
-func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool) -> void:
-	var spr := _make_sprite(tile_id, gx, gy, flip, Vector2.ZERO)
+func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> void:
+	var spr := _make_sprite(tile_id, gx, gy, flip, extra)
 	if spr == null:
 		return
-	_mount_sorted(parent, spr, gx, gy, Vector2.ZERO)
+	_mount_sorted(parent, spr, gx, gy, extra)
 	if solid:
 		_add_blocker(gx, gy, tile_id)
 
@@ -583,7 +586,7 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		sprite.scale = Vector2(1.22, 1.22)
+		sprite.scale = Vector2(1.30, 1.24)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
@@ -748,32 +751,37 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## One waiter patrols the aisles. Empty floor diamonds only.
-	var rover := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
-	rover.facing = "sw"
-	rover.move_speed = 42.0
-	rover.set_meta("waiter_role", "patrol")
-	rover.set_patrol(_patrol_world([
-		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y), Vector2i(DOOR_X, SERVICE_Y),
-		Vector2i(DOOR_X, 5), Vector2i(8, 6), Vector2i(DOOR_X, 6), Vector2i(4, 6),
-		Vector2i(4, 5), Vector2i(4, SERVICE_Y), Vector2i(DOOR_X, SERVICE_Y),
-	]))
-	## The other waiter stands idle at the register, facing the counter.
-	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, REGISTER_Y + 1))
-	cashier.facing = "nw"
-	cashier.move_speed = 0.0
+	## Bartender: short walk behind the top-left L-bar only. Returns to serve.
+	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(1, 0))
+	bartender.facing = "se"
+	bartender.set_meta("waiter_role", "bartender")
+	bartender.waiter_role = "bartender"
+	bartender.set_station_loop(
+		world.to_global(_cell_world(1, 0)),
+		_patrol_world([Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 0)]),
+		26.0
+	)
+	bartender.label.text = "Bartender"
+	## Register attendant: short walk behind/near the register only.
+	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0))
+	cashier.facing = "se"
 	cashier.set_meta("waiter_role", "register")
-	cashier.set_station()
-	## Manager: idle at the hatch/counter. No roam.
-	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(7, 2))
+	cashier.waiter_role = "register"
+	cashier.set_station_loop(
+		world.to_global(_cell_world(REGISTER_X, 0)),
+		_patrol_world([Vector2i(4, 0), Vector2i(REGISTER_X, 0), Vector2i(6, 0), Vector2i(REGISTER_X, 0)]),
+		24.0
+	)
+	cashier.label.text = "Register"
+	## Manager stays idle at the hatch. No floor roam.
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(8, 2))
 	manager.max_interactions = 3
 	manager.facing = "se"
-	manager.move_speed = 0.0
 	manager.set_station()
 
-	_spawn_loot(_cell_world(2, 4), 15, "Fries")
-	_spawn_loot(_cell_world(2, 8), 25, "Drink")
-	_spawn_loot(_cell_world(9, 4), 40, "Tip Jar")
+	_spawn_loot(_cell_world(1, 4), 15, "Fries", true)
+	_spawn_loot(_cell_world(1, 8), 25, "Drink", true)
+	_spawn_loot(_cell_world(10, 4), 40, "Tip Jar", true)
 
 	player.global_position = world.to_global(_cell_world(DOOR_X, 7))
 	_props().move_child(player, -1)

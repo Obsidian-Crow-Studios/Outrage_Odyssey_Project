@@ -474,14 +474,24 @@ func _actor_root() -> Node2D:
 	return actors if actors else world
 
 
-func _spawn_loot(at: Vector2, value: int, item_name: String) -> void:
+func _spawn_loot(at: Vector2, value: int, item_name: String, on_table := false) -> void:
 	var scene := preload("res://scenes/loot_item.tscn")
 	var item: LootItem = scene.instantiate()
 	item.value = value
 	item.item_name = item_name
+	if on_table:
+		item.set_meta("on_table", true)
 	_actor_root().add_child(item)
-	item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
-	item.z_index = 0
+	if on_table:
+		## Sit on the tabletop, not floating above or jittered onto the floor.
+		item.position = at + Vector2(0, 8)
+		item.z_index = 1
+		if item.sprite:
+			item.sprite.offset = Vector2(0, -20)
+			item.sprite.z_index = 1
+	else:
+		item.position = at + Vector2(randf_range(-12, 12), randf_range(-8, 8))
+		item.z_index = 0
 	item.input_pickable = true
 
 

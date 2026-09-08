@@ -16,8 +16,11 @@ enum Kind { WAITER, MANAGER, SECURITY, PATRON, RIVAL }
 var interact_count := 0
 var is_frozen := false
 var patrol_points: Array[Vector2] = []
-## Shippable Ep1 waiters stay on aisle patrols. Approach-chase caused jitter.
+## Shippable Ep1 waiters stay on short station loops. Whole-diner roam is out.
 var approach_player := false
+var station_home := Vector2.INF
+var serve_radius := 78.0
+var waiter_role := ""
 
 @onready var sprite: AnimatedSprite2D = $Anim
 @onready var label: Label = $Label
@@ -94,9 +97,20 @@ func set_patrol(points: Array[Vector2]) -> void:
 func set_station() -> void:
 	patrol_points.clear()
 	_patrol_i = 0
+	station_home = Vector2.INF
 	move_speed = 0.0
 	approach_player = false
 	velocity = Vector2.ZERO
+
+
+func set_station_loop(home: Vector2, points: Array[Vector2], speed: float = 26.0) -> void:
+	station_home = home
+	patrol_points = points
+	_patrol_i = 0
+	move_speed = speed
+	approach_player = false
+	## Behind-bar / register lanes sit next to counter footprints.
+	collision_mask = 1
 
 
 func force_opaque() -> void:
@@ -177,7 +191,8 @@ func _play_locomotion(moving: bool) -> void:
 
 
 func _tick_move(delta: float) -> void:
-	var dest := _next_dest()
+	var serving := _player_wants_service()
+	var dest := station_home if serving and station_home != Vector2.INF else _next_dest()
 	if dest == Vector2.INF:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -192,8 +207,12 @@ func _tick_move(delta: float) -> void:
 	var to := dest - global_position
 	if to.length() < 10.0:
 		global_position = dest
-		_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-		_wait = 0.28
+		if serving:
+			_wait = 0.18
+			facing = "se"
+		else:
+			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
+			_wait = 0.42
 		_stuck = 0.0
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -212,6 +231,15 @@ func _tick_move(delta: float) -> void:
 			face_vector(to)
 	else:
 		_stuck = 0.0
+
+
+func _player_wants_service() -> bool:
+	if station_home == Vector2.INF:
+		return false
+	var p := get_tree().get_first_node_in_group("player") as Node2D
+	if p == null:
+		return false
+	return p.global_position.distance_to(station_home) < serve_radius
 
 
 func _next_dest() -> Vector2:
