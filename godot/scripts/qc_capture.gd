@@ -425,7 +425,7 @@ func _collision_probe() -> Dictionary:
 	var probes: Array = []
 	var specs: Array = [
 		{"id": "stool", "gx": 1, "start": Vector2i(3, 3)},
-		{"id": "plant", "gx": 0, "start": Vector2i(2, 6)},
+		{"id": "plant", "gx": 0, "start": Vector2i(3, 6)},
 		{"id": "booth_double_se", "gx": 0, "start": Vector2i(2, 4)},
 		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 3)},
 	]

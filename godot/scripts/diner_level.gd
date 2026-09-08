@@ -75,7 +75,7 @@ const FOOTPRINTS := {
 	"counter_se": Vector2(52, 30),
 	"register": Vector2(44, 26),
 	"hatch_se": Vector2(52, 30),
-	"plant": Vector2(36, 22),
+	"plant": Vector2(48, 28),
 	"wall_se": Vector2(64, 32),
 	"wall_sw": Vector2(64, 32),
 	"wall_corner_in": Vector2(64, 32),
@@ -179,15 +179,15 @@ func _frame_venue_camera() -> void:
 		return
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	for gy in range(-1, FLOOR_H + 1):
-		for gx in range(-1, FLOOR_W + 1):
+	for gy in FLOOR_H:
+		for gx in FLOOR_W:
 			var p := world.to_global(_cell_world(gx, gy))
 			min_p.x = minf(min_p.x, p.x)
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	min_p += Vector2(-36, -72)
-	max_p += Vector2(36, 44)
+	min_p += Vector2(-28, -56)
+	max_p += Vector2(28, 36)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
@@ -441,7 +441,8 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 
 
 func _place_wall_fill() -> void:
-	## Solid backing + face ribbons so wall-slice joints cannot leak the void.
+	## Face ribbons along the floor diamond only — never a full-rect backing
+	## (that painted over the checkerboard and read as an empty green pit).
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
@@ -449,23 +450,13 @@ func _place_wall_fill() -> void:
 		fill.z_index = -5
 		world.add_child(fill)
 	var rise := Vector2(0.0, -64.0)
-	var n := _cell_world(0, -1) + Vector2(0.0, -IsoHelper.TILE_H * 0.5)
-	var e := _cell_world(FLOOR_W, 0) + Vector2(IsoHelper.TILE_W * 0.5, 0.0)
-	var s := _cell_world(FLOOR_W - 1, FLOOR_H) + Vector2(0.0, IsoHelper.TILE_H * 0.5)
-	var w := _cell_world(-1, FLOOR_H - 1) + Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
-	var backing := Polygon2D.new()
-	backing.color = Color(0.16, 0.34, 0.24, 1.0)
-	var pad := 48.0
-	backing.polygon = PackedVector2Array([
-		Vector2(w.x - pad, n.y - 72.0),
-		Vector2(e.x + pad, n.y - 72.0),
-		Vector2(e.x + pad, s.y + pad),
-		Vector2(w.x - pad, s.y + pad),
-	])
-	fill.add_child(backing)
+	var n := _cell_world(0, 0) + Vector2(0.0, -IsoHelper.TILE_H * 0.5)
+	var e := _cell_world(FLOOR_W - 1, 0) + Vector2(IsoHelper.TILE_W * 0.5, 0.0)
+	var s := _cell_world(FLOOR_W - 1, FLOOR_H - 1) + Vector2(0.0, IsoHelper.TILE_H * 0.5)
+	var w := _cell_world(0, FLOOR_H - 1) + Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
+	var door_l := _cell_world(DOOR_X - 1, FLOOR_H - 1) + Vector2(IsoHelper.TILE_W * 0.5, IsoHelper.TILE_H * 0.5)
+	var door_r := _cell_world(DOOR_X + 1, FLOOR_H - 1) + Vector2(-IsoHelper.TILE_W * 0.5, IsoHelper.TILE_H * 0.5)
 	_add_wall_ribbon(fill, [n, e], rise)
-	var door_l := _cell_world(DOOR_X - 1, FLOOR_H) + Vector2(IsoHelper.TILE_W * 0.5, 0.0)
-	var door_r := _cell_world(DOOR_X + 1, FLOOR_H) + Vector2(-IsoHelper.TILE_W * 0.5, 0.0)
 	_add_wall_ribbon(fill, [e, door_r], rise)
 	_add_wall_ribbon(fill, [door_l, w], rise)
 	_add_wall_ribbon(fill, [w, n], rise)
