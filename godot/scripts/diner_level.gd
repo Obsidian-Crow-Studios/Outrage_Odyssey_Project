@@ -412,37 +412,33 @@ func _build_polygon_floor() -> void:
 func _place_enclosure() -> void:
 	_place_wall_fill()
 	var props := _props()
-	## One outer ring only. A second diamond-offset ring reads as folded paper.
+	## One outer ring, snapped to the iso grid. Per-face world nudges put the
+	## SE corner on three planes (folded paper). Extra=ZERO keeps each face
+	## collinear and the four corners as shared joints.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## Nudges pull east/south faces onto one iso plane so the bottom-right
-	## corner is a continuous perimeter instead of a stepped zigzag.
-	var n_off := Vector2(0, -6)
-	var e_off := Vector2(16, 2)
-	var s_off := Vector2(-4, 10)
-	var w_off := Vector2(-16, 2)
-	_place_wall(props, "wall_corner_in", x0, y0, false, true, n_off + w_off)
-	_place_wall(props, "wall_corner_in", x1, y0, true, true, n_off + e_off)
+	_place_wall(props, "wall_corner_in", x0, y0, false, true)
+	_place_wall(props, "wall_corner_in", x1, y0, true, true)
 	for gx in range(x0 + 1, x1):
 		var id := "window_se" if gx in [3, 8] else "wall_se"
-		_place_wall(props, id, gx, y0, false, true, n_off)
+		_place_wall(props, id, gx, y0, false, true)
 	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_sw", x0, gy, false, true, w_off)
-		_place_wall(props, "wall_sw", x1, gy, true, true, e_off)
+		_place_wall(props, "wall_sw", x0, gy, false, true)
+		_place_wall(props, "wall_sw", x1, gy, true, true)
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
-			_place_wall(props, "door_se", gx2, y1, false, false, s_off)
+			_place_wall(props, "door_se", gx2, y1, false, false)
 		else:
-			_place_wall(props, "wall_se", gx2, y1, false, true, s_off)
-	_place_wall(props, "wall_corner_out", x0, y1, false, true, s_off + w_off)
-	_place_wall(props, "wall_corner_out", x1, y1, true, true, s_off + e_off)
+			_place_wall(props, "wall_se", gx2, y1, false, true)
+	_place_wall(props, "wall_corner_out", x0, y1, false, true)
+	_place_wall(props, "wall_corner_out", x1, y1, true, true)
 
 
 func _place_wall_fill() -> void:
-	## Ribbons sit on the outer wall ring only, so they seal sprite gaps
-	## without covering the playable checkerboard.
+	## Two-point ribbons on the four outer-ring corners. Walking cell tips
+	## mixed N/E/S vertices into a sawtooth behind the sprites.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
@@ -450,41 +446,17 @@ func _place_wall_fill() -> void:
 		fill.z_index = -5
 		world.add_child(fill)
 	var rise := Vector2(0.0, -56.0)
-	var north: Array[Vector2] = []
-	for gx in range(-1, FLOOR_W + 1):
-		var c := _cell_world(gx, -1)
-		if gx == -1:
-			north.append(c + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		north.append(c + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, north, rise)
-	var south_a: Array[Vector2] = []
-	for gx2 in range(-1, DOOR_X):
-		var c2 := _cell_world(gx2, FLOOR_H)
-		if gx2 == -1:
-			south_a.append(c2 + Vector2(0.0, IsoHelper.TILE_H * 0.5))
-		south_a.append(c2 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, south_a, rise)
-	var south_b: Array[Vector2] = []
-	for gx3 in range(DOOR_X + 1, FLOOR_W + 1):
-		var c3 := _cell_world(gx3, FLOOR_H)
-		if gx3 == DOOR_X + 1:
-			south_b.append(c3 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
-		south_b.append(c3 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, south_b, rise)
-	var west: Array[Vector2] = []
-	for gy in range(-1, FLOOR_H + 1):
-		var c4 := _cell_world(-1, gy)
-		if gy == -1:
-			west.append(c4 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		west.append(c4 + Vector2(-IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, west, rise)
-	var east: Array[Vector2] = []
-	for gy2 in range(-1, FLOOR_H + 1):
-		var c5 := _cell_world(FLOOR_W, gy2)
-		if gy2 == -1:
-			east.append(c5 + Vector2(0.0, -IsoHelper.TILE_H * 0.5))
-		east.append(c5 + Vector2(IsoHelper.TILE_W * 0.5, 0.0))
-	_add_wall_ribbon(fill, east, rise)
+	var nw := _cell_world(-1, -1)
+	var ne := _cell_world(FLOOR_W, -1)
+	var se := _cell_world(FLOOR_W, FLOOR_H)
+	var sw := _cell_world(-1, FLOOR_H)
+	_add_wall_ribbon(fill, [nw, ne], rise)
+	_add_wall_ribbon(fill, [ne, se], rise)
+	var door_e := _cell_world(DOOR_X + 1, FLOOR_H)
+	var door_w := _cell_world(DOOR_X - 1, FLOOR_H)
+	_add_wall_ribbon(fill, [se, door_e], rise)
+	_add_wall_ribbon(fill, [door_w, sw], rise)
+	_add_wall_ribbon(fill, [sw, nw], rise)
 
 
 func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
@@ -554,6 +526,11 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	var spr := _make_sprite(tile_id, gx, gy, flip, extra)
 	if spr == null:
 		return
+	spr.add_to_group("wall")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	spr.set_meta("flip", flip)
 	_mount_sorted(parent, spr, gx, gy, extra)
 	if solid:
 		_add_blocker(gx, gy, tile_id)
@@ -602,7 +579,9 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		sprite.scale = Vector2(1.30, 1.24)
+		## Native 64×80 on the 64×32 diamond. Overscale made neighboring
+		## pillars miss their joints and read as folded-paper steps.
+		sprite.scale = Vector2(1.0, 1.0)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
