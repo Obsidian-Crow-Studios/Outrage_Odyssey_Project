@@ -8,6 +8,7 @@ const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
 const NPC_DIRS := ["res://assets/npc/", "res://assets/npcs/"]
 
 static var _cache: Dictionary = {}
+static var _warned_placeholder: Dictionary = {}
 
 
 static func load_path(path: String) -> Texture2D:
@@ -234,6 +235,9 @@ static func _load_npc_file(filename: String) -> Texture2D:
 	for folder in NPC_DIRS:
 		var tex := load_path(str(folder) + filename)
 		if tex:
+			if folder.ends_with("npcs/") and not _warned_placeholder.has(filename):
+				_warned_placeholder[filename] = true
+				push_warning("IsoFrames: %s not in assets/npc/; using placeholder %s%s" % [filename, folder, filename])
 			return tex
 	return null
 

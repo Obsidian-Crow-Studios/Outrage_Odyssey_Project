@@ -1,0 +1,198 @@
+{
+  "artsource_sheets": {
+    "Jada/jada-pass2-4dir.png": {
+      "exists": true,
+      "size": 1308660,
+      "dims": "1536x1024",
+      "tracked": true
+    },
+    "Jada/jada-walk-ne-nw.png": {
+      "exists": true,
+      "size": 1384239,
+      "dims": "1536x1024",
+      "tracked": true
+    },
+    "tilesets/diner-iso-walls-floors.png": {
+      "exists": true,
+      "size": 3436,
+      "dims": "440x136",
+      "tracked": true
+    },
+    "tilesets/diner-iso-furniture.png": {
+      "exists": true,
+      "size": 1629254,
+      "dims": "1536x1024",
+      "tracked": true
+    },
+    "tilesets/diner-iso-furniture-broken.png": {
+      "exists": true,
+      "size": 1708172,
+      "dims": "1536x1024",
+      "tracked": true
+    }
+  },
+  "jada_pass2": {
+    "idle_se.png": {
+      "exists": true,
+      "size": 2027,
+      "dims": "48x64"
+    },
+    "idle_ne.png": {
+      "exists": true,
+      "size": 1747,
+      "dims": "48x64"
+    },
+    "idle_sw.png": {
+      "exists": true,
+      "size": 1928,
+      "dims": "48x64"
+    },
+    "idle_nw.png": {
+      "exists": true,
+      "size": 1723,
+      "dims": "48x64"
+    },
+    "walk_se_00.png": {
+      "exists": true,
+      "size": 1913,
+      "dims": "48x64"
+    },
+    "walk_se_01.png": {
+      "exists": true,
+      "size": 1932,
+      "dims": "48x64"
+    },
+    "walk_ne_00.png": {
+      "exists": true,
+      "size": 1717,
+      "dims": "48x64"
+    },
+    "walk_ne_01.png": {
+      "exists": true,
+      "size": 1113,
+      "dims": "48x64"
+    },
+    "walk_ne_02.png": {
+      "exists": true,
+      "size": 1353,
+      "dims": "48x64"
+    },
+    "walk_ne_03.png": {
+      "exists": true,
+      "size": 1581,
+      "dims": "48x64"
+    },
+    "walk_nw_00.png": {
+      "exists": true,
+      "size": 1698,
+      "dims": "48x64"
+    },
+    "walk_nw_01.png": {
+      "exists": true,
+      "size": 1626,
+      "dims": "48x64"
+    },
+    "walk_nw_02.png": {
+      "exists": true,
+      "size": 1098,
+      "dims": "48x64"
+    },
+    "walk_nw_03.png": {
+      "exists": true,
+      "size": 1617,
+      "dims": "48x64"
+    }
+  },
+  "jada_desktop_walk": {
+    "jada_walk_se_00.png": false,
+    "jada_walk_se_01.png": false,
+    "jada_walk_se_02.png": false,
+    "jada_walk_se_03.png": false,
+    "jada_walk_sw_00.png": false,
+    "jada_walk_sw_01.png": false,
+    "jada_walk_sw_02.png": false,
+    "jada_walk_sw_03.png": false
+  },
+  "npc_lock": {
+    "waiter_idle_se.png": false,
+    "waiter_walk_se.png": false,
+    "waiter_idle_sw.png": false,
+    "waiter_walk_sw.png": false,
+    "waiter_idle_ne.png": false,
+    "waiter_walk_ne.png": false,
+    "waiter_idle_nw.png": false,
+    "waiter_walk_nw.png": false,
+    "manager_idle_se.png": false,
+    "manager_idle_sw.png": false,
+    "manager_idle_ne.png": false,
+    "manager_idle_nw.png": false,
+    "rival_idle_se.png": false,
+    "rival_walk_se.png": false,
+    "rival_idle_sw.png": false,
+    "rival_walk_sw.png": false,
+    "rival_idle_ne.png": false,
+    "rival_walk_ne.png": false,
+    "rival_idle_nw.png": false,
+    "rival_walk_nw.png": false,
+    "thief_idle_se.png": false,
+    "thief_idle_sw.png": false,
+    "thief_idle_ne.png": false,
+    "thief_idle_nw.png": false,
+    "security_idle_se.png": false,
+    "security_idle_sw.png": false,
+    "security_idle_ne.png": false,
+    "security_idle_nw.png": false
+  },
+  "npc_placeholders": {
+    "waiter.png": {
+      "exists": true,
+      "size": 358,
+      "dims": "48x64"
+    },
+    "manager.png": {
+      "exists": true,
+      "size": 343,
+      "dims": "48x64"
+    },
+    "rival.png": {
+      "exists": true,
+      "size": 359,
+      "dims": "48x64"
+    },
+    "thief.png": {
+      "exists": true,
+      "size": 368,
+      "dims": "48x64"
+    },
+    "security.png": {
+      "exists": true,
+      "size": 345,
+      "dims": "48x64"
+    }
+  },
+  "audio_sfx": {
+    "sfx_interact_slight.wav": false,
+    "sfx_heat_tick.wav": false,
+    "sfx_viral_threshold.wav": false,
+    "sfx_going_live.wav": false,
+    "sfx_outburst_smash.wav": false,
+    "sfx_steal_loot.wav": false,
+    "sfx_thief.wav": false,
+    "sfx_win_venue_dominated.wav": false,
+    "sfx_lose_bit_ended.wav": false
+  },
+  "audio_bgm": {
+    "bgm_title.wav": false,
+    "bgm_venue_01_diner.wav": false,
+    "bgm_rival_midboss.wav": false,
+    "bgm_final_boss.wav": false,
+    "bgm_ending.wav": false
+  },
+  "wav_tracked_in_git": false,
+  "npc_lock_png_tracked_in_git": false,
+  "npc_lock_present_count": 0,
+  "npc_lock_expected": 28,
+  "jada_desktop_present_count": 0,
+  "sfx_present_count": 0,
+  "bgm_present_count": 0
+}

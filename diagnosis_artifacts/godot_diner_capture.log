@@ -1,0 +1,180 @@
+Godot Engine v4.6.stable.official.89cea1439 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:364)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_interact_slight.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_heat_tick.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_viral_threshold.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_going_live.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_outburst_smash.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_steal_loot.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_thief.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_win_venue_dominated.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing SFX res://assets/sfx/sfx_lose_bit_ended.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_oneshot (res://scripts/game_audio.gd:77)
+         [1] _ready (res://scripts/game_audio.gd:61)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_01_diner.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_02_hotel.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_03_cruise.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_04_mall.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_05_coffee.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_06_airport.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_07_salon.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_08_rideshare.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_09_stadium.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_10_club.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:70)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_title.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:72)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_rival_midboss.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:72)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_final_boss.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:72)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_ending.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _ready (res://scripts/game_audio.gd:72)
+WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_01_diner.wav (wav not in git; Desktop-local only)
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_loop (res://scripts/game_audio.gd:201)
+         [1] _loop_stream (res://scripts/game_audio.gd:166)
+         [2] play_bgm (res://scripts/game_audio.gd:107)
+         [3] play_venue_bed (res://scripts/game_audio.gd:128)
+         [4] play_venue (res://scripts/game_audio.gd:123)
+         [5] _ready (res://scripts/diner_level.gd:42)
+WARNING: IsoFrames: waiter.png not in assets/npc/; using placeholder res://assets/npcs/waiter.png
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_npc_file (res://scripts/iso_frames.gd:240)
+         [1] _dedupe (res://scripts/iso_frames.gd:228)
+         [2] load_npc_cycle (res://scripts/iso_frames.gd:82)
+         [3] _build_frames (res://scripts/npc.gd:190)
+         [4] _ready (res://scripts/npc.gd:41)
+         [5] _add_npc (res://scripts/diner_level.gd:522)
+         [6] _spawn_cast (res://scripts/diner_level.gd:466)
+         [7] _build_diner (res://scripts/diner_level.gd:118)
+         [8] _ready (res://scripts/diner_level.gd:43)
+WARNING: IsoFrames: manager.png not in assets/npc/; using placeholder res://assets/npcs/manager.png
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_npc_file (res://scripts/iso_frames.gd:240)
+         [1] _dedupe (res://scripts/iso_frames.gd:228)
+         [2] load_npc_cycle (res://scripts/iso_frames.gd:82)
+         [3] _build_frames (res://scripts/npc.gd:190)
+         [4] _ready (res://scripts/npc.gd:41)
+         [5] _add_npc (res://scripts/diner_level.gd:522)
+         [6] _spawn_cast (res://scripts/diner_level.gd:476)
+         [7] _build_diner (res://scripts/diner_level.gd:118)
+         [8] _ready (res://scripts/diner_level.gd:43)
+WARNING: IsoFrames: rival.png not in assets/npc/; using placeholder res://assets/npcs/rival.png
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_npc_file (res://scripts/iso_frames.gd:240)
+         [1] _dedupe (res://scripts/iso_frames.gd:228)
+         [2] load_npc_cycle (res://scripts/iso_frames.gd:82)
+         [3] _build_frames (res://scripts/npc.gd:190)
+         [4] _ready (res://scripts/npc.gd:41)
+         [5] _add_npc (res://scripts/diner_level.gd:522)
+         [6] _spawn_cast (res://scripts/diner_level.gd:482)
+         [7] _build_diner (res://scripts/diner_level.gd:118)
+         [8] _ready (res://scripts/diner_level.gd:43)
+WARNING: IsoFrames: thief.png not in assets/npc/; using placeholder res://assets/npcs/thief.png
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _load_npc_file (res://scripts/iso_frames.gd:240)
+         [1] _dedupe (res://scripts/iso_frames.gd:228)
+         [2] load_npc_cycle (res://scripts/iso_frames.gd:82)
+         [3] _build_frames (res://scripts/thief.gd:111)
+         [4] _ready (res://scripts/thief.gd:23)
+         [5] _spawn_thieves (res://scripts/level_base.gd:514)
+         [6] _drop_held_items (res://scripts/level_base.gd:503)
+         [7] run (res://scripts/qc_capture.gd:138)
+         [8] _shot (res://scripts/qc_capture.gd:220)
+QC_CAPTURE_DONE /tmp/oo-capture/qc_report.json cycled=true npc_moved=true
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)

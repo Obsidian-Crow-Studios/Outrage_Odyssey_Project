@@ -24,6 +24,7 @@ func run(host: LevelBase) -> void:
 		"jada_anims": {},
 		"npc_moved": false,
 		"shots": [],
+		"diagnosis": _diagnosis(),
 	}
 
 	var player := level.player
@@ -34,6 +35,30 @@ func run(host: LevelBase) -> void:
 
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
+
+	# Collision probe: walk Jada onto the center 2-top (gx 6, gy 6).
+	var layer := level.world.get_node_or_null("Floor") as TileMapLayer
+	var table_local := IsoHelper.grid_to_world(6, 6)
+	if layer and layer.tile_set:
+		table_local = layer.map_to_local(Vector2i(6, 6))
+	var table_pos := level.world.to_global(table_local)
+	var from_pos := player.global_position
+	player.set_move_target(table_pos)
+	for _j in 55:
+		await get_tree().process_frame
+	player.move_target = Vector2.INF
+	player.velocity = Vector2.ZERO
+	var reached := player.global_position.distance_to(table_pos)
+	report["collision_probe"] = {
+		"from": var_to_str(from_pos),
+		"table": var_to_str(table_pos),
+		"landed": var_to_str(player.global_position),
+		"dist_to_table_center": reached,
+		"visually_overlapping_if_lt_28": reached < 28.0,
+	}
+	await _shot("01b_jada_into_table")
+	report["shots"].append("01b_jada_into_table")
+	player.global_position = from_pos
 
 	var waiter: GameNPC = null
 	var waiter_start := Vector2.ZERO
@@ -127,6 +152,55 @@ func run(host: LevelBase) -> void:
 	print("QC_CAPTURE_DONE ", path, " cycled=", saw_change, " npc_moved=", report["npc_moved"])
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit()
+
+
+func _diagnosis() -> Dictionary:
+	var sfx_missing: Array[String] = []
+	for id in GameAudio.SFX:
+		var sfx_path := str(GameAudio.SFX_DIR) + str(GameAudio.SFX[id])
+		if not ResourceLoader.exists(sfx_path):
+			sfx_missing.append(sfx_path)
+	var bgm_missing: Array[String] = []
+	var stems: PackedStringArray = [GameAudio.BGM_TITLE, GameAudio.BGM_VENUE_DINER]
+	for stem in stems:
+		var bgm_path := str(GameAudio.MUSIC_DIR) + str(stem) + ".wav"
+		if not ResourceLoader.exists(bgm_path):
+			bgm_missing.append(bgm_path)
+	var jada_desktop: Array[String] = []
+	for name in ["jada_walk_se_00.png", "jada_walk_se_03.png", "jada_walk_sw_00.png", "jada_walk_sw_03.png"]:
+		if IsoFrames.load_jada(name) == null:
+			jada_desktop.append("res://assets/jada/pass2/" + name)
+	var npc_roles := ["waiter", "manager", "rival", "thief", "security"]
+	var npc_lock_hits := 0
+	var npc_placeholder_hits := 0
+	for role in npc_roles:
+		var lock_path := "res://assets/npc/%s_idle_se.png" % role
+		var ph_path := "res://assets/npcs/%s.png" % role
+		if ResourceLoader.exists(lock_path):
+			npc_lock_hits += 1
+		elif ResourceLoader.exists(ph_path):
+			npc_placeholder_hits += 1
+	var blockers := 0
+	var actors := level.world.get_node_or_null("Actors") as Node2D
+	if actors:
+		for n in actors.get_children():
+			if n is StaticBody2D:
+				blockers += 1
+	var player := level.player
+	return {
+		"sfx_missing": sfx_missing,
+		"bgm_missing": bgm_missing,
+		"sfx_missing_count": sfx_missing.size(),
+		"jada_desktop_walk_missing": jada_desktop,
+		"npc_lock_idle_se_hits": npc_lock_hits,
+		"npc_placeholder_hits": npc_placeholder_hits,
+		"static_blockers": blockers,
+		"player_collision_layer": player.collision_layer if player else -1,
+		"player_collision_mask": player.collision_mask if player else -1,
+		"player_shape_radius": 10.0,
+		"world_y_sort": level.world.y_sort_enabled,
+		"actors_y_sort": actors.y_sort_enabled if actors else false,
+	}
 
 
 func _cam_zoom() -> float:

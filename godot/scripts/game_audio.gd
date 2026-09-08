@@ -74,6 +74,7 @@ func _ready() -> void:
 
 func _load_oneshot(path: String) -> AudioStream:
 	if not ResourceLoader.exists(path):
+		push_warning("GameAudio: missing SFX %s (wav not in git; Desktop-local only)" % path)
 		return null
 	var stream: Variant = load(path)
 	if stream is AudioStreamWAV:
@@ -197,6 +198,7 @@ func _active_music() -> AudioStreamPlayer:
 
 func _load_loop(path: String) -> AudioStream:
 	if not ResourceLoader.exists(path):
+		push_warning("GameAudio: missing BGM %s (wav not in git; Desktop-local only)" % path)
 		return null
 	var stream: Variant = load(path)
 	if stream is AudioStreamWAV:

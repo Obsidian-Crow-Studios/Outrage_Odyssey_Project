@@ -1,0 +1,71 @@
+{
+	"collision_probe": {
+		"dist_to_table_center": 21.2507171630859,
+		"from": "Vector2(-64, 224)",
+		"landed": "Vector2(11.008162, 211.30692)",
+		"table": "Vector2(32, 208)",
+		"visually_overlapping_if_lt_28": true
+	},
+	"diagnosis": {
+		"actors_y_sort": true,
+		"bgm_missing": [
+			"res://assets/music/bgm_title.wav",
+			"res://assets/music/bgm_venue_01_diner.wav"
+		],
+		"jada_desktop_walk_missing": [
+			"res://assets/jada/pass2/jada_walk_se_03.png",
+			"res://assets/jada/pass2/jada_walk_sw_03.png"
+		],
+		"npc_lock_idle_se_hits": 0,
+		"npc_placeholder_hits": 5,
+		"player_collision_layer": 1,
+		"player_collision_mask": 2,
+		"player_shape_radius": 10.0,
+		"sfx_missing": [
+			"res://assets/sfx/sfx_interact_slight.wav",
+			"res://assets/sfx/sfx_heat_tick.wav",
+			"res://assets/sfx/sfx_viral_threshold.wav",
+			"res://assets/sfx/sfx_going_live.wav",
+			"res://assets/sfx/sfx_outburst_smash.wav",
+			"res://assets/sfx/sfx_steal_loot.wav",
+			"res://assets/sfx/sfx_thief.wav",
+			"res://assets/sfx/sfx_win_venue_dominated.wav",
+			"res://assets/sfx/sfx_lose_bit_ended.wav"
+		],
+		"sfx_missing_count": 9,
+		"static_blockers": 62,
+		"world_y_sort": true
+	},
+	"godot": {
+		"build": "official",
+		"hash": "89cea143987d564363e15d207438530651d943ac",
+		"hex": 263680,
+		"major": 4,
+		"minor": 6,
+		"patch": 0,
+		"status": "stable",
+		"string": "4.6-stable (official)",
+		"timestamp": 0
+	},
+	"jada_anims": {
+		"idle_se": 1,
+		"walk_ne": 4,
+		"walk_nw": 4,
+		"walk_se": 4
+	},
+	"jada_walk_cycled": true,
+	"jada_walk_frame_a": 0,
+	"jada_walk_frame_b": 1,
+	"jada_walk_start_anim": "walk_ne",
+	"jada_walk_start_frame": 1,
+	"npc_moved": true,
+	"rival_delta": 57.9385948181152,
+	"shots": [
+		"01_venue_full",
+		"01b_jada_into_table"
+	],
+	"venue_center": "Vector2(32, 179)",
+	"waiter_delta": 80.080924987793,
+	"waiter_mid_delta": 13.1396017074585,
+	"zoom": 2.18388628959656
+}

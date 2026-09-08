@@ -1,0 +1,29 @@
+6:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_interact_slight.wav (wav not in git; Desktop-local only)
+11:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_heat_tick.wav (wav not in git; Desktop-local only)
+16:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_viral_threshold.wav (wav not in git; Desktop-local only)
+21:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_going_live.wav (wav not in git; Desktop-local only)
+26:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_outburst_smash.wav (wav not in git; Desktop-local only)
+31:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_steal_loot.wav (wav not in git; Desktop-local only)
+36:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_thief.wav (wav not in git; Desktop-local only)
+41:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_win_venue_dominated.wav (wav not in git; Desktop-local only)
+46:WARNING: GameAudio: missing SFX res://assets/sfx/sfx_lose_bit_ended.wav (wav not in git; Desktop-local only)
+51:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_01_diner.wav (wav not in git; Desktop-local only)
+56:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_02_hotel.wav (wav not in git; Desktop-local only)
+61:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_03_cruise.wav (wav not in git; Desktop-local only)
+66:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_04_mall.wav (wav not in git; Desktop-local only)
+71:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_05_coffee.wav (wav not in git; Desktop-local only)
+76:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_06_airport.wav (wav not in git; Desktop-local only)
+81:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_07_salon.wav (wav not in git; Desktop-local only)
+86:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_08_rideshare.wav (wav not in git; Desktop-local only)
+91:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_09_stadium.wav (wav not in git; Desktop-local only)
+96:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_10_club.wav (wav not in git; Desktop-local only)
+101:WARNING: GameAudio: missing BGM res://assets/music/bgm_title.wav (wav not in git; Desktop-local only)
+106:WARNING: GameAudio: missing BGM res://assets/music/bgm_rival_midboss.wav (wav not in git; Desktop-local only)
+111:WARNING: GameAudio: missing BGM res://assets/music/bgm_final_boss.wav (wav not in git; Desktop-local only)
+116:WARNING: GameAudio: missing BGM res://assets/music/bgm_ending.wav (wav not in git; Desktop-local only)
+121:WARNING: GameAudio: missing BGM res://assets/music/bgm_venue_01_diner.wav (wav not in git; Desktop-local only)
+130:WARNING: IsoFrames: waiter.png not in assets/npc/; using placeholder res://assets/npcs/waiter.png
+142:WARNING: IsoFrames: manager.png not in assets/npc/; using placeholder res://assets/npcs/manager.png
+154:WARNING: IsoFrames: rival.png not in assets/npc/; using placeholder res://assets/npcs/rival.png
+166:WARNING: IsoFrames: thief.png not in assets/npc/; using placeholder res://assets/npcs/thief.png
+178:QC_CAPTURE_DONE /tmp/oo-capture/qc_report.json cycled=true npc_moved=true

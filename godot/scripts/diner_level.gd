@@ -54,9 +54,13 @@ func _ready() -> void:
 		tw.tween_callback(banner.hide)
 
 	if _want_qc_capture():
-		var cap := QcCapture.new()
-		add_child(cap)
-		cap.run(self)
+		# Load by path so a QC script parse error cannot block F5 diner.
+		var cap_script := load("res://scripts/qc_capture.gd") as GDScript
+		if cap_script:
+			var cap := cap_script.new() as Node
+			add_child(cap)
+			if cap.has_method("run"):
+				cap.call("run", self)
 
 
 func _want_qc_capture() -> bool:
