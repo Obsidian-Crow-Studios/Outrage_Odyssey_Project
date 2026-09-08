@@ -34,6 +34,8 @@ const FOOT_OFFSET := -32.0
 func _ready() -> void:
 	y_sort_enabled = true
 	motion_mode = MOTION_MODE_FLOATING
+	collision_layer = 4
+	collision_mask = 1 | 2 | 4
 	add_to_group("npc")
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
@@ -44,10 +46,10 @@ func _ready() -> void:
 	match kind:
 		Kind.WAITER:
 			label.text = "Waiter"
-			move_speed = 78.0
+			move_speed = 42.0
 		Kind.MANAGER:
 			label.text = "Manager"
-			move_speed = 56.0
+			move_speed = 0.0
 		Kind.SECURITY:
 			label.text = "Security"
 			move_speed = 120.0
@@ -142,24 +144,24 @@ func _tick_move(delta: float) -> void:
 		return
 	var to := dest - global_position
 	if to.length() < 10.0:
+		global_position = dest
 		_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-		_wait = 0.18
+		_wait = 0.28
 		_stuck = 0.0
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_locomotion(false)
-		if to.length() > 0.5:
-			face_vector(to)
 		return
 	velocity = to.normalized() * move_speed
 	face_vector(to)
 	move_and_slide()
-	if get_real_velocity().length() < 8.0:
+	if get_real_velocity().length() < 6.0:
 		_stuck += delta
-		if _stuck > 0.55:
-			_patrol_i = (_patrol_i + 1) % maxi(patrol_points.size(), 1)
-			_stuck = 0.0
-			_wait = 0.08
+		if _stuck > 0.4:
+			velocity = Vector2.ZERO
+			move_and_slide()
+			_play_locomotion(false)
+			face_vector(to)
 	else:
 		_stuck = 0.0
 

@@ -1,10 +1,10 @@
 # Episode 1 diner — Sound cue filenames (locked)
 
-Wav binaries were **never in git** (see `DIAGNOSIS.md`). Episode 1 F5 ships
-**placeholder chirps** at these exact paths so slight → Heat → Live → Outburst
-is audible. Sound Engineer replaces **in place** — do not rename.
+Engine: **Godot 4.7**. `GameAudio` loads these exact paths on the default bus.
+Format: **16-bit PCM mono, 44.1 kHz**. Do not rename.
 
-Format: **16-bit PCM mono, 44.1 kHz**. `GameAudio` loads these on the default bus.
+Diner SFX + `bgm_venue_01_diner` are **masters in git** (merged from `cursor/ep1-audio-masters`).
+`bgm_title` is still a loop-proving placeholder until a title master lands.
 
 ## SFX (`godot/assets/sfx/`)
 
@@ -20,14 +20,9 @@ Format: **16-bit PCM mono, 44.1 kHz**. `GameAudio` loads these on the default bu
 | `sfx_win_venue_dominated.wav` | `win_venue_dominated` | Venue Dominated |
 | `sfx_lose_bit_ended.wav` | `lose_bit_ended` | Bit Ended |
 
-## BGM (`godot/assets/music/`) — F5 diner needs these two
+## BGM (`godot/assets/music/`)
 
 | File | When |
 |------|------|
-| `bgm_title.wav` | Main menu |
-| `bgm_venue_01_diner.wav` | Episode 1 via `GameAudio.play_venue(1)` |
-
-Later beds (not required to enter the diner): `bgm_venue_02_hotel` … `bgm_venue_10_club`,
-`bgm_rival_midboss`, `bgm_final_boss`, `bgm_ending`.
-
-Regenerate placeholders: `python3 tools/make_loop_chirps.py`
+| `bgm_title.wav` | Main menu (placeholder until title master) |
+| `bgm_venue_01_diner.wav` | Episode 1 via `GameAudio.play_venue(1)` (master) |

@@ -70,6 +70,7 @@ static func load_npc(role: String, pose: String, dir: String) -> Texture2D:
 
 static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Texture2D]:
 	var files: Array[String] = [
+		"%s_%s_%s_f0.png" % [role, pose, dir],
 		"%s_%s_%s.png" % [role, pose, dir],
 		"%s_%s_%s_00.png" % [role, pose, dir],
 		"%s_%s_%s_01.png" % [role, pose, dir],
@@ -269,7 +270,7 @@ static func _pixel_key(tex: Texture2D) -> String:
 		return str(tex.get_instance_id())
 	if img.is_compressed():
 		img.decompress()
-	# PackedByteArray.hash() is not in Godot 4.6 — use the global hash().
+	# PackedByteArray.hash() is not on Image in 4.7 — use the global hash().
 	return "%s_%dx%d" % [str(hash(img.get_data())), img.get_width(), img.get_height()]
 
 

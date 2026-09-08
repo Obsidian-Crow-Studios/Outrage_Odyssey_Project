@@ -43,6 +43,7 @@ const FOOTPRINTS := {
 	"counter_se": Vector2(52, 30),
 	"register": Vector2(44, 26),
 	"hatch_se": Vector2(52, 30),
+	"plant": Vector2(36, 22),
 	"wall_se": Vector2(64, 32),
 	"wall_sw": Vector2(64, 32),
 	"wall_corner_in": Vector2(64, 32),
@@ -281,6 +282,10 @@ func _place_stage() -> void:
 	_place_prop(props, "table_empty", 7, 6, true, true)
 	_place_prop(props, "chair_se", 6, 6, true, true)
 
+	## Plants — solid, off the aisle loops.
+	_place_prop(props, "plant", 1, 2, false, true)
+	_place_prop(props, "plant", 8, 2, true, true)
+
 	## Door-column gx=DOOR_X and SERVICE_Y stay empty. No center 2-tops.
 
 
@@ -421,27 +426,30 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Service-lane patrol (gy=SERVICE_Y) — skips the door column.
-	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, SERVICE_Y))
-	waiter_a.facing = "se"
+	## Waiter A: counter right → left booth aisle → counter. Slow, diamond snaps.
+	var waiter_a := _add_npc(GameNPC.Kind.WAITER, _cell_world(8, SERVICE_Y))
+	waiter_a.facing = "sw"
+	waiter_a.move_speed = 42.0
 	waiter_a.set_patrol(_patrol_world([
-		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y), Vector2i(4, SERVICE_Y),
-		Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
+		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y),
+		Vector2i(DOOR_X, 4), Vector2i(4, 5), Vector2i(4, 6),
+		Vector2i(4, 5), Vector2i(DOOR_X, 4), Vector2i(7, SERVICE_Y),
 	]))
-	## Door-aisle patrol (gx=DOOR_X).
-	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(DOOR_X, 5))
-	waiter_b.facing = "nw"
+	## Waiter B: counter left → right booth / door aisle → counter.
+	var waiter_b := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, SERVICE_Y))
+	waiter_b.facing = "se"
+	waiter_b.move_speed = 42.0
 	waiter_b.set_patrol(_patrol_world([
-		Vector2i(DOOR_X, 6), Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 4), Vector2i(DOOR_X, SERVICE_Y),
-		Vector2i(DOOR_X, 4), Vector2i(DOOR_X, 5),
+		Vector2i(1, SERVICE_Y), Vector2i(2, SERVICE_Y), Vector2i(3, SERVICE_Y),
+		Vector2i(DOOR_X, 5), Vector2i(DOOR_X, 6),
+		Vector2i(DOOR_X, 5), Vector2i(3, SERVICE_Y), Vector2i(2, SERVICE_Y),
 	]))
-	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(7, SERVICE_Y))
+	## Manager: idle at counter center. No roam.
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(DOOR_X, SERVICE_Y))
 	manager.max_interactions = 3
-	manager.facing = "sw"
-	manager.set_patrol(_patrol_world([
-		Vector2i(8, SERVICE_Y), Vector2i(7, SERVICE_Y), Vector2i(6, SERVICE_Y),
-		Vector2i(7, SERVICE_Y),
-	]))
+	manager.facing = "se"
+	manager.move_speed = 0.0
+	manager.set_patrol([])
 
 	_spawn_loot(_cell_world(2, 4), 15, "Fries")
 	_spawn_loot(_cell_world(2, 6), 25, "Drink")

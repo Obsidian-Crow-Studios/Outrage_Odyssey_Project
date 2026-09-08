@@ -30,6 +30,7 @@ var _last_facing := "se"
 func _ready() -> void:
 	add_to_group("player")
 	motion_mode = MOTION_MODE_FLOATING
+	collision_mask = 2 | 4
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()

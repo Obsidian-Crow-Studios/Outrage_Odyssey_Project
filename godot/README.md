@@ -4,28 +4,28 @@ Desktop / Steam-ready port of the SpriteKit prototype. **This is the active proj
 
 ## Playable slice (F5)
 
-1. Open this `godot/` folder in **Godot 4.6** (4.7 is not required and is not a ship target)
+1. Open this `godot/` folder in **Godot 4.7** (Desktop **4.7.1**; `project.godot` features = `4.7`)
 2. Press **F5** → main menu
 3. **Start — Diner** → Episode 1
 
-Jada uses Pass 2 SpriteFrames from `assets/jada/pass2/` (idle 4-dir + walk SE/SW/NE/NW). Walking cycles frames on screen. Waiters patrol / approach, manager paces the counter, rival wanders. Camera frames the whole diner so booths, counter, and floor read (not tiny ants).
+Jada uses Pass 2 SpriteFrames from `assets/jada/pass2/` (idle 4-dir + walk SE/SW/NE/NW). Walking cycles frames on screen. Shippable cast is **Jada + 2 waiters + manager**. Waiters patrol aisles; manager idles at the counter. Rival / thief / security are not spawned. Camera frames the whole diner so booths, counter, and floor read.
 
-Outburst (Heat 100) swaps 1:1 broken furniture with smash SFX when the wav is on disk. Staff/rival/thief/security load `assets/npc/{role}_idle|walk_{dir}.png` when those 28 Desktop frames are present; otherwise `assets/npcs/` placeholders still move.
+Outburst (Heat 100) swaps the full intact→broken set from `assets/tiles/diner/` (and `assets/props/`) plus all 8 extra smash silhouettes. Waiter/manager load `assets/npc/` Pass2 frames (`waiter_walk_*_f0.png`); no `assets/npcs/` blob fallback for that cast.
 
 HUD is unchanged (HP, Heat, Clout, objectives, ● LIVE + RecDot, ViralTick, Held). FOCUS STOLEN and Flavor B racial spike stay deferred.
 
-SFX / BGM load from `assets/sfx/` and `assets/music/` if those wavs are on disk (Desktop 16-bit mono 44.1 kHz: `bgm_venue_01_diner` + nine diner SFX). Missing files stay silent; Going Live still ducks BGM when a bed is playing.
+SFX / BGM load from `assets/sfx/` and `assets/music/` (diner masters in git; see `../SOUND_CUES.md`). Going Live ducks BGM.
 
 Do not start episodes 2–10 from this slice.
 
 ## Requirements
 
-- [Godot 4.6](https://godotengine.org/download/archive/4.6-stable/) Standard (not 4.7)
+- [Godot 4.7.1](https://godotengine.org/download/archive/4.7.1-stable/) Standard (`project.godot` tagged **4.7**)
 - macOS, Windows, or Linux
 
 ## Open & run
 
-1. Install Godot **4.6**
+1. Install Godot **4.7** (Desktop **4.7.1**)
 2. **Import** → select this folder: `Outrage_Odyssey_Project/godot/`
 3. Open `project.godot`
 4. Press **F5** (or Play)
