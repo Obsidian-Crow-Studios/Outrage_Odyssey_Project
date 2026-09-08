@@ -12,8 +12,8 @@ const JADA_SMASH_DIRS := ["res://assets/jada/actions/", "res://assets/jada/pass2
 const NPC_DIRS := ["res://assets/npc/"]
 const NPC_BLOB_DIRS := ["res://assets/npcs/"]
 const SHIP_ROLES := ["waiter", "manager"]
-## TODO Art: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`, `jada_walk_{dir}_f0.png`,
-## `jada_smash_se_00.png`..`_04.png` (actions/ or pass2/), waiter/manager 8-dir.
+## 8-dir: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`, `jada_walk_{dir}_f0.png`,
+## smash `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/), waiter/manager.
 
 static var _cache: Dictionary = {}
 
@@ -47,12 +47,12 @@ static func load_jada(filename: String) -> Texture2D:
 		for name in names:
 			var tex := load_path(str(folder) + name)
 			if tex:
-				return tex
+				return fit_to_jada_height(tex)
 	return null
 
 
-## TODO Art: `res://assets/jada/actions/jada_smash_se_00.png` .. `_04.png`
-## (also `res://assets/jada/pass2/jada_smash_{n,ne,e,se,s,sw,w,nw}_00.png`).
+## `res://assets/jada/actions/jada_smash_se_00.png` .. `_04.png`
+## (pass2/ copies are fallbacks; other facings reuse SE until Art drops them).
 const SMASH_DIRS_8 := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 
@@ -81,13 +81,17 @@ static func load_jada_smash(dir: String) -> Array[Texture2D]:
 		for folder in JADA_SMASH_DIRS:
 			var tex := load_path(str(folder) + filename)
 			if tex:
-				loaded.append(tex)
+				loaded.append(fit_to_jada_height(tex))
 				break
-	return _dedupe_tex(loaded)
+	var unique := _dedupe_tex(loaded)
+	if unique.is_empty() and dir != "se":
+		return load_jada_smash("se")
+	return unique
 
 
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
-	var files: Array[String] = [
+	## Prefer `jada_walk_{dir}_f0` (8-dir). Do not mix in the old 4-dir walk_se_00 cycle.
+	var preferred: Array[String] = [
 		"jada_walk_%s_f0.png" % dir,
 		"jada_walk_%s_f1.png" % dir,
 		"jada_walk_%s_f2.png" % dir,
@@ -96,6 +100,11 @@ static func load_jada_walk(dir: String) -> Array[Texture2D]:
 		"jada_walk_%s_01.png" % dir,
 		"jada_walk_%s_02.png" % dir,
 		"jada_walk_%s_03.png" % dir,
+	]
+	var loaded := _dedupe(preferred, true)
+	if not loaded.is_empty():
+		return loaded
+	var files: Array[String] = [
 		"walk_%s_f0.png" % dir,
 		"walk_%s_f1.png" % dir,
 		"walk_%s_f2.png" % dir,

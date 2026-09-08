@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Pass 2 diner kit: floors/walls in tiles/, furniture in props/.
 
-const SEARCH_DIRS := ["res://assets/tiles/", "res://assets/props/"]
+const SEARCH_DIRS := ["res://assets/tiles/diner/", "res://assets/tiles/", "res://assets/props/"]
 
 const FILES := {
 	"floor_a": ["floor_a.png", "temp_floor_a.png"],
@@ -45,11 +45,11 @@ const FILES := {
 	"table_toppled": ["diner_prop_table_toppled.png", "table_toppled.png"],
 	"chair_fallen": ["diner_chair_tipped.png", "diner_prop_chair_tipped.png", "chair_fallen.png"],
 	"stool_snapped": ["diner_prop_stool_snapped.png", "stool_snapped.png"],
-	"glass_shatter": ["diner_prop_glass_shatter.png", "glass_shatter.png"],
+	"glass_shatter": ["diner_prop_glass_shards.png", "diner_prop_glass_shatter.png", "glass_shatter.png"],
 	"plate_spill": ["diner_prop_plate_spill.png", "plate_spill.png"],
-	"cup_spill": ["diner_prop_cup_spill.png", "cup_spill.png"],
+	"cup_spill": ["diner_prop_cup_spilled.png", "diner_prop_cup_spill.png", "cup_spill.png"],
 	"menu_flat": ["diner_prop_menu_flat.png", "menu_flat.png"],
-	"plant_dumped": ["diner_prop_plant_dumped.png", "plant_dumped.png"],
+	"plant_dumped": ["diner_prop_plant_toppled.png", "diner_prop_plant_dumped.png", "plant_dumped.png"],
 	"trash": ["diner_prop_trash.png", "trash.png"],
 }
 

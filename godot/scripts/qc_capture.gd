@@ -423,7 +423,7 @@ func _smash_probe() -> Dictionary:
 	level.player.global_position = chair.global_position + Vector2(0, 28)
 	await get_tree().physics_frame
 	diner.call("_try_player_smash")
-	await get_tree().create_timer(0.28).timeout
+	await get_tree().create_timer(0.72).timeout
 	var broke := chair != null and bool(chair.get_meta("swapped", false))
 	return {
 		"broke": broke,

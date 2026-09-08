@@ -106,7 +106,7 @@ func _play_smash() -> void:
 			if not sprite.animation_finished.is_connected(_end_smash):
 				sprite.animation_finished.connect(_end_smash, CONNECT_ONE_SHOT)
 			return
-	## Stub hook — Art will drop jada_smash_se_00..04 under actions/ or pass2/.
+	## No smash frames for this facing — brief squash so the kick still reads.
 	var tw := create_tween()
 	tw.tween_property(sprite, "scale", Vector2(1.18, 0.88), 0.05)
 	tw.tween_property(sprite, "rotation", 0.18 if facing.ends_with("e") else -0.18, 0.06)
@@ -218,13 +218,17 @@ func _build_frames() -> SpriteFrames:
 
 
 func _add_smash_anims(frames: SpriteFrames) -> void:
-	## Ready for N/NE/E/SE/S/SW/W/NW when Art lands jada_smash_* frames.
+	## SE sheet is the shipped kick; other facings reuse it until Art drops them.
+	var se_tex := IsoFrames.load_jada_smash("se")
 	for dir in IsoFrames.SMASH_DIRS_8:
 		var smash_name := "smash_%s" % dir
 		frames.add_animation(smash_name)
 		frames.set_animation_loop(smash_name, false)
 		frames.set_animation_speed(smash_name, SMASH_FPS)
-		for tex in IsoFrames.load_jada_smash(dir):
+		var texs := IsoFrames.load_jada_smash(dir)
+		if texs.is_empty():
+			texs = se_tex
+		for tex in texs:
 			if tex:
 				frames.add_frame(smash_name, tex)
 

@@ -86,30 +86,46 @@ const TILE_ALIASES := {
 	"stool_tipped": "stool_snapped",
 	"register_open": "register_broken",
 	"vent_block": "block_broken",
-	## Art-scaled broken tiles (prefer these when they land).
+	## Prefer Art's diner_chair_tipped / diner_prop_* names.
 	"diner_chair_tipped": "chair_fallen",
 	"diner_prop_chair_tipped": "chair_fallen",
 	"diner_prop_table_toppled": "table_toppled",
+	"diner_prop_glass_shards": "glass_shatter",
 	"diner_prop_glass_shatter": "glass_shatter",
 	"diner_prop_plate_spill": "plate_spill",
+	"diner_prop_cup_spilled": "cup_spill",
 	"diner_prop_cup_spill": "cup_spill",
 	"diner_prop_menu_flat": "menu_flat",
+	"diner_prop_plant_toppled": "plant_dumped",
 	"diner_prop_plant_dumped": "plant_dumped",
 	"diner_prop_trash": "trash",
 	"diner_prop_stool_snapped": "stool_snapped",
 }
 
-## Art-scaled debris — skip the 0.4 engine shrink when these files exist.
+## Prefer these files; if the canvas is still huge, cap to diamond / debris width.
 const SCALED_BROKEN := {
 	"chair_fallen": ["diner_chair_tipped", "diner_prop_chair_tipped"],
 	"table_toppled": ["diner_prop_table_toppled"],
-	"glass_shatter": ["diner_prop_glass_shatter"],
+	"glass_shatter": ["diner_prop_glass_shards", "diner_prop_glass_shatter"],
 	"plate_spill": ["diner_prop_plate_spill"],
-	"cup_spill": ["diner_prop_cup_spill"],
+	"cup_spill": ["diner_prop_cup_spilled", "diner_prop_cup_spill"],
 	"menu_flat": ["diner_prop_menu_flat"],
-	"plant_dumped": ["diner_prop_plant_dumped"],
+	"plant_dumped": ["diner_prop_plant_toppled", "diner_prop_plant_dumped"],
 	"trash": ["diner_prop_trash"],
 	"stool_snapped": ["diner_prop_stool_snapped"],
+}
+
+## Table-top debris stays under the 36px QC cap. Furniture matches the 64px diamond.
+const BROKEN_MAX_W := {
+	"plate_spill": 32.0,
+	"cup_spill": 32.0,
+	"glass_shatter": 32.0,
+	"menu_flat": 32.0,
+	"trash": 32.0,
+	"chair_fallen": 64.0,
+	"plant_dumped": 64.0,
+	"stool_snapped": 64.0,
+	"table_toppled": 64.0,
 }
 
 var _tex_cache: Dictionary = {}
@@ -223,25 +239,41 @@ func _tex(tile_id: String) -> Texture2D:
 				if loaded:
 					if WALL_IDS.has(tile_id):
 						loaded = _seal_wall_texture(loaded)
+					loaded = _fit_broken_texture(tile_id, loaded)
 					_tex_cache[tile_id] = loaded
 					return loaded
 	_tex_cache[tile_id] = null
 	return null
 
 
-func _art_scaled_broken(tile_id: String) -> bool:
-	if not SCALED_BROKEN.has(tile_id):
-		return false
-	var folders := PackedStringArray([
-		"res://assets/tiles/diner/",
-		"res://assets/tiles/",
-		"res://assets/props/",
-	])
-	for scaled in SCALED_BROKEN[tile_id]:
-		for folder in folders:
-			if ResourceLoader.exists(folder + str(scaled) + ".png"):
-				return true
-	return false
+func _broken_max_width(tile_id: String) -> float:
+	if BROKEN_MAX_W.has(tile_id):
+		return float(BROKEN_MAX_W[tile_id])
+	if DEBRIS_SCALE.has(tile_id):
+		return 32.0
+	return 0.0
+
+
+func _fit_broken_texture(tile_id: String, tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return tex
+	var max_w := _broken_max_width(tile_id)
+	if max_w <= 0.0:
+		return tex
+	var w := float(tex.get_width())
+	if w <= max_w + 0.5:
+		return tex
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var scale := max_w / w
+	var nw := maxi(1, int(round(w * scale)))
+	var nh := maxi(1, int(round(float(tex.get_height()) * scale)))
+	img.resize(nw, nh, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 
 
 func _has_tex(tile_id: String) -> bool:
@@ -550,10 +582,13 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.y_sort_enabled = true
 	sprite.z_as_relative = true
 	sprite.z_index = 0
-	if DEBRIS_SCALE.has(tile_id) and not _art_scaled_broken(tile_id):
-		sprite.scale = Vector2(DEBRIS_SCALE[tile_id], DEBRIS_SCALE[tile_id])
-	elif WALL_IDS.has(tile_id):
+	if WALL_IDS.has(tile_id):
 		sprite.scale = Vector2(1.16, 1.16)
+	else:
+		var cap := _broken_max_width(tile_id)
+		if cap > 0.0 and float(tex.get_width()) > cap:
+			var s := cap / float(tex.get_width())
+			sprite.scale = Vector2(s, s)
 	return sprite
 
 
@@ -608,6 +643,15 @@ func _destroy_props() -> void:
 		_props().move_child(player, -1)
 
 
+func _smash_contact_delay() -> float:
+	## Play jada_smash_se_00..04 (10 fps) then swap the prop.
+	if player and is_instance_valid(player) and player.sprite and player.sprite.sprite_frames:
+		var n := player.sprite.sprite_frames.get_frame_count("smash_se")
+		if n > 0:
+			return float(n) / 10.0
+	return 0.18
+
+
 func _try_player_smash() -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -626,10 +670,17 @@ func _try_player_smash() -> void:
 	var tex := _tex(broken_id)
 	if tex == null:
 		return
-	_smash_swap(target, tex, broken_id)
-	gain_clout(15, "kick clip")
-	GameAudio.play("outburst_smash")
-	_shake_camera(5.0, 0.18)
+	var delay := _smash_contact_delay()
+	get_tree().create_timer(delay).timeout.connect(func():
+		if not is_instance_valid(target):
+			return
+		if bool(target.get_meta("swapped", false)):
+			return
+		_smash_swap(target, tex, broken_id)
+		gain_clout(15, "kick clip")
+		GameAudio.play("outburst_smash")
+		_shake_camera(5.0, 0.18)
+	)
 
 
 func _nearest_smashable(from: Vector2, radius: float) -> Sprite2D:
