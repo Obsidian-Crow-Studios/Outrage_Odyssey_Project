@@ -309,6 +309,10 @@ func _layout_report() -> Dictionary:
 		"register_flip": _register_flip(),
 		"register_cell": _register_cell(),
 		"stations_bounded": _stations_bounded(),
+		"kitchen_l": _kitchen_l(),
+		"kitchen_worker": _kitchen_worker(),
+		"sidewalk_ring": _sidewalk_ring(),
+		"patrons": _patron_count(),
 	}
 
 
@@ -406,6 +410,60 @@ func _stations_bounded() -> bool:
 		if npc.global_position.distance_to(npc.station_home) > 80.0:
 			return false
 	return true
+
+
+func _kitchen_l() -> bool:
+	var has_stem := false
+	var has_window := false
+	for n in get_tree().get_nodes_in_group("wall"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		var gx := int(spr.get_meta("gx", -99))
+		var gy := int(spr.get_meta("gy", -99))
+		var id := str(spr.get_meta("tile_id", ""))
+		if gx == 7 and gy == 0 and id.begins_with("wall"):
+			has_stem = true
+		if gx == 8 and gy == -1 and id.begins_with("window"):
+			has_window = true
+	return has_stem and has_window
+
+
+func _kitchen_worker() -> bool:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.PATRON:
+			var npc := n as GameNPC
+			if str(npc.get_meta("waiter_role", "")) == "kitchen" or npc.waiter_role == "kitchen":
+				if npc.sprite and npc.modulate.a >= 0.98:
+					return true
+	return false
+
+
+func _patron_count() -> int:
+	var n := 0
+	for node in get_tree().get_nodes_in_group("npc"):
+		if node is GameNPC and (node as GameNPC).kind == GameNPC.Kind.PATRON:
+			n += 1
+	return n
+
+
+func _sidewalk_ring() -> bool:
+	var diner := level as Node
+	if diner == null:
+		return false
+	var world := diner.get_node_or_null("World") as Node2D
+	if world == null:
+		return false
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer == null or layer.tile_set == null:
+		return false
+	var hits := 0
+	for gx in range(-2, 14):
+		if layer.get_cell_source_id(Vector2i(gx, -2)) >= 0:
+			hits += 1
+		if layer.get_cell_source_id(Vector2i(gx, 11)) >= 0:
+			hits += 1
+	return hits >= 16
 
 
 func _camera_report() -> Dictionary:
@@ -612,7 +670,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
 	var camera: Dictionary = report.get("camera", {})
 	var roles: Dictionary = cast.get("waiter_roles", {})
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0

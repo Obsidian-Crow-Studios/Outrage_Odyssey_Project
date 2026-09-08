@@ -1,8 +1,9 @@
 extends LevelBase
 
 ## Episode 1 diner — F5 bounce #2 (not a rebuild).
-## Cast: Jada + bartender (bar loop) + register attendant + manager.
+## Cast: Jada + bartender (bar loop) + register attendant + manager + kitchen.
 ## Two stools tucked at the top-left L-bar. Furniture against the sealed walls.
+## Exterior sidewalk/street is decorative; walk stays inside the restaurant.
 
 const FLOOR_W := 12
 const FLOOR_H := 10
@@ -12,6 +13,13 @@ const REGISTER_X := 5
 const REGISTER_Y := 1
 const STOOL_A := Vector2i(1, 2)
 const STOOL_B := Vector2i(2, 2)
+## Half-wall left of the north window at gx=8, forming a clean L with that window wall.
+const KITCHEN_L := Vector2i(7, 0)
+const KITCHEN_WINDOW := Vector2i(8, -1)
+const KITCHEN_WORKER := Vector2i(8, 0)
+## One sidewalk cell outside the wall ring; street fills past that to kill the void.
+const SIDEWALK_PAD := 1
+const STREET_PAD := 3
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -82,6 +90,7 @@ const FOOTPRINTS := {
 	"wall_corner_out": Vector2(64, 32),
 	"window_se": Vector2(64, 32),
 	"door_se": Vector2(64, 32),
+	"floor_sidewalk": Vector2(64, 32),
 }
 
 const TILE_ALIASES := {
@@ -147,6 +156,7 @@ func _ready() -> void:
 	GameAudio.play_venue(1)
 	_build_diner()
 	_frame_venue_camera()
+	_place_city_plate()
 	_flash("WASD move · click staff/loot · E interact · F smash", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
@@ -173,27 +183,37 @@ func _want_qc_capture() -> bool:
 	return false
 
 
+func _process(delta: float) -> void:
+	super._process(delta)
+	_clamp_player_inside()
+
+
 func _frame_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	for gy in FLOOR_H:
-		for gx in FLOOR_W:
+	## Include the sidewalk ring so the camera shows pavement instead of the void.
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
 			var p := world.to_global(_cell_world(gx, gy))
 			min_p.x = minf(min_p.x, p.x)
 			min_p.y = minf(min_p.y, p.y)
 			max_p.x = maxf(max_p.x, p.x)
 			max_p.y = maxf(max_p.y, p.y)
-	min_p += Vector2(-28, -56)
-	max_p += Vector2(28, 36)
+	min_p += Vector2(-20, -40)
+	max_p += Vector2(20, 28)
 	var size := max_p - min_p
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var fit := minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0))
-	var zoom := clampf(fit * 1.08, 1.70, 2.15)
+	var zoom := clampf(fit * 1.04, 1.42, 2.05)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
@@ -225,6 +245,7 @@ func _tex(tile_id: String) -> Texture2D:
 		return _tex_cache[tile_id] as Texture2D
 	var folders := PackedStringArray([
 		"res://assets/tiles/diner/",
+		"res://assets/tiles/exterior/",
 		"res://assets/tiles/",
 		"res://assets/props/",
 	])
@@ -288,6 +309,7 @@ func _has_tex(tile_id: String) -> bool:
 
 
 func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
+	_ensure_generated_ground()
 	var tileset := _make_iso_tileset()
 	if tileset.get_source_count() < 1:
 		return false
@@ -299,6 +321,9 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	var id_walk := 2 if n > 2 else id_b
 	var id_mat := 3 if n > 3 else id_a
 	var id_dirty := 4 if n > 4 else id_a
+	var id_street := 5 if n > 5 else id_walk
+	var id_street_b := 6 if n > 6 else id_street
+	var id_line := 7 if n > 7 else id_street
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
@@ -313,9 +338,7 @@ func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 			if gx == DOOR_X and gy >= FLOOR_H - 2:
 				src_id = id_mat
 			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
-	if n > 2 and _has_tex("floor_sidewalk"):
-		for gx in range(DOOR_X - 1, DOOR_X + 2):
-			layer.set_cell(Vector2i(gx, FLOOR_H), id_walk, Vector2i(0, 0))
+	_paint_exterior_ground(layer, id_walk, id_street, id_street_b, id_line)
 	return true
 
 
@@ -325,7 +348,7 @@ func _make_iso_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var ids := ["floor_a", "floor_b", "floor_sidewalk", "floor_mat", "floor_dirty"]
+	var ids := ["floor_a", "floor_b", "floor_sidewalk", "floor_mat", "floor_dirty", "street", "street_b", "street_line"]
 	for i in ids.size():
 		var tex := _tex(ids[i])
 		if tex == null:
@@ -407,6 +430,21 @@ func _build_polygon_floor() -> void:
 			var tile := IsoHelper.make_floor_tile((gx + gy) % 2 == 0)
 			tile.position = IsoHelper.grid_to_world(gx, gy)
 			floor_root.add_child(tile)
+	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
+	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
+			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+				continue
+			var kind := _exterior_kind(gx, gy)
+			var c := Color(0.34, 0.34, 0.38) if kind == "sidewalk" else Color(0.22, 0.24, 0.28)
+			if kind == "street" and (gx + gy) % 2 == 0:
+				c = Color(0.18, 0.20, 0.24)
+			var tile2 := IsoHelper.make_diamond(c)
+			tile2.position = IsoHelper.grid_to_world(gx, gy)
+			floor_root.add_child(tile2)
 
 
 func _place_enclosure() -> void:
@@ -416,6 +454,8 @@ func _place_enclosure() -> void:
 	## SE corner on three planes (folded paper). Extra=ZERO keeps each face
 	## collinear and the four corners as shared joints.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
+	_place_kitchen_l(props)
+	_block_leaving()
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
@@ -440,6 +480,142 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 			_place_wall(props, "wall_sw", gx2, y1, false, true)
 	_place_wall(props, "wall_corner_out", x0, y1, false, true)
 	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+
+
+func _place_kitchen_l(props: Node2D) -> void:
+	## North window at gx=8 is window_se (SE half). The wall immediately left of
+	## it must share that column axis so the half-wall + window read as one L,
+	## not a staggered SW/SE pair on the north row.
+	_place_wall(props, "wall_se", KITCHEN_L.x, KITCHEN_L.y, false, true)
+
+
+func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int) -> void:
+	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
+	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	for gy in range(y0, y1 + 1):
+		for gx in range(x0, x1 + 1):
+			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+				continue
+			var kind := _exterior_kind(gx, gy)
+			var src := id_walk
+			if kind == "street":
+				src = id_street if (gx + gy) % 2 == 0 else id_street_b
+				if gx == x0 + 1 or gx == x1 - 1 or gy == y0 + 1 or gy == y1 - 1:
+					if (gx + gy) % 4 == 0:
+						src = id_line
+			layer.set_cell(Vector2i(gx, gy), src, Vector2i(0, 0))
+
+
+func _exterior_kind(gx: int, gy: int) -> String:
+	if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
+		return "interior"
+	var sw0 := -1 - SIDEWALK_PAD
+	var sw1 := FLOOR_W + SIDEWALK_PAD
+	var sh0 := -1 - SIDEWALK_PAD
+	var sh1 := FLOOR_H + SIDEWALK_PAD
+	if gx >= sw0 and gx <= sw1 and gy >= sh0 and gy <= sh1:
+		return "sidewalk"
+	return "street"
+
+
+func _ensure_generated_ground() -> void:
+	if not _tex_cache.has("street"):
+		_tex_cache["street"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
+	if not _tex_cache.has("street_b"):
+		_tex_cache["street_b"] = _make_diamond_floor(Color(0.24, 0.26, 0.30, 1.0), Color(0.18, 0.20, 0.23, 1.0))
+	if not _tex_cache.has("street_line"):
+		_tex_cache["street_line"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.82, 0.72, 0.22, 1.0))
+
+
+func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
+	var w := IsoHelper.TILE_W
+	var h := IsoHelper.TILE_H
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var cx := float(w) * 0.5
+	var cy := float(h) * 0.5
+	for y in h:
+		for x in w:
+			var u := absf((float(x) + 0.5 - cx) / cx)
+			var v := absf((float(y) + 0.5 - cy) / cy)
+			if u + v > 1.02:
+				continue
+			var c := c0 if ((x >> 3) + (y >> 2)) % 2 == 0 else c1
+			if u + v > 0.92:
+				c = c.darkened(0.18)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+func _place_city_plate() -> void:
+	var back := get_node_or_null("Backdrop") as Polygon2D
+	if back:
+		back.color = Color(0.22, 0.24, 0.27, 1.0)
+	var tex := _tex("ext_city_backdrop_plate")
+	if tex == null:
+		return
+	var spr := get_node_or_null("CityPlate") as Sprite2D
+	if spr == null:
+		spr = Sprite2D.new()
+		spr.name = "CityPlate"
+		spr.z_index = -15
+		spr.centered = true
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(spr)
+		move_child(spr, 0)
+	spr.texture = tex
+	var vp := get_viewport_rect().size
+	if vp.x < 8.0 or vp.y < 8.0:
+		vp = Vector2(1280, 720)
+	var cam := _game_camera()
+	var zoom := cam.zoom.x if cam else 1.6
+	var world_vp := vp / maxf(zoom, 0.01)
+	var sx := world_vp.x / maxf(float(tex.get_width()), 1.0)
+	var sy := world_vp.y / maxf(float(tex.get_height()), 1.0)
+	var s := maxf(sx, sy) * 1.12
+	spr.scale = Vector2(s, s)
+	if venue_camera_center != Vector2.INF:
+		spr.global_position = venue_camera_center + Vector2(0.0, -40.0)
+	else:
+		spr.position = Vector2.ZERO
+
+
+func _block_leaving() -> void:
+	## Outer walls already seal three sides. The south door is visual-only, so
+	## pin a leave-blocker on the opening and a sidewalk belt just outside.
+	_add_blocker(DOOR_X, FLOOR_H, "door_se")
+	var x0 := -1 - SIDEWALK_PAD
+	var x1 := FLOOR_W + SIDEWALK_PAD
+	var y0 := -1 - SIDEWALK_PAD
+	var y1 := FLOOR_H + SIDEWALK_PAD
+	for gx in range(x0, x1 + 1):
+		_add_blocker(gx, y0, "floor_sidewalk")
+		_add_blocker(gx, y1, "floor_sidewalk")
+	for gy in range(y0 + 1, y1):
+		_add_blocker(x0, gy, "floor_sidewalk")
+		_add_blocker(x1, gy, "floor_sidewalk")
+
+
+func _clamp_player_inside() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	var local := player.position
+	var cell := Vector2i.ZERO
+	if layer and layer.tile_set:
+		cell = layer.local_to_map(local)
+	else:
+		var gx := int(round((local.x / float(IsoHelper.TILE_W) + local.y / float(IsoHelper.TILE_H))))
+		var gy := int(round((local.y / float(IsoHelper.TILE_H) - local.x / float(IsoHelper.TILE_W))))
+		cell = Vector2i(gx, gy)
+	if cell.x >= 0 and cell.x < FLOOR_W and cell.y >= 0 and cell.y < FLOOR_H:
+		return
+	var clamped := Vector2i(clampi(cell.x, 0, FLOOR_W - 1), clampi(cell.y, 0, FLOOR_H - 1))
+	player.position = _cell_world(clamped.x, clamped.y)
+	player.velocity = Vector2.ZERO
+	player.move_target = Vector2.INF
 
 
 func _place_wall_fill() -> void:
@@ -784,6 +960,19 @@ func _spawn_cast() -> void:
 	manager.facing = "se"
 	manager.set_station()
 	manager.force_opaque()
+	## Kitchen worker behind the register-right L (waiter sheet, not a floor waiter).
+	var cook := _add_npc(GameNPC.Kind.PATRON, _cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y))
+	cook.facing = "se"
+	cook.set_meta("waiter_role", "kitchen")
+	cook.waiter_role = "kitchen"
+	cook.set_station_loop(
+		world.to_global(_cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y)),
+		_patrol_world([Vector2i(KITCHEN_WORKER.x, KITCHEN_WORKER.y), Vector2i(9, 0)]),
+		18.0,
+		_patrol_world([Vector2i(8, 1), Vector2i(9, 1)])
+	)
+	cook.label.text = "Kitchen"
+	cook.force_opaque()
 
 	_spawn_table_loot(1, 4, 15, "Fries")
 	_spawn_table_loot(1, 8, 25, "Drink")
