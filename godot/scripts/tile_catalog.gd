@@ -27,7 +27,6 @@ const FILES := {
 	"counter_se": ["counter_se.png"],
 	"register": ["register.png"],
 	"hatch_se": ["hatch_se.png"],
-	"trash": ["trash.png"],
 	"glass": ["glass.png"],
 	"plate": ["plate.png"],
 	"cup": ["cup.png"],
@@ -43,14 +42,15 @@ const FILES := {
 	"hatch_broken": ["hatch_broken.png"],
 	"block_broken": ["block_broken.png"],
 	# Extra outburst scatter — new silhouettes, do not replace intact cells.
-	"table_toppled": ["table_toppled.png"],
-	"chair_fallen": ["chair_fallen.png"],
-	"stool_snapped": ["stool_snapped.png"],
-	"glass_shatter": ["glass_shatter.png"],
-	"plate_spill": ["plate_spill.png"],
-	"cup_spill": ["cup_spill.png"],
-	"menu_flat": ["menu_flat.png"],
-	"plant_dumped": ["plant_dumped.png"],
+	"table_toppled": ["diner_prop_table_toppled.png", "table_toppled.png"],
+	"chair_fallen": ["diner_chair_tipped.png", "diner_prop_chair_tipped.png", "chair_fallen.png"],
+	"stool_snapped": ["diner_prop_stool_snapped.png", "stool_snapped.png"],
+	"glass_shatter": ["diner_prop_glass_shatter.png", "glass_shatter.png"],
+	"plate_spill": ["diner_prop_plate_spill.png", "plate_spill.png"],
+	"cup_spill": ["diner_prop_cup_spill.png", "cup_spill.png"],
+	"menu_flat": ["diner_prop_menu_flat.png", "menu_flat.png"],
+	"plant_dumped": ["diner_prop_plant_dumped.png", "plant_dumped.png"],
+	"trash": ["diner_prop_trash.png", "trash.png"],
 }
 
 

@@ -4,12 +4,16 @@ extends RefCounted
 ## Load Pass 2 character PNGs. Strip iso diamond crop guides in the foot box.
 ## Missing Desktop files stay null so callers can fall back.
 
-const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/"]
+const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/actions/", "res://assets/jada/"]
+## Smash sheets: Art may drop under actions/ (jada_smash_se_00..04) or pass2/.
+const JADA_SMASH_DIRS := ["res://assets/jada/actions/", "res://assets/jada/pass2/", "res://assets/jada/"]
 ## Shippable Ep1 cast (waiter/manager) loads ONLY from assets/npc/.
 ## Blob fallback in assets/npcs/ is deferred-cast only (rival/thief/security).
 const NPC_DIRS := ["res://assets/npc/"]
 const NPC_BLOB_DIRS := ["res://assets/npcs/"]
 const SHIP_ROLES := ["waiter", "manager"]
+## TODO Art: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`, `jada_walk_{dir}_f0.png`,
+## `jada_smash_se_00.png`..`_04.png` (actions/ or pass2/), waiter/manager 8-dir.
 
 static var _cache: Dictionary = {}
 
@@ -35,6 +39,10 @@ static func load_jada(filename: String) -> Texture2D:
 		names.append("jada_" + filename)
 	elif filename.begins_with("jada_walk_"):
 		names.append(filename.substr(5))
+	if filename.begins_with("idle_"):
+		names.append("jada_" + filename)
+	elif filename.begins_with("jada_idle_"):
+		names.append(filename.substr(5))
 	for folder in JADA_DIRS:
 		for name in names:
 			var tex := load_path(str(folder) + name)
@@ -43,8 +51,8 @@ static func load_jada(filename: String) -> Texture2D:
 	return null
 
 
-## TODO Art: fill `res://assets/jada/pass2/jada_smash_{n,ne,e,se,s,sw,w,nw}_00.png`
-## (8-dir kick/swat). Loaders stay ready; missing files return empty.
+## TODO Art: `res://assets/jada/actions/jada_smash_se_00.png` .. `_04.png`
+## (also `res://assets/jada/pass2/jada_smash_{n,ne,e,se,s,sw,w,nw}_00.png`).
 const SMASH_DIRS_8 := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 
@@ -54,22 +62,44 @@ static func load_jada_smash(dir: String) -> Array[Texture2D]:
 		"jada_smash_%s_01.png" % dir,
 		"jada_smash_%s_02.png" % dir,
 		"jada_smash_%s_03.png" % dir,
+		"jada_smash_%s_04.png" % dir,
+		"jada_smash_%s_f0.png" % dir,
+		"jada_smash_%s_f1.png" % dir,
+		"jada_smash_%s_f2.png" % dir,
+		"jada_smash_%s_f3.png" % dir,
+		"jada_smash_%s_f4.png" % dir,
 		"smash_%s_00.png" % dir,
 		"smash_%s_01.png" % dir,
 		"smash_%s_02.png" % dir,
 		"smash_%s_03.png" % dir,
+		"smash_%s_04.png" % dir,
 		"jada_smash_%s.png" % dir,
 		"smash_%s.png" % dir,
 	]
-	return _dedupe(files, true)
+	var loaded: Array[Texture2D] = []
+	for filename in files:
+		for folder in JADA_SMASH_DIRS:
+			var tex := load_path(str(folder) + filename)
+			if tex:
+				loaded.append(tex)
+				break
+	return _dedupe_tex(loaded)
 
 
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
 	var files: Array[String] = [
+		"jada_walk_%s_f0.png" % dir,
+		"jada_walk_%s_f1.png" % dir,
+		"jada_walk_%s_f2.png" % dir,
+		"jada_walk_%s_f3.png" % dir,
 		"jada_walk_%s_00.png" % dir,
 		"jada_walk_%s_01.png" % dir,
 		"jada_walk_%s_02.png" % dir,
 		"jada_walk_%s_03.png" % dir,
+		"walk_%s_f0.png" % dir,
+		"walk_%s_f1.png" % dir,
+		"walk_%s_f2.png" % dir,
+		"walk_%s_f3.png" % dir,
 		"walk_%s_00.png" % dir,
 		"walk_%s_01.png" % dir,
 		"walk_%s_02.png" % dir,
@@ -92,6 +122,9 @@ static func load_npc(role: String, pose: String, dir: String) -> Texture2D:
 static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Texture2D]:
 	var files: Array[String] = [
 		"%s_%s_%s_f0.png" % [role, pose, dir],
+		"%s_%s_%s_f1.png" % [role, pose, dir],
+		"%s_%s_%s_f2.png" % [role, pose, dir],
+		"%s_%s_%s_f3.png" % [role, pose, dir],
 		"%s_%s_%s.png" % [role, pose, dir],
 		"%s_%s_%s_00.png" % [role, pose, dir],
 		"%s_%s_%s_01.png" % [role, pose, dir],
@@ -234,6 +267,8 @@ static func _aliases(filename: String) -> Array[String]:
 		names.append(filename.replace("_02.png", "_2.png"))
 	elif filename.ends_with("_03.png"):
 		names.append(filename.replace("_03.png", "_3.png"))
+	elif filename.ends_with("_04.png"):
+		names.append(filename.replace("_04.png", "_4.png"))
 	elif filename.ends_with("_0.png"):
 		names.append(filename.replace("_0.png", "_00.png"))
 	elif filename.ends_with("_1.png"):
@@ -242,6 +277,8 @@ static func _aliases(filename: String) -> Array[String]:
 		names.append(filename.replace("_2.png", "_02.png"))
 	elif filename.ends_with("_3.png"):
 		names.append(filename.replace("_3.png", "_03.png"))
+	elif filename.ends_with("_4.png"):
+		names.append(filename.replace("_4.png", "_04.png"))
 	return names
 
 

@@ -7,12 +7,16 @@ const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
 
-## Pass 2 Jada only — 8-bit iso frames. Old portraits are not used in-world.
+## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
 const IDLE_FILES := {
-	"sw": "idle_sw.png",
-	"se": "idle_se.png",
-	"ne": "idle_ne.png",
-	"nw": "idle_nw.png",
+	"n": "jada_idle_n.png",
+	"ne": "jada_idle_ne.png",
+	"e": "jada_idle_e.png",
+	"se": "jada_idle_se.png",
+	"s": "jada_idle_s.png",
+	"sw": "jada_idle_sw.png",
+	"w": "jada_idle_w.png",
+	"nw": "jada_idle_nw.png",
 }
 
 @onready var sprite: AnimatedSprite2D = $Anim
@@ -93,15 +97,16 @@ func try_smash() -> bool:
 
 
 func _play_smash() -> void:
-	var dir := facing
-	var anim := "smash_%s" % dir
-	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
-		_playing = anim
-		sprite.play(anim)
-		if not sprite.animation_finished.is_connected(_end_smash):
-			sprite.animation_finished.connect(_end_smash, CONNECT_ONE_SHOT)
-		return
-	## Stub hook — Art will drop jada_smash_* 8-dir sheets into pass2/.
+	for dir in IsoHelper.anim_fallbacks(facing):
+		var anim := "smash_%s" % dir
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
+			_playing = anim
+			sprite.flip_h = false
+			sprite.play(anim)
+			if not sprite.animation_finished.is_connected(_end_smash):
+				sprite.animation_finished.connect(_end_smash, CONNECT_ONE_SHOT)
+			return
+	## Stub hook — Art will drop jada_smash_se_00..04 under actions/ or pass2/.
 	var tw := create_tween()
 	tw.tween_property(sprite, "scale", Vector2(1.18, 0.88), 0.05)
 	tw.tween_property(sprite, "rotation", 0.18 if facing.ends_with("e") else -0.18, 0.06)
@@ -137,12 +142,25 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 
 
 func _play_locomotion(moving: bool) -> void:
-	var dir := facing
 	var flip := false
-	if moving and facing == "sw" and not _has_sw_walk:
-		dir = "se"
+	var anim := ""
+	for dir in IsoHelper.anim_fallbacks(facing):
+		var candidate := ("walk_" if moving else "idle_") + dir
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
+			anim = candidate
+			break
+		if moving:
+			var idle_candidate := "idle_" + dir
+			if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
+				anim = idle_candidate
+				break
+	if anim == "" and moving and facing == "sw" and not _has_sw_walk:
+		anim = "walk_se" if _has_anim("walk_se") else "idle_se"
 		flip = true
-	var anim := ("walk_" if moving else "idle_") + dir
+	if anim == "":
+		anim = "idle_se"
+	if anim.ends_with("_se") and facing in ["sw", "w"] and not _has_sw_walk:
+		flip = true
 	sprite.flip_h = flip
 	# Never restart a playing cycle — that froze Jada on frame 0.
 	if _playing == anim and sprite.is_playing():
@@ -150,9 +168,10 @@ func _play_locomotion(moving: bool) -> void:
 	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
 		_playing = anim
 		sprite.play(anim)
-	elif sprite.sprite_frames and sprite.sprite_frames.has_animation("idle_se"):
-		_playing = "idle_se"
-		sprite.play("idle_se")
+
+
+func _has_anim(name: String) -> bool:
+	return sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name) and sprite.sprite_frames.get_frame_count(name) > 0
 
 
 func _apply_pose_modulate() -> void:
@@ -175,27 +194,25 @@ func _apply_pose_modulate() -> void:
 func _build_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
 	var idle_tex: Dictionary = {}
-	for dir in IsoHelper.FACINGS:
+	for dir in IsoHelper.FACINGS_8:
 		var idle_name := "idle_%s" % dir
 		frames.add_animation(idle_name)
 		frames.set_animation_loop(idle_name, true)
 		frames.set_animation_speed(idle_name, 1.0)
-		var tex := IsoFrames.load_jada(str(IDLE_FILES.get(dir, "")))
+		var tex := IsoFrames.load_jada(str(IDLE_FILES.get(dir, "jada_idle_%s.png" % dir)))
+		if tex == null:
+			tex = IsoFrames.load_jada("idle_%s.png" % dir)
 		if tex:
 			idle_tex[dir] = tex
 			frames.add_frame(idle_name, tex)
 
-	var se_walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("se"), idle_tex.get("se") as Texture2D)
-	var sw_walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("sw"), idle_tex.get("sw") as Texture2D)
-	_has_sw_walk = IsoFrames.unique_count(IsoFrames.load_jada_walk("sw")) >= 2
-	if not _has_sw_walk:
-		sw_walk.clear()
-
-	_add_walk(frames, "se", se_walk)
-	if _has_sw_walk:
-		_add_walk(frames, "sw", sw_walk)
-	_add_walk(frames, "ne", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("ne"), idle_tex.get("ne") as Texture2D))
-	_add_walk(frames, "nw", IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk("nw"), idle_tex.get("nw") as Texture2D))
+	for dir in IsoHelper.FACINGS_8:
+		var walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk(dir), idle_tex.get(dir) as Texture2D)
+		if dir == "sw":
+			_has_sw_walk = IsoFrames.unique_count(IsoFrames.load_jada_walk("sw")) >= 2
+			if not _has_sw_walk:
+				walk.clear()
+		_add_walk(frames, dir, walk)
 	_add_smash_anims(frames)
 	return frames
 

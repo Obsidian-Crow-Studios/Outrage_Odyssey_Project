@@ -130,6 +130,13 @@ func _play_locomotion(moving: bool) -> void:
 	var dir := facing
 	var flip := false
 	var anim := ("walk_" if moving else "idle_") + dir
+	if not _has_anim(anim):
+		for fallback in IsoHelper.anim_fallbacks(dir):
+			var candidate := ("walk_" if moving else "idle_") + fallback
+			if _has_anim(candidate):
+				dir = fallback
+				anim = candidate
+				break
 	if not _has_anim(anim) and dir == "sw":
 		dir = "se"
 		flip = true
@@ -193,7 +200,7 @@ func _next_dest() -> Vector2:
 func _build_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
 	var role := role_id()
-	for dir in IsoHelper.FACINGS:
+	for dir in IsoHelper.FACINGS_8:
 		var idle_name := "idle_%s" % dir
 		frames.add_animation(idle_name)
 		frames.set_animation_loop(idle_name, true)

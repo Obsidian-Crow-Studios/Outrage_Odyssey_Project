@@ -86,6 +86,30 @@ const TILE_ALIASES := {
 	"stool_tipped": "stool_snapped",
 	"register_open": "register_broken",
 	"vent_block": "block_broken",
+	## Art-scaled broken tiles (prefer these when they land).
+	"diner_chair_tipped": "chair_fallen",
+	"diner_prop_chair_tipped": "chair_fallen",
+	"diner_prop_table_toppled": "table_toppled",
+	"diner_prop_glass_shatter": "glass_shatter",
+	"diner_prop_plate_spill": "plate_spill",
+	"diner_prop_cup_spill": "cup_spill",
+	"diner_prop_menu_flat": "menu_flat",
+	"diner_prop_plant_dumped": "plant_dumped",
+	"diner_prop_trash": "trash",
+	"diner_prop_stool_snapped": "stool_snapped",
+}
+
+## Art-scaled debris — skip the 0.4 engine shrink when these files exist.
+const SCALED_BROKEN := {
+	"chair_fallen": ["diner_chair_tipped", "diner_prop_chair_tipped"],
+	"table_toppled": ["diner_prop_table_toppled"],
+	"glass_shatter": ["diner_prop_glass_shatter"],
+	"plate_spill": ["diner_prop_plate_spill"],
+	"cup_spill": ["diner_prop_cup_spill"],
+	"menu_flat": ["diner_prop_menu_flat"],
+	"plant_dumped": ["diner_prop_plant_dumped"],
+	"trash": ["diner_prop_trash"],
+	"stool_snapped": ["diner_prop_stool_snapped"],
 }
 
 var _tex_cache: Dictionary = {}
@@ -181,7 +205,11 @@ func _tex(tile_id: String) -> Texture2D:
 		"res://assets/tiles/",
 		"res://assets/props/",
 	])
-	var names := PackedStringArray([tile_id])
+	var names := PackedStringArray()
+	if SCALED_BROKEN.has(tile_id):
+		for scaled in SCALED_BROKEN[tile_id]:
+			names.append(str(scaled))
+	names.append(tile_id)
 	if TILE_ALIASES.has(tile_id):
 		names.append(str(TILE_ALIASES[tile_id]))
 	for key in TILE_ALIASES:
@@ -199,6 +227,21 @@ func _tex(tile_id: String) -> Texture2D:
 					return loaded
 	_tex_cache[tile_id] = null
 	return null
+
+
+func _art_scaled_broken(tile_id: String) -> bool:
+	if not SCALED_BROKEN.has(tile_id):
+		return false
+	var folders := PackedStringArray([
+		"res://assets/tiles/diner/",
+		"res://assets/tiles/",
+		"res://assets/props/",
+	])
+	for scaled in SCALED_BROKEN[tile_id]:
+		for folder in folders:
+			if ResourceLoader.exists(folder + str(scaled) + ".png"):
+				return true
+	return false
 
 
 func _has_tex(tile_id: String) -> bool:
@@ -507,7 +550,7 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.y_sort_enabled = true
 	sprite.z_as_relative = true
 	sprite.z_index = 0
-	if DEBRIS_SCALE.has(tile_id):
+	if DEBRIS_SCALE.has(tile_id) and not _art_scaled_broken(tile_id):
 		sprite.scale = Vector2(DEBRIS_SCALE[tile_id], DEBRIS_SCALE[tile_id])
 	elif WALL_IDS.has(tile_id):
 		sprite.scale = Vector2(1.16, 1.16)

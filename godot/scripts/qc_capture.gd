@@ -29,7 +29,7 @@ func run(host: LevelBase) -> void:
 
 	var player := level.player
 	var frames := player.sprite.sprite_frames
-	for anim in ["idle_se", "walk_se", "walk_ne", "walk_nw", "walk_sw"]:
+	for anim in ["idle_se", "idle_n", "walk_se", "walk_ne", "walk_nw", "walk_sw", "walk_e", "smash_se"]:
 		if frames and frames.has_animation(anim):
 			report["jada_anims"][anim] = frames.get_frame_count(anim)
 
@@ -402,6 +402,11 @@ func _smash_hook_report() -> Dictionary:
 		"try_smash": has_try,
 		"smash_anims": smash_anims,
 		"input_mapped": InputMap.has_action("smash"),
+		"actions_dir": ResourceLoader.exists("res://assets/jada/actions/jada_smash_se_00.png"),
+		"pass2_smash": ResourceLoader.exists("res://assets/jada/pass2/jada_smash_se_00.png"),
+		"jada_idle_n": ResourceLoader.exists("res://assets/jada/pass2/jada_idle_n.png"),
+		"jada_walk_se_f0": ResourceLoader.exists("res://assets/jada/pass2/jada_walk_se_f0.png"),
+		"diner_chair_tipped": ResourceLoader.exists("res://assets/tiles/diner/diner_chair_tipped.png") or ResourceLoader.exists("res://assets/props/diner_chair_tipped.png"),
 	}
 
 
@@ -446,8 +451,11 @@ func _outburst_report() -> Dictionary:
 			var spr := n as Sprite2D
 			var id := str(spr.get_meta("tile_id", ""))
 			if id in ["plate_spill", "cup_spill", "menu_flat", "trash", "glass_shatter"]:
-				debris_scales.append({"id": id, "scale": spr.scale.x})
-				if spr.scale.x > 0.55:
+				var vis := 0.0
+				if spr.texture:
+					vis = float(spr.texture.get_width()) * spr.scale.x
+				debris_scales.append({"id": id, "scale": spr.scale.x, "vis_w": vis})
+				if vis > 36.0:
 					debris_ok = false
 	return {
 		"swapped_1to1": swapped,
