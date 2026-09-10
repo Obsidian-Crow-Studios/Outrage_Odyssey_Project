@@ -30,13 +30,15 @@ const BARTENDER_BEHIND := Vector2(0.0, -10.0)
 ## Sidewalk belt outside the sealed hull; street fills past that as a flat ring.
 const SIDEWALK_PAD := 2
 const STREET_PAD := 3
-const SIDEWALK_COLOR := Color(0.86, 0.85, 0.82, 1.0)
+const SIDEWALK_COLOR := Color(0.74, 0.73, 0.70, 1.0)
 const STREET_COLOR := Color(0.16, 0.17, 0.19, 1.0)
+const CURB_COLOR := Color(0.42, 0.41, 0.39, 1.0)
 const HULL_CREAM := Color(0.96, 0.90, 0.78, 1.0)
 const HULL_GREEN := Color(0.22, 0.46, 0.31, 1.0)
 const HULL_ROOF := Color(0.18, 0.20, 0.22, 1.0)
 const HULL_INK := Color(0.12, 0.16, 0.14, 1.0)
-const HULL_THICK := 26.0
+## Keep this under the sidewalk belt so the ring stays visible.
+const HULL_THICK := 28.0
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -794,8 +796,20 @@ func _place_exterior_rings() -> void:
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
 	)
+	## Start the sidewalk outside the hull footprint so cream walls do not eat the ring.
+	var center := (wall[0] + wall[1] + wall[2] + wall[3]) * 0.25
+	var hull_outer: Array[Vector2] = []
+	for i in 4:
+		var radial := wall[i] - center
+		var n := radial.normalized() if radial.length_squared() > 0.01 else Vector2.ZERO
+		hull_outer.append(wall[i] + n * HULL_THICK)
 	_add_ring_band(rings, walk, street, STREET_COLOR)
-	_add_ring_band(rings, wall, walk, SIDEWALK_COLOR)
+	_add_ring_band(rings, hull_outer, walk, SIDEWALK_COLOR)
+	## Thin curb so the sidewalk reads as a pad, not cream wall bleed.
+	var curb: Array[Vector2] = []
+	for i in 4:
+		curb.append(walk[i].lerp(street[i], 0.08))
+	_add_ring_band(rings, walk, curb, CURB_COLOR)
 	_add_street_dashes(rings, walk, street)
 
 
@@ -878,12 +892,12 @@ func _place_wall_fill() -> void:
 	var center := (nw + ne + se + sw) * 0.25
 	var door_e := _cell_world(DOOR_X + 1, y1)
 	var door_w := _cell_world(DOOR_X - 1, y1)
-	## North is behind the bar — taller cream face. South stays shorter + door.
-	_add_sealed_face(fill, nw, ne, center, 88.0, 22.0)
-	_add_sealed_face(fill, ne, se, center, 56.0, 20.0)
-	_add_sealed_face(fill, se, door_e, center, 40.0, 18.0)
-	_add_sealed_face(fill, door_w, sw, center, 40.0, 18.0)
-	_add_sealed_face(fill, sw, nw, center, 56.0, 20.0)
+	## Modest height so the sidewalk ring stays visible. North is the back wall.
+	_add_sealed_face(fill, nw, ne, center, 34.0, 14.0)
+	_add_sealed_face(fill, ne, se, center, 26.0, 12.0)
+	_add_sealed_face(fill, se, door_e, center, 20.0, 10.0)
+	_add_sealed_face(fill, door_w, sw, center, 20.0, 10.0)
+	_add_sealed_face(fill, sw, nw, center, 26.0, 12.0)
 	_add_hull_door(fill, door_w, door_e, center)
 	_add_hull_window(fill, 3, y0, center)
 	_add_hull_window(fill, KITCHEN_WINDOW.x, y0, center)
@@ -906,16 +920,20 @@ func _add_sealed_face(fill: Node2D, a: Vector2, b: Vector2, center: Vector2, hei
 		return
 	var outer_a := a + outward * HULL_THICK
 	var outer_b := b + outward * HULL_THICK
+	var mid_a := a + outward * (HULL_THICK * 0.58)
+	var mid_b := b + outward * (HULL_THICK * 0.58)
 	var rise_green := Vector2(0.0, -wainscot)
 	var rise_cream := Vector2(0.0, -height)
-	var rise_roof := Vector2(0.0, -(height + 8.0))
-	## Looking-down cap — cream envelope, not a green floor lip.
-	_add_quad(fill, a, b, outer_b, outer_a, HULL_CREAM)
+	var rise_roof := Vector2(0.0, -(height + 5.0))
+	## Looking-down envelope: cream inner cap + green outer wainscot band.
+	_add_quad(fill, a, b, mid_b, mid_a, HULL_CREAM)
+	_add_quad(fill, mid_a, mid_b, outer_b, outer_a, HULL_GREEN)
+	_add_quad(fill, a + Vector2(0.0, 1.0), b + Vector2(0.0, 1.0), b, a, HULL_INK)
 	_add_quad(fill, outer_a + Vector2(0.0, 2.0), outer_b + Vector2(0.0, 2.0), outer_b, outer_a, HULL_INK)
+	## Short outer faces — do not project a tall cream slab over the sidewalk.
 	_add_quad(fill, outer_a, outer_b, outer_b + rise_green, outer_a + rise_green, HULL_GREEN)
 	_add_quad(fill, outer_a + rise_green, outer_b + rise_green, outer_b + rise_cream, outer_a + rise_cream, HULL_CREAM)
-	_add_quad(fill, a + rise_cream, b + rise_cream, outer_b + rise_cream, outer_a + rise_cream, HULL_CREAM)
-	_add_quad(fill, a + rise_cream, b + rise_cream, outer_b + rise_roof, outer_a + rise_roof, HULL_ROOF)
+	_add_quad(fill, outer_a + rise_cream, outer_b + rise_cream, outer_b + rise_roof, outer_a + rise_roof, HULL_ROOF)
 
 
 func _add_hull_door(fill: Node2D, door_w: Vector2, door_e: Vector2, center: Vector2) -> void:
