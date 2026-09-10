@@ -1,9 +1,10 @@
 extends LevelBase
 
-## Episode 1 diner — F5 bounce #2 (not a rebuild).
-## Cast: Jada + bartender (bar loop) + register attendant + manager + kitchen.
-## Two stools tucked at the top-left L-bar. Furniture against the sealed walls.
-## Exterior sidewalk/street is decorative; walk stays inside the restaurant.
+## Episode 1 diner — F5 bounce #3 (not a rebuild).
+## Cast: Jada + bartender (behind bar) + register attendant + manager + kitchen.
+## Two stools on the customer side of the RIGHT half of the bar.
+## Kitchen is a recessed L (window wall + SW half-wall) register-right.
+## Exterior sidewalk/street is a FLAT diamond ring (no 3D iso slabs). Walk = interior.
 
 const FLOOR_W := 12
 const FLOOR_H := 10
@@ -11,14 +12,18 @@ const DOOR_X := 6
 const SERVICE_Y := 3
 const REGISTER_X := 5
 const REGISTER_Y := 1
-const STOOL_A := Vector2i(1, 2)
-const STOOL_B := Vector2i(2, 2)
-## Half-wall left of the north window at gx=8, forming a clean L with that window wall.
-const KITCHEN_L := Vector2i(7, 0)
-const KITCHEN_WINDOW := Vector2i(8, -1)
-const KITCHEN_WORKER := Vector2i(8, 0)
+const STOOL_A := Vector2i(6, 2)
+const STOOL_B := Vector2i(7, 2)
+## Recessed L register-right: SW half-wall stem + north window over the hatch.
+const KITCHEN_L := Vector2i(8, 0)
+const KITCHEN_L2 := Vector2i(8, 1)
+const KITCHEN_WINDOW := Vector2i(9, -1)
+const KITCHEN_WORKER := Vector2i(9, 0)
+const HATCH := Vector2i(9, 1)
+const BARTENDER_A := Vector2i(3, 0)
+const BARTENDER_B := Vector2i(6, 0)
 ## One sidewalk cell outside the wall ring; street fills past that to kill the void.
-const SIDEWALK_PAD := 1
+const SIDEWALK_PAD := 2
 const STREET_PAD := 3
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
@@ -475,93 +480,42 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## wall_se / window_se / door_se occupy the RIGHT half of the diamond
-	## (SE edge, runs +gy = east/west columns). wall_sw occupies the LEFT
-	## half (SW edge, runs +gx = north/south rows). Using SE tiles on the
-	## south row made each segment a fin — folded-paper stagger.
-	_place_wall(props, "wall_corner_in", x0, y0, false, true)
-	_place_wall(props, "wall_corner_in", x1, y0, true, true)
+	## Art lock: wall_se sits on the NE edge (+gx); wall_sw on the NW edge (+gy).
+	## Stamping those 3D panels on every ring cell is what reads as a zigzag of
+	## freestanding partitions. The thick hull is the sealed envelope; only
+	## corners / windows / door stay as sprites.
+	## Corners are hull geometry — extra corner sprites read as leftover partitions.
 	for gx in range(x0 + 1, x1):
-		if gx in [3, 8]:
-			_place_wall(props, "window_se", gx, y0, true, true)
+		if gx in [3, KITCHEN_WINDOW.x]:
+			_place_wall(props, "window_se", gx, y0, false, true)
 		else:
-			_place_wall(props, "wall_sw", gx, y0, false, true)
+			_add_blocker(gx, y0, "wall_se")
+	_add_blocker(x0, y0, "wall_corner_in")
+	_add_blocker(x1, y0, "wall_corner_in")
 	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_se", x0, gy, false, true)
-		_place_wall(props, "wall_se", x1, gy, false, true)
+		_add_blocker(x0, gy, "wall_sw")
+		_add_blocker(x1, gy, "wall_sw")
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
-			_place_wall(props, "door_se", gx2, y1, true, false)
+			_place_wall(props, "door_se", gx2, y1, false, false)
 		else:
-			_place_wall(props, "wall_sw", gx2, y1, false, true)
-	_place_wall(props, "wall_corner_out", x0, y1, false, true)
-	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+			_add_blocker(gx2, y1, "wall_se")
+	_add_blocker(x0, y1, "wall_corner_out")
+	_add_blocker(x1, y1, "wall_corner_out")
 
 
 func _place_kitchen_l(props: Node2D) -> void:
-	## North window at gx=8 is window_se (SE half). The wall immediately left of
-	## it must share that column axis so the half-wall + window read as one L,
-	## not a staggered SW/SE pair on the north row.
-	_place_wall(props, "wall_se", KITCHEN_L.x, KITCHEN_L.y, false, true)
+	## Recessed L: north window_se (ring at gx=9) + SW half-wall stem so the
+	## cook can loop behind the hatch. Stem is perpendicular to the window wall.
+	_place_wall(props, "wall_sw", KITCHEN_L.x, KITCHEN_L.y, false, true)
+	_place_wall(props, "wall_sw", KITCHEN_L2.x, KITCHEN_L2.y, false, true)
 
 
 func _place_exterior_slices() -> void:
-	## Art's 3D iso slabs, scaled to one diner cell. Decorative only — no
-	## footprints. TileMap diamonds underneath still kill the void.
-	var root := world.get_node_or_null("ExteriorSlices") as Node2D
-	if root == null:
-		root = Node2D.new()
-		root.name = "ExteriorSlices"
-		root.z_index = -9
-		root.y_sort_enabled = false
-		world.add_child(root)
-	var x0 := -1 - SIDEWALK_PAD
-	var x1 := FLOOR_W + SIDEWALK_PAD
-	var y0 := -1 - SIDEWALK_PAD
-	var y1 := FLOOR_H + SIDEWALK_PAD
-	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y0, false)
-	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y0, true)
-	_stamp_ext_slice(root, "ext_sidewalk_corner", x0, y1, false)
-	_stamp_ext_slice(root, "ext_sidewalk_corner", x1, y1, true)
-	for gx in range(x0 + 1, x1):
-		var north_id := "ext_sidewalk_curb"
-		if gx == DOOR_X:
-			north_id = "ext_transition"
-		_stamp_ext_slice(root, north_id, gx, y0, false)
-		var south_id := "ext_street_gutter"
-		if gx == DOOR_X:
-			south_id = "ext_transition"
-		elif (gx % 3) == 0:
-			south_id = "ext_curb_seg"
-		_stamp_ext_slice(root, south_id, gx, y1, false)
-	for gy in range(y0 + 1, y1):
-		var west_id := "ext_sidewalk_curb" if (gy % 2) == 0 else "ext_sidewalk"
-		_stamp_ext_slice(root, west_id, x0, gy, false)
-		var east_id := "ext_street_gutter" if (gy % 2) == 0 else "ext_sidewalk_crack"
-		_stamp_ext_slice(root, east_id, x1, gy, true)
-	_stamp_ext_slice(root, "ext_sidewalk_manhole", x0 + 2, y1, false)
-	_stamp_ext_slice(root, "ext_street_white", x1 + 1, y0 + 2, false)
-	_stamp_ext_slice(root, "ext_street_round_curb", x0 - 1, y1 - 2, false)
-
-
-func _stamp_ext_slice(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool) -> void:
-	var tex := _tex(tile_id)
-	if tex == null:
-		return
-	var spr := Sprite2D.new()
-	spr.texture = tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.centered = true
-	spr.flip_h = flip
-	var s := float(IsoHelper.TILE_W) / maxf(float(tex.get_width()), 1.0)
-	spr.scale = Vector2(s, s)
-	spr.position = _cell_world(gx, gy)
-	spr.z_index = 0
-	spr.add_to_group("exterior_slice")
-	spr.set_meta("tile_id", tile_id)
-	spr.set_meta("gx", gx)
-	spr.set_meta("gy", gy)
-	parent.add_child(spr)
+	## Do NOT stamp Art's 3D iso slabs onto the grid. Each slab has a top PLUS
+	## two side faces; neighboring cells then read as a staircase. The TileMap
+	## already paints flattened 64×32 diamonds from those same sheets.
+	pass
 
 
 func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int, id_curb: int) -> void:
@@ -569,6 +523,10 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
 	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
 	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	var sw0 := -1 - SIDEWALK_PAD
+	var sw1 := FLOOR_W + SIDEWALK_PAD
+	var sh0 := -1 - SIDEWALK_PAD
+	var sh1 := FLOOR_H + SIDEWALK_PAD
 	for gy in range(y0, y1 + 1):
 		for gx in range(x0, x1 + 1):
 			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
@@ -576,17 +534,14 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 			var kind := _exterior_kind(gx, gy)
 			var src := id_walk
 			if kind == "sidewalk":
-				var edge := gx == x0 + STREET_PAD or gx == x1 - STREET_PAD or gy == y0 + STREET_PAD or gy == y1 - STREET_PAD
-				## Outer sidewalk cell is the curb/gutter against the street.
-				if edge:
-					src = id_curb
-				elif (gx + gy) % 5 == 0:
-					src = id_walk
+				## Outer sidewalk cell is the curb against the street — one ring, not a checker.
+				var edge := gx == sw0 or gx == sw1 or gy == sh0 or gy == sh1
+				src = id_curb if edge else id_walk
 			elif kind == "street":
 				src = id_street if (gx + gy) % 2 == 0 else id_street_b
-				if gx == x0 + 1 or gx == x1 - 1 or gy == y0 + 1 or gy == y1 - 1:
-					if (gx + gy) % 4 == 0:
-						src = id_line
+				var just_out := gx == sw0 - 1 or gx == sw1 + 1 or gy == sh0 - 1 or gy == sh1 + 1
+				if just_out and (gx + gy) % 5 == 0:
+					src = id_line
 			layer.set_cell(Vector2i(gx, gy), src, Vector2i(0, 0))
 
 
@@ -614,9 +569,9 @@ func _ensure_exterior_tiles() -> void:
 		if _tex_cache["ext_street_tile"] == null:
 			_tex_cache["ext_street_tile"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
 	if not _tex_cache.has("ext_street_b_tile"):
-		_tex_cache["ext_street_b_tile"] = _fit_ext_diamond("ext_street_gutter")
-		if _tex_cache["ext_street_b_tile"] == null:
-			_tex_cache["ext_street_b_tile"] = _tex_cache["ext_street_tile"]
+		## Low-contrast asphalt twin — do NOT use gutter/curb tops here (those
+		## read as sidewalk and checker the ring into chaos).
+		_tex_cache["ext_street_b_tile"] = _make_diamond_floor(Color(0.20, 0.22, 0.25, 1.0), Color(0.16, 0.18, 0.21, 1.0))
 	if not _tex_cache.has("ext_street_line_tile"):
 		_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_yellow")
 		if _tex_cache["ext_street_line_tile"] == null:
@@ -656,7 +611,17 @@ func _fit_ext_diamond(tile_id: String) -> Texture2D:
 				max_y = maxi(max_y, y)
 	if max_x < min_x:
 		return null
-	var crop := src.get_region(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	## Art sheets are 3D iso slabs (top diamond + two side faces). Cropping the
+	## full bbox and squashing it onto a 64×32 tile keeps the SIDES in the
+	## floor, so neighboring cells stack like stairs. Keep the 2:1 top face.
+	var bw := max_x - min_x + 1
+	var bh := max_y - min_y + 1
+	var top_h := int(round(float(bw) * 0.5))
+	if bh <= top_h + 8:
+		top_h = bh
+	else:
+		top_h = mini(top_h, bh)
+	var crop := src.get_region(Rect2i(min_x, min_y, bw, top_h))
 	crop.resize(IsoHelper.TILE_W, IsoHelper.TILE_H, Image.INTERPOLATE_NEAREST)
 	var dest := Image.create(IsoHelper.TILE_W, IsoHelper.TILE_H, false, Image.FORMAT_RGBA8)
 	dest.fill(Color(0, 0, 0, 0))
@@ -762,41 +727,57 @@ func _clamp_player_inside() -> void:
 
 
 func _place_wall_fill() -> void:
-	## Two-point ribbons on the four outer-ring corners. Walking cell tips
-	## mixed N/E/S vertices into a sawtooth behind the sprites.
+	## Thick two-tone hull on the four diamond faces. Paper-thin center-line
+	## ribbons sat inside the wall tiles, so the outer silhouette stayed a
+	## zigzag of green partition panels against the sidewalk.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
-	var rise := Vector2(0.0, -56.0)
-	var nw := _cell_world(-1, -1)
-	var ne := _cell_world(FLOOR_W, -1)
-	var se := _cell_world(FLOOR_W, FLOOR_H)
-	var sw := _cell_world(-1, FLOOR_H)
-	_add_wall_ribbon(fill, [nw, ne], rise)
-	_add_wall_ribbon(fill, [ne, se], rise)
-	var door_e := _cell_world(DOOR_X + 1, FLOOR_H)
-	var door_w := _cell_world(DOOR_X - 1, FLOOR_H)
-	_add_wall_ribbon(fill, [se, door_e], rise)
-	_add_wall_ribbon(fill, [door_w, sw], rise)
-	_add_wall_ribbon(fill, [sw, nw], rise)
+	var x0 := -1
+	var x1 := FLOOR_W
+	var y0 := -1
+	var y1 := FLOOR_H
+	var nw := _cell_world(x0, y0)
+	var ne := _cell_world(x1, y0)
+	var se := _cell_world(x1, y1)
+	var sw := _cell_world(x0, y1)
+	var hw := IsoHelper.TILE_W * 0.5
+	var hh := IsoHelper.TILE_H * 0.5
+	## Outer edge stays on the wall-ring cell centers so the sidewalk ring
+	## remains visible. Thickness goes inward into the building.
+	_add_hull_face(fill, nw, ne, Vector2(-hw * 0.75, hh * 0.75))
+	_add_hull_face(fill, ne, se, Vector2(-hw * 0.75, -hh * 0.75))
+	var door_e := _cell_world(DOOR_X + 1, y1)
+	var door_w := _cell_world(DOOR_X - 1, y1)
+	_add_hull_face(fill, se, door_e, Vector2(hw * 0.75, -hh * 0.75))
+	_add_hull_face(fill, door_w, sw, Vector2(hw * 0.75, -hh * 0.75))
+	_add_hull_face(fill, sw, nw, Vector2(hw * 0.75, hh * 0.75))
 
 
-func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
-	if bottoms.size() < 2:
-		return
+func _add_hull_face(fill: Node2D, outer_a: Vector2, outer_b: Vector2, inward: Vector2) -> void:
+	var inner_a := outer_a + inward
+	var inner_b := outer_b + inward
+	var cream := Color(0.96, 0.89, 0.77, 1.0)
+	var green := Color(0.22, 0.46, 0.31, 1.0)
+	var rise_green := Vector2(0.0, -28.0)
+	var rise_cream := Vector2(0.0, -78.0)
+	var ink := Color(0.12, 0.18, 0.14, 1.0)
+	_add_quad(fill, outer_a + Vector2(0, 1), outer_b + Vector2(0, 1), outer_b + rise_cream + Vector2(0, 1), outer_a + rise_cream + Vector2(0, 1), ink)
+	_add_quad(fill, outer_a, outer_b, outer_b + rise_green, outer_a + rise_green, green)
+	_add_quad(fill, outer_a + rise_green, outer_b + rise_green, outer_b + rise_cream, outer_a + rise_cream, cream)
+	## Inner vertical face — the camera sits south, so the north wall is this face.
+	_add_quad(fill, inner_a, inner_b, inner_b + rise_green, inner_a + rise_green, green)
+	_add_quad(fill, inner_a + rise_green, inner_b + rise_green, inner_b + rise_cream, inner_a + rise_cream, cream)
+	_add_quad(fill, outer_a + rise_cream, outer_b + rise_cream, inner_b + rise_cream, inner_a + rise_cream, cream)
+
+
+func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
 	var poly := Polygon2D.new()
-	poly.color = Color(0.22, 0.46, 0.31, 1.0)
-	var pts: PackedVector2Array = PackedVector2Array()
-	for p in bottoms:
-		pts.append(p + rise)
-	var i := bottoms.size() - 1
-	while i >= 0:
-		pts.append(bottoms[i])
-		i -= 1
-	poly.polygon = pts
+	poly.color = color
+	poly.polygon = PackedVector2Array([a, b, c, d])
 	fill.add_child(poly)
 
 
@@ -808,12 +789,13 @@ func _place_stage() -> void:
 	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
 	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
 	_place_prop(props, "counter_se", 7, 1, false, true)
-	_place_prop(props, "hatch_se", 8, 1, false, true)
+	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
+	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
 	_place_prop(props, "counter_se", 10, 1, true, true)
 
-	## Exactly two stools, tucked under/along the top-left L-bar (pulled north onto the counter lip).
-	_place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(8, -14))
-	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-6, -14))
+	## Exactly two stools, customer side of the RIGHT half of the bar.
+	_place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(8, -12))
+	_place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-6, -12))
 
 	## Booths / tables / chairs sit against the west and east walls.
 	_place_prop(props, "booth_double_se", 0, 4, false, true)
@@ -1071,48 +1053,55 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Bartender: waiter Pass2 sheet, short walk behind the top-left L-bar only.
-	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(2, 0))
+	## Bartender: waiter Pass2 sheet, short walk behind the bar only (gy=0, left of kitchen).
+	var behind := Vector2(0, -8)
+	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind)
 	bartender.facing = "se"
 	bartender.set_meta("waiter_role", "bartender")
 	bartender.waiter_role = "bartender"
 	bartender.set_station_loop(
-		world.to_global(_cell_world(2, 0)),
-		_patrol_world([Vector2i(2, 0), Vector2i(3, 0)]),
+		world.to_global(_cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind),
+		[
+			world.to_global(_cell_world(BARTENDER_A.x, BARTENDER_A.y) + behind),
+			world.to_global(_cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind),
+		],
 		26.0,
-		_patrol_world([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(2, 2)])
+		_patrol_world([Vector2i(3, 1), Vector2i(5, 1), Vector2i(7, 1), Vector2i(6, 2), Vector2i(7, 2)])
 	)
 	bartender.label.text = "Bartender"
 	bartender.force_opaque()
 	## Register attendant: same waiter sheet, short walk behind the register only.
-	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0))
+	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0) + behind)
 	cashier.facing = "se"
 	cashier.set_meta("waiter_role", "register")
 	cashier.waiter_role = "register"
 	cashier.set_station_loop(
-		world.to_global(_cell_world(REGISTER_X, 0)),
-		_patrol_world([Vector2i(REGISTER_X, 0), Vector2i(4, 0)]),
+		world.to_global(_cell_world(REGISTER_X, 0) + behind),
+		[
+			world.to_global(_cell_world(REGISTER_X, 0) + behind),
+			world.to_global(_cell_world(4, 0) + behind),
+		],
 		24.0,
 		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(6, 1), Vector2i(REGISTER_X, 2)])
 	)
 	cashier.label.text = "Register"
 	cashier.force_opaque()
-	## Manager stays idle at the hatch. No floor roam.
-	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(8, 2))
+	## Manager stays idle in front of the bar. No floor roam.
+	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(4, 2))
 	manager.max_interactions = 3
 	manager.facing = "se"
 	manager.set_station()
 	manager.force_opaque()
-	## Kitchen worker behind the register-right L (waiter sheet, not a floor waiter).
+	## Kitchen worker inside the register-right L (waiter sheet, not a floor waiter).
 	var cook := _add_npc(GameNPC.Kind.PATRON, _cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y))
 	cook.facing = "se"
 	cook.set_meta("waiter_role", "kitchen")
 	cook.waiter_role = "kitchen"
 	cook.set_station_loop(
 		world.to_global(_cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y)),
-		_patrol_world([Vector2i(KITCHEN_WORKER.x, KITCHEN_WORKER.y), Vector2i(9, 0)]),
+		_patrol_world([Vector2i(KITCHEN_WORKER.x, KITCHEN_WORKER.y), Vector2i(10, 0)]),
 		18.0,
-		_patrol_world([Vector2i(8, 1), Vector2i(9, 1)])
+		_patrol_world([HATCH, Vector2i(10, 1)])
 	)
 	cook.label.text = "Kitchen"
 	cook.force_opaque()
