@@ -83,7 +83,7 @@ static func diamond_points(width: float, height: float) -> PackedVector2Array:
 
 
 static func make_floor_tile(checker: bool) -> Polygon2D:
-	var c := Color(0.72, 0.55, 0.38) if checker else Color(0.62, 0.45, 0.30)
+	var c := Color(0.91, 0.55, 0.28) if checker else Color(0.94, 0.86, 0.70)
 	var poly := make_diamond(c)
 	# Subtle outline via darker twin underneath
 	return poly

@@ -23,20 +23,31 @@ static func load_path(path: String) -> Texture2D:
 		return null
 	if _cache.has(path):
 		return _cache[path] as Texture2D
-	if not ResourceLoader.exists(path):
-		return null
-	var tex := load(path) as Texture2D
+	## Prefer raw PNG bytes. ResourceLoader.exists is false until .import lands,
+	## and the editor default `fix_alpha_border` ghosts Jada/staff on first F5.
+	var tex := _load_png_raw(path)
+	if tex == null and ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
 	if tex == null:
 		return null
-	## Do not punch character frames — guide flood-fill ate cream shirts / legs
-	## and made staff look see-through on the floor. Art's Pass2 waiter/manager
-	## sheets are already hard-opaque; keep engine import from fringing them.
+	## Do not punch character frames with guide flood-fill — that ate cream
+	## shirts / legs. Chroma-key Aseprite magenta, then binary-harden alpha.
 	var is_actor := path.contains("/jada/") or path.contains("/npc/")
 	var stripped := tex if is_actor else strip_guides(tex)
 	if is_actor:
+		stripped = punch_chroma_key(stripped)
 		stripped = harden_binary_alpha(stripped)
 	_cache[path] = stripped
 	return stripped
+
+
+static func _load_png_raw(path: String) -> Texture2D:
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.new()
+	if img.load(path) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 static func load_jada(filename: String) -> Texture2D:
@@ -331,6 +342,37 @@ static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 	return null
 
 
+## Aseprite magenta (#FF00FF) stays in RGB even when a=0. Import "fix alpha
+## border" then fringes those pixels into the body and ghosts Jada.
+static func punch_chroma_key(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var changed := false
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if not _is_chroma_magenta(c):
+				continue
+			img.set_pixel(x, y, Color(0, 0, 0, 0))
+			changed = true
+	if not changed:
+		return tex
+	return ImageTexture.create_from_image(img)
+
+
+static func _is_chroma_magenta(c: Color) -> bool:
+	## Hot pink / magenta key, including leftover RGB under a=0.
+	return c.r >= 0.85 and c.b >= 0.85 and c.g <= 0.22
+
+
 ## Pixel-art staff: body pixels must stay a=1. Import "fix alpha border"
 ## and LIVE modulate were the see-through waiters, not sheet holes.
 static func harden_binary_alpha(tex: Texture2D) -> Texture2D:
@@ -348,13 +390,14 @@ static func harden_binary_alpha(tex: Texture2D) -> Texture2D:
 	for y in h:
 		for x in w:
 			var c := img.get_pixel(x, y)
-			if c.a >= 0.5 and c.a < 0.999:
-				c.a = 1.0
-				img.set_pixel(x, y, c)
-				changed = true
-			elif c.a > 0.0 and c.a < 0.5:
-				c.a = 0.0
-				img.set_pixel(x, y, c)
+			if c.a >= 0.5:
+				if c.a < 0.999:
+					c.a = 1.0
+					img.set_pixel(x, y, c)
+					changed = true
+			elif c.a > 0.0 or c.r > 0.0 or c.g > 0.0 or c.b > 0.0:
+				## Clear leftover RGB under holes so the importer cannot fringe it.
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				changed = true
 	if not changed:
 		return tex
