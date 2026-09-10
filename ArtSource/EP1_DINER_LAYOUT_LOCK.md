@@ -2,11 +2,12 @@
 
 File: ArtSource/EP1_DINER_LAYOUT_LOCK.png
 
-Cursor placement lock (not gameplay):
-1. Sidewalk + street = flat continuous rings around diner — no sawtooth / zigzag.
-2. Walls = sealed solid envelope — no gaps / misaligned corners.
-3. Kitchen = recessed L/alcove on register-RIGHT; cook stages behind it.
-4. Bar = RIGHT half of counter; exactly 2 stools on customer side; bartender BEHIND bar.
+Cursor placement lock:
+1. Sidewalk + street = flat continuous rings — no sawtooth / zigzag.
+2. Walls = sealed solid envelope — no gaps.
+3. Kitchen = recessed L/alcove on register-RIGHT; cook behind it.
+4. Bar:
+   - Bartender = TOP-LEFT behind bar (staff side). Never stands/patrols the right-half drink step-up.
+   - Customer drink step-up = RIGHT half of bar with exactly 2 stools on customer side.
 
-Walkable = interior only. Exterior art non-walkable.
-Cast stations: bartender (behind bar), register attendant, kitchen worker (alcove), manager (counter idle OK).
+Walkable = interior only.
