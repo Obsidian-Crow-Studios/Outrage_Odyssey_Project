@@ -39,6 +39,7 @@ func run(host: LevelBase) -> void:
 	report["camera"] = _camera_report()
 	report["smash"] = _smash_hook_report()
 
+	_hide_qc_overlays()
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
@@ -873,6 +874,16 @@ func _cam_zoom() -> float:
 	return 0.0
 
 
+func _hide_qc_overlays() -> void:
+	## WASD flash sits on the screen center and reads as ghost Jada in close-ups.
+	if level.flash_label:
+		level.flash_label.visible = false
+		level.flash_label.text = ""
+	var banner := level.hud.get_node_or_null("Root/LevelBanner") as CanvasItem if level.hud else null
+	if banner:
+		banner.visible = false
+
+
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var tex := get_viewport().get_texture()
@@ -918,7 +929,12 @@ func _shot_jada_opaque(name: String) -> void:
 	player.facing = "se"
 	if player.has_method("force_opaque"):
 		player.force_opaque()
-	if player.has_method("_play_locomotion"):
+	## Walk SE uses the dark tank; idle cream-on-cream reads as a ghost close-up.
+	if player.sprite and player.sprite.sprite_frames and player.sprite.sprite_frames.has_animation("walk_se"):
+		player.sprite.play("walk_se")
+		player.sprite.frame = 0
+		player.sprite.pause()
+	elif player.has_method("_play_locomotion"):
 		player.call("_play_locomotion", false)
 	await _shot_zoom(name, Vector2i(5, 5), 3.4)
 	player.global_position = saved
