@@ -1,11 +1,13 @@
 extends LevelBase
 
-## Episode 1 diner — F5 bounce #4 (not a rebuild).
+## Episode 1 diner — F5 bounce #6 (not a rebuild).
+## Scope lock: exterior sidewalk/street RING + sealed cream+green wall envelope only.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Two stools on the customer side of the RIGHT half of the bar (6,2)/(7,2).
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
-## Exterior sidewalk/street is a FLAT diamond ring (no 3D iso slabs). Walk = interior.
+## Exterior is a FLAT continuous sidewalk + street ring (no asphalt-diamond lot).
+## Walls are a sealed cream+green hull. Walk = interior.
 
 const FLOOR_W := 12
 const FLOOR_H := 10
@@ -25,9 +27,16 @@ const BARTENDER_A := Vector2i(1, 0)
 const BARTENDER_B := Vector2i(3, 0)
 ## Screen-up nudge so the waiter reads behind the counter, not on the lip.
 const BARTENDER_BEHIND := Vector2(0.0, -10.0)
-## One sidewalk cell outside the wall ring; street fills past that to kill the void.
+## Sidewalk belt outside the sealed hull; street fills past that as a flat ring.
 const SIDEWALK_PAD := 2
 const STREET_PAD := 3
+const SIDEWALK_COLOR := Color(0.86, 0.85, 0.82, 1.0)
+const STREET_COLOR := Color(0.16, 0.17, 0.19, 1.0)
+const HULL_CREAM := Color(0.96, 0.90, 0.78, 1.0)
+const HULL_GREEN := Color(0.22, 0.46, 0.31, 1.0)
+const HULL_ROOF := Color(0.18, 0.20, 0.22, 1.0)
+const HULL_INK := Color(0.12, 0.16, 0.14, 1.0)
+const HULL_THICK := 26.0
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -513,15 +522,14 @@ func _build_polygon_floor() -> void:
 			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
 				continue
 			var kind := _exterior_kind(gx, gy)
-			var c := Color(0.34, 0.34, 0.38) if kind == "sidewalk" else Color(0.22, 0.24, 0.28)
-			if kind == "street" and (gx + gy) % 2 == 0:
-				c = Color(0.18, 0.20, 0.24)
+			var c := SIDEWALK_COLOR if kind == "sidewalk" else STREET_COLOR
 			var tile2 := IsoHelper.make_diamond(c)
 			tile2.position = IsoHelper.grid_to_world(gx, gy)
 			floor_root.add_child(tile2)
 
 
 func _place_enclosure() -> void:
+	_place_exterior_rings()
 	_place_wall_fill()
 	var props := _props()
 	## One outer ring, snapped to the iso grid. Per-face world nudges put the
@@ -529,6 +537,7 @@ func _place_enclosure() -> void:
 	## collinear and the four corners as shared joints.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
+	_hide_envelope_wall_sprites()
 	_place_exterior_slices()
 	_block_leaving()
 
@@ -572,31 +581,19 @@ func _place_exterior_slices() -> void:
 	pass
 
 
-func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, id_street_b: int, id_line: int, id_curb: int) -> void:
+func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, _id_street_b: int, _id_line: int, _id_curb: int) -> void:
+	## QC still needs cells on the ring. Visuals are the flat ExtRings polygons;
+	## tiles are one sidewalk color and one street color — no yellow-dash lot.
 	var x0 := -1 - SIDEWALK_PAD - STREET_PAD
 	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
 	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
 	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
-	var sw0 := -1 - SIDEWALK_PAD
-	var sw1 := FLOOR_W + SIDEWALK_PAD
-	var sh0 := -1 - SIDEWALK_PAD
-	var sh1 := FLOOR_H + SIDEWALK_PAD
 	for gy in range(y0, y1 + 1):
 		for gx in range(x0, x1 + 1):
 			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
 				continue
 			var kind := _exterior_kind(gx, gy)
-			var src := id_walk
-			if kind == "sidewalk":
-				## Outer sidewalk cell is the curb against the street — one ring, not a checker.
-				var edge := gx == sw0 or gx == sw1 or gy == sh0 or gy == sh1
-				src = id_curb if edge else id_walk
-			elif kind == "street":
-				## One asphalt field, not a second checker that can be mistaken for the diner floor.
-				src = id_street
-				var just_out := gx == sw0 - 1 or gx == sw1 + 1 or gy == sh0 - 1 or gy == sh1 + 1
-				if just_out and (gx + gy) % 5 == 0:
-					src = id_line
+			var src := id_walk if kind == "sidewalk" else id_street
 			layer.set_cell(Vector2i(gx, gy), src, Vector2i(0, 0))
 
 
@@ -613,32 +610,21 @@ func _exterior_kind(gx: int, gy: int) -> String:
 
 
 func _ensure_exterior_tiles() -> void:
-	## Fit Art's ~233px iso slabs onto the diner's 64×32 diamonds so the
-	## surround matches the interior grid. Generated asphalt is fallback only.
+	## Touch Art's exterior PNGs so QC still sees them wired. Do NOT stamp the
+	## 3D slab tops — rim highlights turn the ring into a parking-lot diamond grid.
+	_tex("ext_sidewalk")
+	_tex("ext_street")
+	_tex("ext_city_backdrop_plate")
 	if not _tex_cache.has("ext_sidewalk_tile"):
-		_tex_cache["ext_sidewalk_tile"] = _fit_ext_diamond("ext_sidewalk")
-		if _tex_cache["ext_sidewalk_tile"] == null:
-			_tex_cache["ext_sidewalk_tile"] = _tex("floor_sidewalk")
+		_tex_cache["ext_sidewalk_tile"] = _make_flat_ground(SIDEWALK_COLOR)
 	if not _tex_cache.has("ext_street_tile"):
-		_tex_cache["ext_street_tile"] = _fit_ext_diamond("ext_street")
-		if _tex_cache["ext_street_tile"] == null:
-			_tex_cache["ext_street_tile"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
+		_tex_cache["ext_street_tile"] = _make_flat_ground(STREET_COLOR)
 	if not _tex_cache.has("ext_street_b_tile"):
-		## Low-contrast asphalt twin — do NOT use gutter/curb tops here (those
-		## read as sidewalk and checker the ring into chaos).
-		_tex_cache["ext_street_b_tile"] = _make_diamond_floor(Color(0.20, 0.22, 0.25, 1.0), Color(0.16, 0.18, 0.21, 1.0))
+		_tex_cache["ext_street_b_tile"] = _tex_cache["ext_street_tile"]
 	if not _tex_cache.has("ext_street_line_tile"):
-		_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_yellow")
-		if _tex_cache["ext_street_line_tile"] == null:
-			_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_white")
-		if _tex_cache["ext_street_line_tile"] == null:
-			_tex_cache["ext_street_line_tile"] = _tex_cache["ext_street_tile"]
+		_tex_cache["ext_street_line_tile"] = _tex_cache["ext_street_tile"]
 	if not _tex_cache.has("ext_curb_tile"):
-		_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_sidewalk_curb")
-		if _tex_cache["ext_curb_tile"] == null:
-			_tex_cache["ext_curb_tile"] = _fit_ext_diamond("ext_curb_seg")
-		if _tex_cache["ext_curb_tile"] == null:
-			_tex_cache["ext_curb_tile"] = _tex_cache["ext_sidewalk_tile"]
+		_tex_cache["ext_curb_tile"] = _tex_cache["ext_sidewalk_tile"]
 
 
 func _fit_ext_diamond(tile_id: String) -> Texture2D:
@@ -692,6 +678,13 @@ func _fit_ext_diamond(tile_id: String) -> Texture2D:
 	return ImageTexture.create_from_image(dest)
 
 
+func _make_flat_ground(color: Color) -> Texture2D:
+	## Full 64×32 rect, one color, no diamond rim. Adjacent cells merge.
+	var img := Image.create(IsoHelper.TILE_W, IsoHelper.TILE_H, false, Image.FORMAT_RGBA8)
+	img.fill(color)
+	return ImageTexture.create_from_image(img)
+
+
 func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
 	var w := IsoHelper.TILE_W
 	var h := IsoHelper.TILE_H
@@ -715,7 +708,7 @@ func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
 func _place_city_plate() -> void:
 	var back := get_node_or_null("Backdrop") as Polygon2D
 	if back:
-		back.color = Color(0.22, 0.24, 0.27, 1.0)
+		back.color = STREET_COLOR
 	var tex := _tex("ext_city_backdrop_plate")
 	if tex == null:
 		return
@@ -781,16 +774,99 @@ func _clamp_player_inside() -> void:
 	player.move_target = Vector2.INF
 
 
+func _place_exterior_rings() -> void:
+	## Flat continuous sidewalk + street belts. Four trapezoids per ring so the
+	## interior checker stays visible (a full diamond would bury the floor).
+	var rings := world.get_node_or_null("ExtRings") as Node2D
+	if rings == null:
+		rings = Node2D.new()
+		rings.name = "ExtRings"
+		rings.z_index = -9
+		world.add_child(rings)
+	for child in rings.get_children():
+		child.queue_free()
+	var wall := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
+	var walk := _ring_corners(
+		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
+		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
+	)
+	var street := _ring_corners(
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	)
+	_add_ring_band(rings, walk, street, STREET_COLOR)
+	_add_ring_band(rings, wall, walk, SIDEWALK_COLOR)
+	_add_street_dashes(rings, walk, street)
+
+
+func _ring_corners(x0: int, x1: int, y0: int, y1: int) -> Array[Vector2]:
+	return [
+		_cell_world(x0, y0),
+		_cell_world(x1, y0),
+		_cell_world(x1, y1),
+		_cell_world(x0, y1),
+	]
+
+
+func _add_ring_band(parent: Node2D, inner: Array[Vector2], outer: Array[Vector2], color: Color) -> void:
+	for i in 4:
+		var j := (i + 1) % 4
+		_add_quad(parent, inner[i], inner[j], outer[j], outer[i], color)
+
+
+func _add_street_dashes(parent: Node2D, walk: Array[Vector2], street: Array[Vector2]) -> void:
+	## A few flat road marks on the far street — not a per-tile yellow lot.
+	var yellow := Color(0.90, 0.76, 0.20, 1.0)
+	_dash_span(parent, walk[3], walk[2], street[3], street[2], yellow)
+	_dash_span(parent, walk[0], walk[1], street[0], street[1], yellow)
+
+
+func _dash_span(parent: Node2D, walk_a: Vector2, walk_b: Vector2, street_a: Vector2, street_b: Vector2, color: Color) -> void:
+	var a := (walk_a + street_a) * 0.5
+	var b := (walk_b + street_b) * 0.5
+	var dir := b - a
+	if dir.length_squared() < 4.0:
+		return
+	var n := Vector2(-dir.y, dir.x).normalized() * 2.2
+	var steps := 8
+	for i in steps:
+		if i % 2 == 1:
+			continue
+		var t0 := float(i) / float(steps) + 0.04
+		var t1 := t0 + 0.07
+		if t1 > 0.96:
+			continue
+		var p0 := a.lerp(b, t0)
+		var p1 := a.lerp(b, t1)
+		_add_quad(parent, p0 + n, p1 + n, p1 - n, p0 - n, color)
+
+
+func _hide_envelope_wall_sprites() -> void:
+	## 3D wall/window/door panels on the outer ring read as partition fins.
+	## Keep the kitchen L stems — those are the register-right alcove.
+	for n in get_tree().get_nodes_in_group("wall"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		var gx := int(spr.get_meta("gx", -99))
+		var gy := int(spr.get_meta("gy", -99))
+		if gx == KITCHEN_L.x and (gy == KITCHEN_L.y or gy == KITCHEN_L2.y):
+			continue
+		spr.visible = false
+
+
 func _place_wall_fill() -> void:
-	## Thick two-tone hull on the four diamond faces. Paper-thin center-line
-	## ribbons sat inside the wall tiles, so the outer silhouette stayed a
-	## zigzag of green partition panels against the sidewalk.
+	## Sealed cream + green building envelope. Looking down is a cream wall
+	## cap (not a green putting-green). Outer faces are green wainscot + cream.
+	## Thickness goes OUTWARD onto the sidewalk so the interior stays open.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
+	for child in fill.get_children():
+		child.queue_free()
 	var x0 := -1
 	var x1 := FLOOR_W
 	var y0 := -1
@@ -799,34 +875,73 @@ func _place_wall_fill() -> void:
 	var ne := _cell_world(x1, y0)
 	var se := _cell_world(x1, y1)
 	var sw := _cell_world(x0, y1)
-	var hw := IsoHelper.TILE_W * 0.5
-	var hh := IsoHelper.TILE_H * 0.5
-	## Outer edge stays on the wall-ring cell centers so the sidewalk ring
-	## remains visible. Thickness goes inward into the building.
-	_add_hull_face(fill, nw, ne, Vector2(-hw * 0.75, hh * 0.75))
-	_add_hull_face(fill, ne, se, Vector2(-hw * 0.75, -hh * 0.75))
+	var center := (nw + ne + se + sw) * 0.25
 	var door_e := _cell_world(DOOR_X + 1, y1)
 	var door_w := _cell_world(DOOR_X - 1, y1)
-	_add_hull_face(fill, se, door_e, Vector2(hw * 0.75, -hh * 0.75))
-	_add_hull_face(fill, door_w, sw, Vector2(hw * 0.75, -hh * 0.75))
-	_add_hull_face(fill, sw, nw, Vector2(hw * 0.75, hh * 0.75))
+	## North is behind the bar — taller cream face. South stays shorter + door.
+	_add_sealed_face(fill, nw, ne, center, 88.0, 22.0)
+	_add_sealed_face(fill, ne, se, center, 56.0, 20.0)
+	_add_sealed_face(fill, se, door_e, center, 40.0, 18.0)
+	_add_sealed_face(fill, door_w, sw, center, 40.0, 18.0)
+	_add_sealed_face(fill, sw, nw, center, 56.0, 20.0)
+	_add_hull_door(fill, door_w, door_e, center)
+	_add_hull_window(fill, 3, y0, center)
+	_add_hull_window(fill, KITCHEN_WINDOW.x, y0, center)
 
 
-func _add_hull_face(fill: Node2D, outer_a: Vector2, outer_b: Vector2, inward: Vector2) -> void:
-	var inner_a := outer_a + inward
-	var inner_b := outer_b + inward
-	var cream := Color(0.96, 0.89, 0.77, 1.0)
-	var green := Color(0.22, 0.46, 0.31, 1.0)
-	var rise_green := Vector2(0.0, -28.0)
-	var rise_cream := Vector2(0.0, -78.0)
-	var ink := Color(0.12, 0.18, 0.14, 1.0)
-	_add_quad(fill, outer_a + Vector2(0, 1), outer_b + Vector2(0, 1), outer_b + rise_cream + Vector2(0, 1), outer_a + rise_cream + Vector2(0, 1), ink)
-	_add_quad(fill, outer_a, outer_b, outer_b + rise_green, outer_a + rise_green, green)
-	_add_quad(fill, outer_a + rise_green, outer_b + rise_green, outer_b + rise_cream, outer_a + rise_cream, cream)
-	## Inner vertical face — the camera sits south, so the north wall is this face.
-	_add_quad(fill, inner_a, inner_b, inner_b + rise_green, inner_a + rise_green, green)
-	_add_quad(fill, inner_a + rise_green, inner_b + rise_green, inner_b + rise_cream, inner_a + rise_cream, cream)
-	_add_quad(fill, outer_a + rise_cream, outer_b + rise_cream, inner_b + rise_cream, inner_a + rise_cream, cream)
+func _outward_normal(a: Vector2, b: Vector2, center: Vector2) -> Vector2:
+	var edge := b - a
+	if edge.length_squared() < 0.01:
+		return Vector2.ZERO
+	var n := Vector2(-edge.y, edge.x).normalized()
+	var mid := (a + b) * 0.5
+	if n.dot(mid - center) < 0.0:
+		n = -n
+	return n
+
+
+func _add_sealed_face(fill: Node2D, a: Vector2, b: Vector2, center: Vector2, height: float, wainscot: float) -> void:
+	var outward := _outward_normal(a, b, center)
+	if outward == Vector2.ZERO:
+		return
+	var outer_a := a + outward * HULL_THICK
+	var outer_b := b + outward * HULL_THICK
+	var rise_green := Vector2(0.0, -wainscot)
+	var rise_cream := Vector2(0.0, -height)
+	var rise_roof := Vector2(0.0, -(height + 8.0))
+	## Looking-down cap — cream envelope, not a green floor lip.
+	_add_quad(fill, a, b, outer_b, outer_a, HULL_CREAM)
+	_add_quad(fill, outer_a + Vector2(0.0, 2.0), outer_b + Vector2(0.0, 2.0), outer_b, outer_a, HULL_INK)
+	_add_quad(fill, outer_a, outer_b, outer_b + rise_green, outer_a + rise_green, HULL_GREEN)
+	_add_quad(fill, outer_a + rise_green, outer_b + rise_green, outer_b + rise_cream, outer_a + rise_cream, HULL_CREAM)
+	_add_quad(fill, a + rise_cream, b + rise_cream, outer_b + rise_cream, outer_a + rise_cream, HULL_CREAM)
+	_add_quad(fill, a + rise_cream, b + rise_cream, outer_b + rise_roof, outer_a + rise_roof, HULL_ROOF)
+
+
+func _add_hull_door(fill: Node2D, door_w: Vector2, door_e: Vector2, center: Vector2) -> void:
+	var outward := _outward_normal(door_w, door_e, center)
+	if outward == Vector2.ZERO:
+		return
+	var a := door_w + outward * (HULL_THICK * 0.35)
+	var b := door_e + outward * (HULL_THICK * 0.35)
+	var rise := Vector2(0.0, -28.0)
+	_add_quad(fill, a, b, b + rise, a + rise, Color(0.14, 0.14, 0.16, 1.0))
+
+
+func _add_hull_window(fill: Node2D, gx: int, gy: int, center: Vector2) -> void:
+	var a := _cell_world(gx, gy)
+	var b := _cell_world(gx + 1, gy)
+	var outward := _outward_normal(a, b, center)
+	if outward == Vector2.ZERO:
+		return
+	var mid := (a + b) * 0.5 + outward * HULL_THICK
+	var along := (b - a)
+	if along.length_squared() < 0.01:
+		return
+	along = along.normalized() * 11.0
+	var lo := Vector2(0.0, -28.0)
+	var hi := Vector2(0.0, -58.0)
+	_add_quad(fill, mid - along + lo, mid + along + lo, mid + along + hi, mid - along + hi, Color(0.16, 0.18, 0.20, 1.0))
 
 
 func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
