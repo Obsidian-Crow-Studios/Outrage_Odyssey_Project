@@ -41,13 +41,14 @@ func _ready() -> void:
 	if hull:
 		hull.polygon = IsoHelper.diamond_points(40.0, 22.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.offset = Vector2(0.0, FOOT_OFFSET)
 	sprite.y_sort_enabled = false
-	sprite.use_parent_material = false
-	sprite.material = null
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	IsoFrames.apply_actor_opaque_draw(sprite)
 	sprite.play("idle_se")
 	_playing = "idle_se"
 	force_opaque()
@@ -182,13 +183,13 @@ func _has_anim(name: String) -> bool:
 
 
 func force_opaque() -> void:
-	## Walk the CanvasItem chain. Staff already did this; Jada did not, so a
-	## parent modulate.a < 1 (World/Actors after a LIVE tween) ghosted her.
+	## Walk the CanvasItem chain. Parent modulate.a < 1 still multiplies after
+	## the opaque-cut shader, so World/Actors must stay a=1.
 	_clamp_canvas_opaque(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if sprite:
 		_clamp_canvas_opaque(sprite)
-		sprite.use_parent_material = false
-		sprite.material = null
+		IsoFrames.apply_actor_opaque_draw(sprite)
 		sprite.visible = true
 	var n := get_parent()
 	while n is CanvasItem:
