@@ -16,6 +16,25 @@ const SHIP_ROLES := ["waiter", "manager"]
 ## smash `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/), waiter/manager.
 
 static var _cache: Dictionary = {}
+static var _actor_mat: ShaderMaterial
+
+## Mac GL/Metal 2D uses premul blend (ONE, ONE_MINUS_SRC_ALPHA). Pass2 sheets
+## store Aseprite magenta in RGB with a=0. Image.load() can also go through the
+## importer (`fix_alpha_border`). Either path additive-blends the floor through
+## Jada/staff. Decode PNG bytes, zero hole RGB, draw with an opaque-cut shader.
+const ACTOR_OPAQUE_SHADER := """
+shader_type canvas_item;
+render_mode blend_mix, unshaded;
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	if (tex.a < 0.5) {
+		COLOR = vec4(0.0);
+	} else {
+		vec3 rgb = tex.rgb / max(tex.a, 1e-5);
+		COLOR = vec4(rgb * COLOR.rgb, 1.0);
+	}
+}
+"""
 
 
 static func load_path(path: String) -> Texture2D:
@@ -23,31 +42,66 @@ static func load_path(path: String) -> Texture2D:
 		return null
 	if _cache.has(path):
 		return _cache[path] as Texture2D
-	## Prefer raw PNG bytes. ResourceLoader.exists is false until .import lands,
-	## and the editor default `fix_alpha_border` ghosts Jada/staff on first F5.
-	var tex := _load_png_raw(path)
-	if tex == null and ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	if tex == null:
-		return null
-	## Do not punch character frames with guide flood-fill — that ate cream
-	## shirts / legs. Chroma-key Aseprite magenta, then binary-harden alpha.
 	var is_actor := path.contains("/jada/") or path.contains("/npc/")
-	var stripped := tex if is_actor else strip_guides(tex)
+	var img := _load_png_image(path)
+	if img == null and ResourceLoader.exists(path):
+		var loaded := load(path) as Texture2D
+		if loaded:
+			img = loaded.get_image()
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
 	if is_actor:
-		stripped = punch_chroma_key(stripped)
-		stripped = harden_binary_alpha(stripped)
-	_cache[path] = stripped
-	return stripped
+		_prepare_actor_image(img)
+	var tex := ImageTexture.create_from_image(img)
+	if not is_actor:
+		tex = strip_guides(tex)
+	_cache[path] = tex
+	return tex
+
+
+static func _load_png_image(path: String) -> Image:
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var img := Image.new()
+	## Buffer decode never hits the Texture importer (Mac F5 default
+	## `fix_alpha_border` bleeds magenta into the body).
+	if img.load_png_from_buffer(f.get_buffer(f.get_length())) != OK:
+		if img.load(path) != OK:
+			return null
+	return img
 
 
 static func _load_png_raw(path: String) -> Texture2D:
-	if not FileAccess.file_exists(path):
-		return null
-	var img := Image.new()
-	if img.load(path) != OK:
+	var img := _load_png_image(path)
+	if img == null:
 		return null
 	return ImageTexture.create_from_image(img)
+
+
+static func actor_opaque_material() -> ShaderMaterial:
+	if _actor_mat != null:
+		return _actor_mat
+	var sh := Shader.new()
+	sh.code = ACTOR_OPAQUE_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_actor_mat = mat
+	return mat
+
+
+static func apply_actor_opaque_draw(ci: CanvasItem) -> void:
+	if ci == null:
+		return
+	ci.use_parent_material = false
+	ci.material = actor_opaque_material()
+	ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ci.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 
 
 static func load_jada(filename: String) -> Texture2D:
@@ -342,6 +396,27 @@ static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 	return null
 
 
+## Mutate the actor Image before ImageTexture so Mac never samples magenta-in-RGB
+## holes. Body a>=0.5 → a=1. Holes → rgba 0 (GL_ONE premul cannot add the floor).
+static func _prepare_actor_image(img: Image) -> void:
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if _is_chroma_magenta(c) or c.a < 0.5:
+				if c.a != 0.0 or c.r != 0.0 or c.g != 0.0 or c.b != 0.0:
+					img.set_pixel(x, y, Color(0, 0, 0, 0))
+			elif c.a < 0.999:
+				c.a = 1.0
+				img.set_pixel(x, y, c)
+
+
 ## Aseprite magenta (#FF00FF) stays in RGB even when a=0. Import "fix alpha
 ## border" then fringes those pixels into the body and ghosts Jada.
 static func punch_chroma_key(tex: Texture2D) -> Texture2D:
@@ -350,21 +425,7 @@ static func punch_chroma_key(tex: Texture2D) -> Texture2D:
 	var img := tex.get_image()
 	if img == null:
 		return tex
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	var w := img.get_width()
-	var h := img.get_height()
-	var changed := false
-	for y in h:
-		for x in w:
-			var c := img.get_pixel(x, y)
-			if not _is_chroma_magenta(c):
-				continue
-			img.set_pixel(x, y, Color(0, 0, 0, 0))
-			changed = true
-	if not changed:
-		return tex
+	_prepare_actor_image(img)
 	return ImageTexture.create_from_image(img)
 
 
@@ -381,26 +442,7 @@ static func harden_binary_alpha(tex: Texture2D) -> Texture2D:
 	var img := tex.get_image()
 	if img == null:
 		return tex
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	var w := img.get_width()
-	var h := img.get_height()
-	var changed := false
-	for y in h:
-		for x in w:
-			var c := img.get_pixel(x, y)
-			if c.a >= 0.5:
-				if c.a < 0.999:
-					c.a = 1.0
-					img.set_pixel(x, y, c)
-					changed = true
-			elif c.a > 0.0 or c.r > 0.0 or c.g > 0.0 or c.b > 0.0:
-				## Clear leftover RGB under holes so the importer cannot fringe it.
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-				changed = true
-	if not changed:
-		return tex
+	_prepare_actor_image(img)
 	return ImageTexture.create_from_image(img)
 
 
@@ -420,6 +462,7 @@ static func fit_to_jada_height(tex: Texture2D, target_h: int = 64) -> Texture2D:
 	img.convert(Image.FORMAT_RGBA8)
 	var nw := maxi(1, int(round(float(tex.get_width()) * float(target_h) / float(h))))
 	img.resize(nw, target_h, Image.INTERPOLATE_NEAREST)
+	_prepare_actor_image(img)
 	return ImageTexture.create_from_image(img)
 
 

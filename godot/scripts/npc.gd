@@ -45,11 +45,13 @@ func _ready() -> void:
 	if hull:
 		hull.polygon = IsoHelper.diamond_points(36.0, 20.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 	sprite.centered = true
 	sprite.offset = Vector2(0, FOOT_OFFSET)
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
 	sprite.y_sort_enabled = false
-	sprite.use_parent_material = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	IsoFrames.apply_actor_opaque_draw(sprite)
 	sprite.sprite_frames = _build_frames()
 	_fit_to_jada_height()
 	_play_locomotion(false)
@@ -122,13 +124,14 @@ func force_opaque() -> void:
 	## Staff must stay solid. LIVE/Outburst must not ghost waiters/manager.
 	## Assign whole Colors — `modulate.a = 1` on a copy does not write back.
 	_clamp_canvas_opaque(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if sprite:
 		_clamp_canvas_opaque(sprite)
 		if kind != Kind.RIVAL:
 			sprite.modulate = Color.WHITE
 			sprite.self_modulate = Color.WHITE
 		sprite.y_sort_enabled = false
-		sprite.use_parent_material = false
+		IsoFrames.apply_actor_opaque_draw(sprite)
 	var n := get_parent()
 	while n is CanvasItem:
 		_clamp_canvas_opaque(n as CanvasItem)
