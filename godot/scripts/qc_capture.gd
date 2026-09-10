@@ -39,8 +39,21 @@ func run(host: LevelBase) -> void:
 	report["camera"] = _camera_report()
 	report["smash"] = _smash_hook_report()
 
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = true
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
+	await _shot_zoom("01b_bar_stools_bartender", Vector2i(6, 1), 2.7)
+	report["shots"].append("01b_bar_stools_bartender")
+	await _shot_zoom("01c_kitchen_alcove", Vector2i(9, 0), 2.7)
+	report["shots"].append("01c_kitchen_alcove")
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC:
+			(n as GameNPC).is_frozen = false
+	if OS.get_environment("OO_CAPTURE_LAYOUT") == "1":
+		get_tree().quit()
+		return
 
 	var waiter: GameNPC = null
 	var waiter_start := Vector2.ZERO
@@ -377,7 +390,7 @@ func _stool_cells() -> Array:
 
 
 func _stools_at_bar() -> bool:
-	var want := {Vector2i(1, 2): true, Vector2i(2, 2): true}
+	var want := {Vector2i(6, 2): true, Vector2i(7, 2): true}
 	var seen := 0
 	for cell in _stool_cells():
 		var key := Vector2i(int(cell[0]), int(cell[1]))
@@ -416,6 +429,7 @@ func _stations_bounded() -> bool:
 
 func _kitchen_l() -> bool:
 	var has_stem := false
+	var has_stem_b := false
 	var has_window := false
 	for n in get_tree().get_nodes_in_group("wall"):
 		if not (n is Sprite2D):
@@ -424,11 +438,13 @@ func _kitchen_l() -> bool:
 		var gx := int(spr.get_meta("gx", -99))
 		var gy := int(spr.get_meta("gy", -99))
 		var id := str(spr.get_meta("tile_id", ""))
-		if gx == 7 and gy == 0 and id.begins_with("wall"):
+		if gx == 8 and gy == 0 and id == "wall_sw":
 			has_stem = true
-		if gx == 8 and gy == -1 and id.begins_with("window"):
+		if gx == 8 and gy == 1 and id == "wall_sw":
+			has_stem_b = true
+		if gx == 9 and gy == -1 and id.begins_with("window"):
 			has_window = true
-	return has_stem and has_window
+	return has_stem and has_stem_b and has_window
 
 
 func _kitchen_worker() -> bool:
@@ -465,13 +481,21 @@ func _ext_art_wired() -> bool:
 		return false
 	if not _png_exists("res://assets/tiles/exterior/ext_city_backdrop_plate.png"):
 		return false
-	var slices := 0
+	## 3D iso slabs on the grid were the stair-stack. Success is flattened
+	## TileMap diamonds, not stamped exterior_slice sprites.
 	for n in get_tree().get_nodes_in_group("exterior_slice"):
 		if n is Sprite2D:
-			var id := str((n as Sprite2D).get_meta("tile_id", ""))
-			if id.begins_with("ext_"):
-				slices += 1
-	return slices >= 8
+			return false
+	var diner := level as Node
+	if diner == null:
+		return false
+	var world := diner.get_node_or_null("World") as Node2D
+	if world == null:
+		return false
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer == null or layer.tile_set == null:
+		return false
+	return layer.get_cell_source_id(Vector2i(-2, 4)) >= 0
 
 
 func _png_exists(path: String) -> bool:
@@ -537,7 +561,7 @@ func _collision_probe() -> Dictionary:
 			(n as GameNPC).is_frozen = true
 	var probes: Array = []
 	var specs: Array = [
-		{"id": "stool", "gx": 1, "start": Vector2i(3, 3)},
+		{"id": "stool", "gx": 6, "start": Vector2i(5, 4)},
 		{"id": "plant", "gx": 0, "start": Vector2i(3, 6)},
 		{"id": "booth_double_se", "gx": 0, "start": Vector2i(2, 4)},
 		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 3)},
@@ -729,6 +753,25 @@ func _shot(name: String) -> void:
 	var img := tex.get_image()
 	if img:
 		img.save_png(OUT_DIR + "/" + name + ".png")
+
+
+func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
+	var cam := level._game_camera()
+	if cam == null:
+		await _shot(name)
+		return
+	var saved_pos := cam.global_position
+	var saved_zoom := cam.zoom
+	var local := level._cell_world(cell.x, cell.y)
+	cam.global_position = level.world.to_global(local)
+	cam.zoom = Vector2(zoom, zoom)
+	cam.force_update_scroll()
+	await get_tree().process_frame
+	await _shot(name)
+	cam.global_position = saved_pos
+	cam.zoom = saved_zoom
+	cam.force_update_scroll()
+	await get_tree().process_frame
 
 
 func _save_jada_frame(name: String) -> void:
