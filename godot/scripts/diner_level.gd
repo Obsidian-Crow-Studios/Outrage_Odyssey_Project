@@ -1,7 +1,8 @@
 extends LevelBase
 
 ## Episode 1 diner — F5 bounce #4 (not a rebuild).
-## Cast: Jada + bartender (TOP-LEFT behind bar) + register attendant + manager + kitchen.
+## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
+## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Two stools on the customer side of the RIGHT half of the bar (6,2)/(7,2).
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
 ## Exterior sidewalk/street is a FLAT diamond ring (no 3D iso slabs). Walk = interior.
@@ -1139,7 +1140,7 @@ func _spawn_cast() -> void:
 			world.to_global(_cell_world(4, 0) + behind),
 		],
 		24.0,
-		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(6, 1), Vector2i(REGISTER_X, 2)])
+		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(REGISTER_X, 2)])
 	)
 	cashier.label.text = "Register"
 	cashier.force_opaque()
