@@ -23,7 +23,7 @@ const HATCH := Vector2i(9, 1)
 const BARTENDER_A := Vector2i(3, 0)
 const BARTENDER_B := Vector2i(6, 0)
 ## One sidewalk cell outside the wall ring; street fills past that to kill the void.
-const SIDEWALK_PAD := 1
+const SIDEWALK_PAD := 2
 const STREET_PAD := 3
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
@@ -480,27 +480,28 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## Art lock: wall_se sits on the NE edge of the diamond (N→E), which runs
-	## +gx. wall_sw sits on the NW edge (N→W), which runs +gy. Putting SW tiles
-	## on the north/south rows (or SE tiles on the east/west columns) makes
-	## each segment a fin — the zigzag partition envelope in the F5 fail shot.
-	_place_wall(props, "wall_corner_in", x0, y0, false, true)
-	_place_wall(props, "wall_corner_in", x1, y0, true, true)
+	## Art lock: wall_se sits on the NE edge (+gx); wall_sw on the NW edge (+gy).
+	## Stamping those 3D panels on every ring cell is what reads as a zigzag of
+	## freestanding partitions. The thick hull is the sealed envelope; only
+	## corners / windows / door stay as sprites.
+	## Corners are hull geometry — extra corner sprites read as leftover partitions.
 	for gx in range(x0 + 1, x1):
 		if gx in [3, KITCHEN_WINDOW.x]:
 			_place_wall(props, "window_se", gx, y0, false, true)
 		else:
-			_place_wall(props, "wall_se", gx, y0, false, true)
+			_add_blocker(gx, y0, "wall_se")
+	_add_blocker(x0, y0, "wall_corner_in")
+	_add_blocker(x1, y0, "wall_corner_in")
 	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_sw", x0, gy, false, true)
-		_place_wall(props, "wall_sw", x1, gy, true, true)
+		_add_blocker(x0, gy, "wall_sw")
+		_add_blocker(x1, gy, "wall_sw")
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
 			_place_wall(props, "door_se", gx2, y1, false, false)
 		else:
-			_place_wall(props, "wall_se", gx2, y1, false, true)
-	_place_wall(props, "wall_corner_out", x0, y1, false, true)
-	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+			_add_blocker(gx2, y1, "wall_se")
+	_add_blocker(x0, y1, "wall_corner_out")
+	_add_blocker(x1, y1, "wall_corner_out")
 
 
 func _place_kitchen_l(props: Node2D) -> void:
@@ -522,6 +523,10 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 	var x1 := FLOOR_W + SIDEWALK_PAD + STREET_PAD
 	var y0 := -1 - SIDEWALK_PAD - STREET_PAD
 	var y1 := FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	var sw0 := -1 - SIDEWALK_PAD
+	var sw1 := FLOOR_W + SIDEWALK_PAD
+	var sh0 := -1 - SIDEWALK_PAD
+	var sh1 := FLOOR_H + SIDEWALK_PAD
 	for gy in range(y0, y1 + 1):
 		for gx in range(x0, x1 + 1):
 			if gx >= 0 and gx < FLOOR_W and gy >= 0 and gy < FLOOR_H:
@@ -529,17 +534,14 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 			var kind := _exterior_kind(gx, gy)
 			var src := id_walk
 			if kind == "sidewalk":
-				var edge := gx == x0 + STREET_PAD or gx == x1 - STREET_PAD or gy == y0 + STREET_PAD or gy == y1 - STREET_PAD
-				## Outer sidewalk cell is the curb/gutter against the street.
-				if edge:
-					src = id_curb
-				elif (gx + gy) % 5 == 0:
-					src = id_walk
+				## Outer sidewalk cell is the curb against the street — one ring, not a checker.
+				var edge := gx == sw0 or gx == sw1 or gy == sh0 or gy == sh1
+				src = id_curb if edge else id_walk
 			elif kind == "street":
 				src = id_street if (gx + gy) % 2 == 0 else id_street_b
-				if gx == x0 + 1 or gx == x1 - 1 or gy == y0 + 1 or gy == y1 - 1:
-					if (gx + gy) % 4 == 0:
-						src = id_line
+				var just_out := gx == sw0 - 1 or gx == sw1 + 1 or gy == sh0 - 1 or gy == sh1 + 1
+				if just_out and (gx + gy) % 5 == 0:
+					src = id_line
 			layer.set_cell(Vector2i(gx, gy), src, Vector2i(0, 0))
 
 
@@ -567,9 +569,9 @@ func _ensure_exterior_tiles() -> void:
 		if _tex_cache["ext_street_tile"] == null:
 			_tex_cache["ext_street_tile"] = _make_diamond_floor(Color(0.27, 0.29, 0.32, 1.0), Color(0.22, 0.24, 0.27, 1.0))
 	if not _tex_cache.has("ext_street_b_tile"):
-		_tex_cache["ext_street_b_tile"] = _fit_ext_diamond("ext_street_gutter")
-		if _tex_cache["ext_street_b_tile"] == null:
-			_tex_cache["ext_street_b_tile"] = _tex_cache["ext_street_tile"]
+		## Low-contrast asphalt twin — do NOT use gutter/curb tops here (those
+		## read as sidewalk and checker the ring into chaos).
+		_tex_cache["ext_street_b_tile"] = _make_diamond_floor(Color(0.20, 0.22, 0.25, 1.0), Color(0.16, 0.18, 0.21, 1.0))
 	if not _tex_cache.has("ext_street_line_tile"):
 		_tex_cache["ext_street_line_tile"] = _fit_ext_diamond("ext_street_yellow")
 		if _tex_cache["ext_street_line_tile"] == null:
@@ -725,41 +727,57 @@ func _clamp_player_inside() -> void:
 
 
 func _place_wall_fill() -> void:
-	## Two-point ribbons on the four outer-ring corners. Walking cell tips
-	## mixed N/E/S vertices into a sawtooth behind the sprites.
+	## Thick two-tone hull on the four diamond faces. Paper-thin center-line
+	## ribbons sat inside the wall tiles, so the outer silhouette stayed a
+	## zigzag of green partition panels against the sidewalk.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
 		fill.name = "WallFill"
 		fill.z_index = -5
 		world.add_child(fill)
-	var rise := Vector2(0.0, -56.0)
-	var nw := _cell_world(-1, -1)
-	var ne := _cell_world(FLOOR_W, -1)
-	var se := _cell_world(FLOOR_W, FLOOR_H)
-	var sw := _cell_world(-1, FLOOR_H)
-	_add_wall_ribbon(fill, [nw, ne], rise)
-	_add_wall_ribbon(fill, [ne, se], rise)
-	var door_e := _cell_world(DOOR_X + 1, FLOOR_H)
-	var door_w := _cell_world(DOOR_X - 1, FLOOR_H)
-	_add_wall_ribbon(fill, [se, door_e], rise)
-	_add_wall_ribbon(fill, [door_w, sw], rise)
-	_add_wall_ribbon(fill, [sw, nw], rise)
+	var x0 := -1
+	var x1 := FLOOR_W
+	var y0 := -1
+	var y1 := FLOOR_H
+	var nw := _cell_world(x0, y0)
+	var ne := _cell_world(x1, y0)
+	var se := _cell_world(x1, y1)
+	var sw := _cell_world(x0, y1)
+	var hw := IsoHelper.TILE_W * 0.5
+	var hh := IsoHelper.TILE_H * 0.5
+	## Outer edge stays on the wall-ring cell centers so the sidewalk ring
+	## remains visible. Thickness goes inward into the building.
+	_add_hull_face(fill, nw, ne, Vector2(-hw * 0.75, hh * 0.75))
+	_add_hull_face(fill, ne, se, Vector2(-hw * 0.75, -hh * 0.75))
+	var door_e := _cell_world(DOOR_X + 1, y1)
+	var door_w := _cell_world(DOOR_X - 1, y1)
+	_add_hull_face(fill, se, door_e, Vector2(hw * 0.75, -hh * 0.75))
+	_add_hull_face(fill, door_w, sw, Vector2(hw * 0.75, -hh * 0.75))
+	_add_hull_face(fill, sw, nw, Vector2(hw * 0.75, hh * 0.75))
 
 
-func _add_wall_ribbon(fill: Node2D, bottoms: Array[Vector2], rise: Vector2) -> void:
-	if bottoms.size() < 2:
-		return
+func _add_hull_face(fill: Node2D, outer_a: Vector2, outer_b: Vector2, inward: Vector2) -> void:
+	var inner_a := outer_a + inward
+	var inner_b := outer_b + inward
+	var cream := Color(0.96, 0.89, 0.77, 1.0)
+	var green := Color(0.22, 0.46, 0.31, 1.0)
+	var rise_green := Vector2(0.0, -28.0)
+	var rise_cream := Vector2(0.0, -78.0)
+	var ink := Color(0.12, 0.18, 0.14, 1.0)
+	_add_quad(fill, outer_a + Vector2(0, 1), outer_b + Vector2(0, 1), outer_b + rise_cream + Vector2(0, 1), outer_a + rise_cream + Vector2(0, 1), ink)
+	_add_quad(fill, outer_a, outer_b, outer_b + rise_green, outer_a + rise_green, green)
+	_add_quad(fill, outer_a + rise_green, outer_b + rise_green, outer_b + rise_cream, outer_a + rise_cream, cream)
+	## Inner vertical face — the camera sits south, so the north wall is this face.
+	_add_quad(fill, inner_a, inner_b, inner_b + rise_green, inner_a + rise_green, green)
+	_add_quad(fill, inner_a + rise_green, inner_b + rise_green, inner_b + rise_cream, inner_a + rise_cream, cream)
+	_add_quad(fill, outer_a + rise_cream, outer_b + rise_cream, inner_b + rise_cream, inner_a + rise_cream, cream)
+
+
+func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
 	var poly := Polygon2D.new()
-	poly.color = Color(0.22, 0.46, 0.31, 1.0)
-	var pts: PackedVector2Array = PackedVector2Array()
-	for p in bottoms:
-		pts.append(p + rise)
-	var i := bottoms.size() - 1
-	while i >= 0:
-		pts.append(bottoms[i])
-		i -= 1
-	poly.polygon = pts
+	poly.color = color
+	poly.polygon = PackedVector2Array([a, b, c, d])
 	fill.add_child(poly)
 
 

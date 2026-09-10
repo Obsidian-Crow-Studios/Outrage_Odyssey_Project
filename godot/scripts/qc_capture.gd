@@ -760,17 +760,18 @@ func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
 	if cam == null:
 		await _shot(name)
 		return
-	var saved_pos := cam.global_position
+	var saved_center: Vector2 = level.venue_camera_center
 	var saved_zoom := cam.zoom
-	var local := level._cell_world(cell.x, cell.y)
-	cam.global_position = level.world.to_global(local)
+	var local: Vector2 = IsoHelper.grid_to_world(cell.x, cell.y)
+	level.venue_camera_center = level.world.to_global(local)
 	cam.zoom = Vector2(zoom, zoom)
-	cam.force_update_scroll()
+	level._apply_venue_camera()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	await _shot(name)
-	cam.global_position = saved_pos
+	level.venue_camera_center = saved_center
 	cam.zoom = saved_zoom
-	cam.force_update_scroll()
+	level._apply_venue_camera()
 	await get_tree().process_frame
 
 
