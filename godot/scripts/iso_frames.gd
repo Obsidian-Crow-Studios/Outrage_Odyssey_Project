@@ -483,6 +483,7 @@ static func _harden_actor_bytes(img: Image) -> Image:
 			data[i + 3] = 255
 		i += 4
 	_fill_interior_holes(data, w, h)
+	_stroke_actor_silhouette(data, w, h)
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
 
 
@@ -500,8 +501,9 @@ static func _fill_interior_holes(data: PackedByteArray, w: int, h: int) -> void:
 			var sr := 0
 			var sg := 0
 			var sb := 0
-			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
-				var nidx := ((y + d.y) * w + (x + d.x)) * 4
+			var dirs: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+			for d in dirs:
+				var nidx: int = ((y + d.y) * w + (x + d.x)) * 4
 				if copy[nidx + 3] != 255:
 					continue
 				nb += 1
@@ -512,6 +514,47 @@ static func _fill_interior_holes(data: PackedByteArray, w: int, h: int) -> void:
 				data[idx] = int(sr / nb)
 				data[idx + 1] = int(sg / nb)
 				data[idx + 2] = int(sb / nb)
+				data[idx + 3] = 255
+
+
+## 1px silhouette from the sprite's own darkest body pixels. Peach tank sits on
+## orange floor diamonds; without a matte edge QC reads the floor "through" her
+## even when a=1. Does not rewrite Pass2 PNG files.
+static func _stroke_actor_silhouette(data: PackedByteArray, w: int, h: int) -> void:
+	if w < 3 or h < 3:
+		return
+	var or_ := 12
+	var og := 2
+	var ob := 2
+	var best := 999
+	var n := w * h
+	for p in n:
+		var idx: int = p * 4
+		if data[idx + 3] != 255:
+			continue
+		var lum: int = int(data[idx]) + int(data[idx + 1]) + int(data[idx + 2])
+		if lum < best:
+			best = lum
+			or_ = int(data[idx])
+			og = int(data[idx + 1])
+			ob = int(data[idx + 2])
+	var copy := data.duplicate()
+	var dirs: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+	for y in range(1, h - 1):
+		for x in range(1, w - 1):
+			var idx: int = (y * w + x) * 4
+			if copy[idx + 3] != 0:
+				continue
+			var edge := false
+			for d in dirs:
+				var nidx: int = ((y + d.y) * w + (x + d.x)) * 4
+				if copy[nidx + 3] == 255:
+					edge = true
+					break
+			if edge:
+				data[idx] = or_
+				data[idx + 1] = og
+				data[idx + 2] = ob
 				data[idx + 3] = 255
 
 

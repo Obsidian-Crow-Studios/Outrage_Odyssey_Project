@@ -917,9 +917,23 @@ func _crop_saved(src: String, dest: String, w: int, h: int, up: int) -> void:
 	h = mini(h, img.get_height())
 	var cx := img.get_width() / 2
 	var cy := img.get_height() / 2 - up
-	var x := clampi(cx - w / 2, 0, img.get_width() - w)
-	var y := clampi(cy - h / 2, 0, img.get_height() - h)
-	var cut := img.get_region(Rect2i(x, y, w, h))
+	## Prefer the maroon hair/skirt cluster so the crop is Jada, not empty floor.
+	var sx := 0
+	var sy := 0
+	var sn := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			if c.r > 0.22 and c.r < 0.55 and c.g < 0.22 and c.b < 0.28 and c.r > c.g + 0.08:
+				sx += x
+				sy += y
+				sn += 1
+	if sn > 20:
+		cx = sx / sn
+		cy = sy / sn
+	var x0 := clampi(cx - w / 2, 0, img.get_width() - w)
+	var y0 := clampi(cy - h / 2, 0, img.get_height() - h)
+	var cut := img.get_region(Rect2i(x0, y0, w, h))
 	cut.save_png(OUT_DIR + "/" + dest + ".png")
 
 
