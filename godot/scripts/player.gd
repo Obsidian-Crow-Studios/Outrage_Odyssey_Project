@@ -47,8 +47,10 @@ func _ready() -> void:
 	sprite.offset = Vector2(0.0, FOOT_OFFSET)
 	sprite.y_sort_enabled = false
 	sprite.use_parent_material = false
+	sprite.material = null
 	sprite.play("idle_se")
 	_playing = "idle_se"
+	force_opaque()
 	_apply_pose_modulate()
 
 
@@ -179,6 +181,30 @@ func _has_anim(name: String) -> bool:
 	return sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name) and sprite.sprite_frames.get_frame_count(name) > 0
 
 
+func force_opaque() -> void:
+	## Walk the CanvasItem chain. Staff already did this; Jada did not, so a
+	## parent modulate.a < 1 (World/Actors after a LIVE tween) ghosted her.
+	_clamp_canvas_opaque(self)
+	if sprite:
+		_clamp_canvas_opaque(sprite)
+		sprite.use_parent_material = false
+		sprite.material = null
+		sprite.visible = true
+	var n := get_parent()
+	while n is CanvasItem:
+		_clamp_canvas_opaque(n as CanvasItem)
+		n = n.get_parent()
+
+
+func _clamp_canvas_opaque(ci: CanvasItem) -> void:
+	var m := ci.modulate
+	m.a = 1.0
+	ci.modulate = m
+	var s := ci.self_modulate
+	s.a = 1.0
+	ci.self_modulate = s
+
+
 func _apply_pose_modulate() -> void:
 	# Keep the 8-bit sheet on screen; heat/Live is juice, not a portrait swap.
 	# Explicit a=1. Invincible used to set modulate.a = 0.7 and ghost the cast.
@@ -194,8 +220,15 @@ func _apply_pose_modulate() -> void:
 		_:
 			sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
-	modulate = Color(modulate.r, modulate.g, modulate.b, 1.0)
+	modulate = Color(1, 1, 1, 1)
 	self_modulate = Color.WHITE
+	force_opaque()
+	## Pose tint is on sprite.modulate; force_opaque only clamps alpha so it
+	## must not run after a WHITE reset. Re-apply tint alpha after the walk.
+	var tint := sprite.modulate
+	tint.a = 1.0
+	sprite.modulate = tint
+	sprite.self_modulate = Color.WHITE
 
 
 func _build_frames() -> SpriteFrames:

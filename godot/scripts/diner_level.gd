@@ -1,8 +1,8 @@
 extends LevelBase
 
-## Episode 1 diner — F5 bounce #3 (not a rebuild).
-## Cast: Jada + bartender (behind bar) + register attendant + manager + kitchen.
-## Two stools on the customer side of the RIGHT half of the bar.
+## Episode 1 diner — F5 bounce #4 (not a rebuild).
+## Cast: Jada + bartender (TOP-LEFT behind bar) + register attendant + manager + kitchen.
+## Two stools on the customer side of the RIGHT half of the bar (6,2)/(7,2).
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
 ## Exterior sidewalk/street is a FLAT diamond ring (no 3D iso slabs). Walk = interior.
 
@@ -20,8 +20,10 @@ const KITCHEN_L2 := Vector2i(8, 1)
 const KITCHEN_WINDOW := Vector2i(9, -1)
 const KITCHEN_WORKER := Vector2i(9, 0)
 const HATCH := Vector2i(9, 1)
-const BARTENDER_A := Vector2i(3, 0)
-const BARTENDER_B := Vector2i(6, 0)
+const BARTENDER_A := Vector2i(1, 0)
+const BARTENDER_B := Vector2i(3, 0)
+## Screen-up nudge so the waiter reads behind the counter, not on the lip.
+const BARTENDER_BEHIND := Vector2(0.0, -10.0)
 ## One sidewalk cell outside the wall ring; street fills past that to kill the void.
 const SIDEWALK_PAD := 2
 const STREET_PAD := 3
@@ -330,32 +332,27 @@ func _has_tex(tile_id: String) -> bool:
 func _try_fill_floor_layer(layer: TileMapLayer) -> bool:
 	_ensure_exterior_tiles()
 	var tileset := _make_iso_tileset()
-	if tileset.get_source_count() < 1:
+	if tileset.get_source_count() < 2:
+		return false
+	if tileset.get_source(0) == null or tileset.get_source(1) == null:
 		return false
 	layer.tile_set = tileset
 	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var n := tileset.get_source_count()
+	## Interior is ALWAYS restaurant checker sources 0/1. Never fall back to
+	## sidewalk/street atlas IDs if a later source failed to load.
 	var id_a := 0
-	var id_b := 1 if n > 1 else 0
-	var id_walk := 2 if n > 2 else id_b
-	var id_mat := 3 if n > 3 else id_a
-	var id_dirty := 4 if n > 4 else id_a
-	var id_street := 5 if n > 5 else id_walk
-	var id_street_b := 6 if n > 6 else id_street
-	var id_line := 7 if n > 7 else id_street
-	var id_curb := 8 if n > 8 else id_walk
+	var id_b := 1
+	var id_walk := 2 if tileset.has_source(2) else id_b
+	var id_mat := 3 if tileset.has_source(3) else id_a
+	var id_street := 5 if tileset.has_source(5) else id_walk
+	var id_street_b := 6 if tileset.has_source(6) else id_street
+	var id_line := 7 if tileset.has_source(7) else id_street
+	var id_curb := 8 if tileset.has_source(8) else id_walk
 	for gy in FLOOR_H:
 		for gx in FLOOR_W:
 			var src_id := id_a if (gx + gy) % 2 == 0 else id_b
-			if gy <= 1:
-				src_id = id_b
-			if gx == DOOR_X:
-				src_id = id_b
-			if gy == SERVICE_Y:
-				src_id = id_b
-			if gx == 8 and gy == 1:
-				src_id = id_dirty
-			if gx == DOOR_X and gy >= FLOOR_H - 2:
+			## One door mat on the interior threshold — not a whole asphalt column.
+			if gx == DOOR_X and gy == FLOOR_H - 1 and tileset.has_source(id_mat) and id_mat != id_walk and id_mat != id_street:
 				src_id = id_mat
 			layer.set_cell(Vector2i(gx, gy), src_id, Vector2i(0, 0))
 	_paint_exterior_ground(layer, id_walk, id_street, id_street_b, id_line, id_curb)
@@ -368,17 +365,73 @@ func _make_iso_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var ids := ["floor_a", "floor_b", "ext_sidewalk_tile", "floor_mat", "floor_dirty", "ext_street_tile", "ext_street_b_tile", "ext_street_line_tile", "ext_curb_tile"]
-	for i in ids.size():
-		var tex := _tex(ids[i])
+	## Sources 0/1 are the restaurant checker. Generated if the PNG is missing
+	## or looks like grey asphalt (wrong atlas / failed load).
+	_add_tile_source(tileset, 0, _restaurant_floor("floor_a", Color(0.91, 0.55, 0.28), Color(0.82, 0.44, 0.20)))
+	_add_tile_source(tileset, 1, _restaurant_floor("floor_b", Color(0.94, 0.86, 0.70), Color(0.88, 0.79, 0.62)))
+	var extras := ["ext_sidewalk_tile", "floor_mat", "floor_dirty", "ext_street_tile", "ext_street_b_tile", "ext_street_line_tile", "ext_curb_tile"]
+	for i in extras.size():
+		var tex := _tex(extras[i])
 		if tex == null:
 			continue
-		var src := TileSetAtlasSource.new()
-		src.texture = tex
-		src.texture_region_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-		src.create_tile(Vector2i(0, 0))
-		tileset.add_source(src, i)
+		_add_tile_source(tileset, 2 + i, tex)
 	return tileset
+
+
+func _add_tile_source(tileset: TileSet, src_id: int, tex: Texture2D) -> void:
+	if tex == null:
+		return
+	var src := TileSetAtlasSource.new()
+	src.texture = tex
+	src.texture_region_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
+	src.create_tile(Vector2i(0, 0))
+	tileset.add_source(src, src_id)
+
+
+func _restaurant_floor(tile_id: String, c0: Color, c1: Color) -> Texture2D:
+	var tex := _tex(tile_id)
+	if tex and _looks_like_diner_checker(tex):
+		return tex
+	return _make_diamond_floor(c0, c1)
+
+
+func _looks_like_diner_checker(tex: Texture2D) -> bool:
+	## Reject grey asphalt / sidewalk diamonds that landed on floor_a/floor_b.
+	var img := tex.get_image()
+	if img == null:
+		return false
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	if w < 8 or h < 8:
+		return false
+	var n := 0
+	var sr := 0.0
+	var sg := 0.0
+	var sb := 0.0
+	for y in range(0, h, 2):
+		for x in range(0, w, 2):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			sr += c.r
+			sg += c.g
+			sb += c.b
+			n += 1
+	if n < 8:
+		return false
+	sr /= float(n)
+	sg /= float(n)
+	sb /= float(n)
+	var mx := maxf(sr, maxf(sg, sb))
+	var mn := minf(sr, minf(sg, sb))
+	## Asphalt is low-sat grey. Diner tiles are orange or cream.
+	if mx - mn < 0.08:
+		return false
+	if mx < 0.35:
+		return false
+	return true
 
 
 func _seal_wall_texture(tex: Texture2D) -> Texture2D:
@@ -538,7 +591,8 @@ func _paint_exterior_ground(layer: TileMapLayer, id_walk: int, id_street: int, i
 				var edge := gx == sw0 or gx == sw1 or gy == sh0 or gy == sh1
 				src = id_curb if edge else id_walk
 			elif kind == "street":
-				src = id_street if (gx + gy) % 2 == 0 else id_street_b
+				## One asphalt field, not a second checker that can be mistaken for the diner floor.
+				src = id_street
 				var just_out := gx == sw0 - 1 or gx == sw1 + 1 or gy == sh0 - 1 or gy == sh1 + 1
 				if just_out and (gx + gy) % 5 == 0:
 					src = id_line
@@ -1053,20 +1107,23 @@ func _scatter_outburst_extras() -> int:
 
 
 func _spawn_cast() -> void:
-	## Bartender: waiter Pass2 sheet, short walk behind the bar only (gy=0, left of kitchen).
-	var behind := Vector2(0, -8)
-	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind)
+	## Bartender: waiter Pass2 sheet. TOP-LEFT staff side only (gx 1..3, gy=0).
+	## Stools at (6,2)/(7,2) are customer-right drink step-up — not in this loop.
+	var behind := BARTENDER_BEHIND
+	var bartender := _add_npc(GameNPC.Kind.WAITER, _cell_world(BARTENDER_A.x, BARTENDER_A.y) + behind)
 	bartender.facing = "se"
 	bartender.set_meta("waiter_role", "bartender")
 	bartender.waiter_role = "bartender"
+	bartender.set_meta("station_cells", [BARTENDER_A, Vector2i(2, 0), BARTENDER_B])
 	bartender.set_station_loop(
-		world.to_global(_cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind),
+		world.to_global(_cell_world(BARTENDER_A.x, BARTENDER_A.y) + behind),
 		[
 			world.to_global(_cell_world(BARTENDER_A.x, BARTENDER_A.y) + behind),
+			world.to_global(_cell_world(2, 0) + behind),
 			world.to_global(_cell_world(BARTENDER_B.x, BARTENDER_B.y) + behind),
 		],
 		26.0,
-		_patrol_world([Vector2i(3, 1), Vector2i(5, 1), Vector2i(7, 1), Vector2i(6, 2), Vector2i(7, 2)])
+		_patrol_world([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)])
 	)
 	bartender.label.text = "Bartender"
 	bartender.force_opaque()
@@ -1111,6 +1168,8 @@ func _spawn_cast() -> void:
 	_spawn_table_loot(10, 4, 40, "Tip Jar")
 
 	player.global_position = world.to_global(_cell_world(DOOR_X, 7))
+	if player.has_method("force_opaque"):
+		player.force_opaque()
 	_props().move_child(player, -1)
 	_strip_deferred_cast()
 

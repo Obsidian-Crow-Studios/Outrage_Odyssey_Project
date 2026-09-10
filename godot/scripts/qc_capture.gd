@@ -44,10 +44,12 @@ func run(host: LevelBase) -> void:
 			(n as GameNPC).is_frozen = true
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
-	await _shot_zoom("01b_bar_stools_bartender", Vector2i(6, 1), 2.7)
+	await _shot_zoom("01b_bar_stools_bartender", Vector2i(4, 1), 2.35)
 	report["shots"].append("01b_bar_stools_bartender")
 	await _shot_zoom("01c_kitchen_alcove", Vector2i(9, 0), 2.7)
 	report["shots"].append("01c_kitchen_alcove")
+	await _shot_jada_opaque("01d_jada_opaque")
+	report["shots"].append("01d_jada_opaque")
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
@@ -328,6 +330,10 @@ func _layout_report() -> Dictionary:
 		"sidewalk_ring": _sidewalk_ring(),
 		"ext_art_wired": _ext_art_wired(),
 		"patrons": _patron_count(),
+		"bartender_top_left": _bartender_top_left(),
+		"bartender_off_stools": _bartender_off_stools(),
+		"floor_checker": _floor_checker(),
+		"jada_tex_opaque": _jada_tex_opaque(),
 	}
 
 
@@ -397,6 +403,128 @@ func _stools_at_bar() -> bool:
 		if want.has(key):
 			seen += 1
 	return seen == 2
+
+
+func _bartender_npc() -> GameNPC:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n is GameNPC and (n as GameNPC).kind == GameNPC.Kind.WAITER:
+			var npc := n as GameNPC
+			var role := str(npc.get_meta("waiter_role", ""))
+			if role == "":
+				role = npc.waiter_role
+			if role == "bartender":
+				return npc
+	return null
+
+
+func _bartender_top_left() -> bool:
+	var npc := _bartender_npc()
+	if npc == null:
+		return false
+	var cells: Array = npc.get_meta("station_cells", [])
+	if cells.is_empty():
+		return false
+	for cell in cells:
+		var c: Vector2i = cell
+		if c.y != 0 or c.x < 1 or c.x > 3:
+			return false
+		if c == Vector2i(6, 2) or c == Vector2i(7, 2):
+			return false
+	for probe in npc.station_probes:
+		var mapped := _world_to_cell(probe)
+		if mapped == Vector2i(6, 2) or mapped == Vector2i(7, 2):
+			return false
+		if mapped.x >= 6:
+			return false
+	for pt in npc.patrol_points:
+		var mapped_p := _world_to_cell(pt)
+		if mapped_p == Vector2i(6, 2) or mapped_p == Vector2i(7, 2):
+			return false
+		if mapped_p.x >= 5:
+			return false
+		if mapped_p.y >= 2:
+			return false
+	return true
+
+
+func _bartender_off_stools() -> bool:
+	return _bartender_top_left()
+
+
+func _world_to_cell(world_pos: Vector2) -> Vector2i:
+	var diner := level as Node
+	var world := diner.get_node_or_null("World") as Node2D if diner else null
+	var layer := world.get_node_or_null("Floor") as TileMapLayer if world else null
+	var local := world_pos
+	if world:
+		local = world.to_local(world_pos)
+	if layer and layer.tile_set:
+		return layer.local_to_map(local)
+	return Vector2i(
+		int(round(local.x / float(IsoHelper.TILE_W) + local.y / float(IsoHelper.TILE_H))),
+		int(round(local.y / float(IsoHelper.TILE_H) - local.x / float(IsoHelper.TILE_W)))
+	)
+
+
+func _floor_checker() -> bool:
+	var diner := level as Node
+	if diner == null:
+		return false
+	var world := diner.get_node_or_null("World") as Node2D
+	if world == null:
+		return false
+	var layer := world.get_node_or_null("Floor") as TileMapLayer
+	if layer == null or layer.tile_set == null:
+		return false
+	if not layer.tile_set.has_source(0) or not layer.tile_set.has_source(1):
+		return false
+	var n_a := 0
+	var n_b := 0
+	var n_street := 0
+	for gy in 10:
+		for gx in 12:
+			var src := layer.get_cell_source_id(Vector2i(gx, gy))
+			if src == 0:
+				n_a += 1
+			elif src == 1:
+				n_b += 1
+			elif src >= 5:
+				n_street += 1
+	return n_a >= 40 and n_b >= 40 and n_street == 0
+
+
+func _jada_tex_opaque() -> bool:
+	if level.player == null or level.player.sprite == null:
+		return false
+	if not _canvas_opaque(level.player) or not _canvas_opaque(level.player.sprite):
+		return false
+	var sprite := level.player.sprite
+	if sprite.sprite_frames == null or not sprite.sprite_frames.has_animation("idle_se"):
+		return false
+	if sprite.sprite_frames.get_frame_count("idle_se") < 1:
+		return false
+	var tex := sprite.sprite_frames.get_frame_texture("idle_se", 0)
+	if tex == null:
+		return false
+	var img := tex.get_image()
+	if img == null:
+		return false
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var body := 0
+	var ghost := 0
+	for y in range(0, h, 2):
+		for x in range(0, w, 2):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.08:
+				continue
+			if c.a < 0.98:
+				ghost += 1
+			else:
+				body += 1
+	return body >= 40 and ghost == 0
 
 
 func _register_flip() -> bool:
@@ -725,7 +853,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
 	var camera: Dictionary = report.get("camera", {})
 	var roles: Dictionary = cast.get("waiter_roles", {})
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false)) and bool(layout.get("ext_art_wired", false)) and bool(layout.get("kitchen_can_talk", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false)) and bool(layout.get("ext_art_wired", false)) and bool(layout.get("kitchen_can_talk", false)) and bool(layout.get("bartender_top_left", false)) and bool(layout.get("bartender_off_stools", false)) and bool(layout.get("floor_checker", false)) and bool(layout.get("jada_tex_opaque", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0
@@ -763,6 +891,8 @@ func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
 	var saved_center: Vector2 = level.venue_camera_center
 	var saved_zoom := cam.zoom
 	var local: Vector2 = IsoHelper.grid_to_world(cell.x, cell.y)
+	if level.has_method("_cell_world"):
+		local = level.call("_cell_world", cell.x, cell.y)
 	level.venue_camera_center = level.world.to_global(local)
 	cam.zoom = Vector2(zoom, zoom)
 	level._apply_venue_camera()
@@ -773,6 +903,25 @@ func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
 	cam.zoom = saved_zoom
 	level._apply_venue_camera()
 	await get_tree().process_frame
+
+
+func _shot_jada_opaque(name: String) -> void:
+	var player := level.player
+	if player == null:
+		await _shot(name)
+		return
+	var saved := player.global_position
+	if level.has_method("_cell_world"):
+		player.global_position = level.world.to_global(level.call("_cell_world", 5, 5))
+	player.velocity = Vector2.ZERO
+	player.move_target = Vector2.INF
+	player.facing = "se"
+	if player.has_method("force_opaque"):
+		player.force_opaque()
+	if player.has_method("_play_locomotion"):
+		player.call("_play_locomotion", false)
+	await _shot_zoom(name, Vector2i(5, 5), 3.4)
+	player.global_position = saved
 
 
 func _save_jada_frame(name: String) -> void:
