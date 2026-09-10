@@ -16,18 +16,28 @@ const SHIP_ROLES := ["waiter", "manager"]
 ## smash `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/), waiter/manager.
 
 static var _cache: Dictionary = {}
-static var _actor_mat: ShaderMaterial
+static var _actor_mat: Material
 
-## Mac GL/Metal 2D uses premul blend (ONE, ONE_MINUS_SRC_ALPHA). Pass2 sheets
-## store Aseprite magenta in RGB with a=0. Image.load() can also go through the
-## importer (`fix_alpha_border`). Either path additive-blends the floor through
-## Jada/staff. Decode PNG bytes, zero hole RGB, draw with an opaque-cut shader.
+## PR #18 failed on Mac Compatibility because:
+## 1) Runtime blend_mix shader sampled TEXTURE with a LINEAR sampler and
+##    punched tex.a<0.5 — importer fringe became holes through the body.
+## 2) img.load(res://) still hits the Texture importer (fix_alpha_border).
+## 3) GLES3 mix is SRC_ALPHA (straight), not GL_ONE premul — COLOR.a must
+##    stay 1 for body pixels. Decode PNG bytes only, restore body alpha,
+##    draw with a file shader that snaps UVs to texel centers.
+const ACTOR_SHADER_PATH := "res://shaders/actor_opaque.gdshader"
 const ACTOR_OPAQUE_SHADER := """
 shader_type canvas_item;
 render_mode blend_mix, unshaded;
 void fragment() {
-	vec4 tex = texture(TEXTURE, UV);
-	if (tex.a < 0.5) {
+	vec2 ps = TEXTURE_PIXEL_SIZE;
+	vec2 uv = UV;
+	if (ps.x > 0.0000001 && ps.y > 0.0000001) {
+		uv = (floor(UV / ps) + 0.5) * ps;
+	}
+	vec4 tex = texture(TEXTURE, uv);
+	bool magenta = tex.r > 0.84 && tex.b > 0.84 && tex.g < 0.24;
+	if (magenta || tex.a < 0.02) {
 		COLOR = vec4(0.0);
 	} else {
 		vec3 rgb = tex.rgb / max(tex.a, 1e-5);
@@ -44,8 +54,10 @@ static func load_path(path: String) -> Texture2D:
 		return _cache[path] as Texture2D
 	var is_actor := path.contains("/jada/") or path.contains("/npc/")
 	var img := _load_png_image(path)
-	if img == null and ResourceLoader.exists(path):
-		var loaded := load(path) as Texture2D
+	if img == null and is_actor and ResourceLoader.exists(path):
+		## Last resort: imported tex, then CPU-restore body alpha. Never
+		## draw the CompressedTexture2D itself (Mac fix_alpha_border).
+		var loaded := ResourceLoader.load(path, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
 		if loaded:
 			img = loaded.get_image()
 	if img == null:
@@ -54,7 +66,7 @@ static func load_path(path: String) -> Texture2D:
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	if is_actor:
-		_prepare_actor_image(img)
+		img = _harden_actor_bytes(img)
 	var tex := ImageTexture.create_from_image(img)
 	if not is_actor:
 		tex = strip_guides(tex)
@@ -63,18 +75,29 @@ static func load_path(path: String) -> Texture2D:
 
 
 static func _load_png_image(path: String) -> Image:
-	if not FileAccess.file_exists(path):
+	## Never Image.load(res://): Mac F5 remaps that through the importer.
+	var bytes := _png_bytes(path)
+	if bytes.is_empty() or bytes.size() < 8:
 		return null
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
+	if bytes[0] != 0x89 or bytes[1] != 0x50:
 		return null
 	var img := Image.new()
-	## Buffer decode never hits the Texture importer (Mac F5 default
-	## `fix_alpha_border` bleeds magenta into the body).
-	if img.load_png_from_buffer(f.get_buffer(f.get_length())) != OK:
-		if img.load(path) != OK:
-			return null
+	if img.load_png_from_buffer(bytes) != OK:
+		return null
 	return img
+
+
+static func _png_bytes(path: String) -> PackedByteArray:
+	var abs_path := ProjectSettings.globalize_path(path)
+	if abs_path != "" and abs_path != path and FileAccess.file_exists(abs_path):
+		var b := FileAccess.get_file_as_bytes(abs_path)
+		if not b.is_empty() and b[0] == 0x89:
+			return b
+	if FileAccess.file_exists(path):
+		var b2 := FileAccess.get_file_as_bytes(path)
+		if not b2.is_empty() and b2[0] == 0x89:
+			return b2
+	return PackedByteArray()
 
 
 static func _load_png_raw(path: String) -> Texture2D:
@@ -84,15 +107,40 @@ static func _load_png_raw(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-static func actor_opaque_material() -> ShaderMaterial:
+static func actor_opaque_material() -> Material:
 	if _actor_mat != null:
 		return _actor_mat
+	var sh := _load_actor_shader()
+	if sh != null and sh.code.strip_edges() != "":
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		_actor_mat = sm
+		return _actor_mat
+	## Shader compile can no-op on some Compatibility devices. Straight-alpha
+	## mix + unshaded still covers the floor once CPU alpha is binary.
+	var cim := CanvasItemMaterial.new()
+	cim.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
+	cim.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_actor_mat = cim
+	return _actor_mat
+
+
+static func _load_actor_shader() -> Shader:
+	if ResourceLoader.exists(ACTOR_SHADER_PATH):
+		var res := load(ACTOR_SHADER_PATH) as Shader
+		if res and res.code.strip_edges() != "":
+			return res
+	var code := ""
+	var abs_path := ProjectSettings.globalize_path(ACTOR_SHADER_PATH)
+	if FileAccess.file_exists(abs_path):
+		code = FileAccess.get_file_as_string(abs_path)
+	elif FileAccess.file_exists(ACTOR_SHADER_PATH):
+		code = FileAccess.get_file_as_string(ACTOR_SHADER_PATH)
+	if code.strip_edges() == "":
+		code = ACTOR_OPAQUE_SHADER
 	var sh := Shader.new()
-	sh.code = ACTOR_OPAQUE_SHADER
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	_actor_mat = mat
-	return mat
+	sh.code = code
+	return sh
 
 
 static func apply_actor_opaque_draw(ci: CanvasItem) -> void:
@@ -396,25 +444,75 @@ static func _load_npc_file(filename: String, role: String = "") -> Texture2D:
 	return null
 
 
-## Mutate the actor Image before ImageTexture so Mac never samples magenta-in-RGB
-## holes. Body a>=0.5 → a=1. Holes → rgba 0 (GL_ONE premul cannot add the floor).
+## Mutate in place (callers that still hold a Texture2D). Prefer _harden_actor_bytes.
 static func _prepare_actor_image(img: Image) -> void:
 	if img == null:
 		return
+	var hardened := _harden_actor_bytes(img)
+	if hardened == null or hardened == img:
+		return
+	img.copy_from(hardened)
+
+
+## Rebuild RGBA8 from raw bytes so Mac ImageTexture cannot keep importer flags.
+## Magenta / a≈0 → hole. Any other pixel is BODY (a=1) — do not punch a<0.5;
+## that is what laces Jada after fix_alpha_border fringe on Apple GL.
+static func _harden_actor_bytes(img: Image) -> Image:
+	if img == null:
+		return null
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	var w := img.get_width()
 	var h := img.get_height()
-	for y in h:
-		for x in w:
-			var c := img.get_pixel(x, y)
-			if _is_chroma_magenta(c) or c.a < 0.5:
-				if c.a != 0.0 or c.r != 0.0 or c.g != 0.0 or c.b != 0.0:
-					img.set_pixel(x, y, Color(0, 0, 0, 0))
-			elif c.a < 0.999:
-				c.a = 1.0
-				img.set_pixel(x, y, c)
+	var data := img.get_data()
+	var n := data.size()
+	var i := 0
+	while i + 3 < n:
+		var r := int(data[i])
+		var g := int(data[i + 1])
+		var b := int(data[i + 2])
+		var a := int(data[i + 3])
+		var magenta := r >= 214 and b >= 214 and g <= 61
+		if magenta or a <= 5:
+			data[i] = 0
+			data[i + 1] = 0
+			data[i + 2] = 0
+			data[i + 3] = 0
+		else:
+			data[i + 3] = 255
+		i += 4
+	_fill_interior_holes(data, w, h)
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
+
+
+static func _fill_interior_holes(data: PackedByteArray, w: int, h: int) -> void:
+	## NEAREST downsample can leave 1px magenta speckles inside the skirt.
+	if w < 3 or h < 3:
+		return
+	var copy := data.duplicate()
+	for y in range(1, h - 1):
+		for x in range(1, w - 1):
+			var idx := (y * w + x) * 4
+			if copy[idx + 3] != 0:
+				continue
+			var nb := 0
+			var sr := 0
+			var sg := 0
+			var sb := 0
+			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+				var nidx := ((y + d.y) * w + (x + d.x)) * 4
+				if copy[nidx + 3] != 255:
+					continue
+				nb += 1
+				sr += int(copy[nidx])
+				sg += int(copy[nidx + 1])
+				sb += int(copy[nidx + 2])
+			if nb >= 3:
+				data[idx] = int(sr / nb)
+				data[idx + 1] = int(sg / nb)
+				data[idx + 2] = int(sb / nb)
+				data[idx + 3] = 255
 
 
 ## Aseprite magenta (#FF00FF) stays in RGB even when a=0. Import "fix alpha
@@ -425,8 +523,7 @@ static func punch_chroma_key(tex: Texture2D) -> Texture2D:
 	var img := tex.get_image()
 	if img == null:
 		return tex
-	_prepare_actor_image(img)
-	return ImageTexture.create_from_image(img)
+	return ImageTexture.create_from_image(_harden_actor_bytes(img))
 
 
 static func _is_chroma_magenta(c: Color) -> bool:
@@ -435,15 +532,14 @@ static func _is_chroma_magenta(c: Color) -> bool:
 
 
 ## Pixel-art staff: body pixels must stay a=1. Import "fix alpha border"
-## and LIVE modulate were the see-through waiters, not sheet holes.
+## fringe must be restored to opaque, not punched (that ghosts Jada on Mac).
 static func harden_binary_alpha(tex: Texture2D) -> Texture2D:
 	if tex == null:
 		return null
 	var img := tex.get_image()
 	if img == null:
 		return tex
-	_prepare_actor_image(img)
-	return ImageTexture.create_from_image(img)
+	return ImageTexture.create_from_image(_harden_actor_bytes(img))
 
 
 ## Pass2 waiter/manager canvases are ~180×294 / ~64×180. Bake to Jada's 64px
@@ -462,8 +558,7 @@ static func fit_to_jada_height(tex: Texture2D, target_h: int = 64) -> Texture2D:
 	img.convert(Image.FORMAT_RGBA8)
 	var nw := maxi(1, int(round(float(tex.get_width()) * float(target_h) / float(h))))
 	img.resize(nw, target_h, Image.INTERPOLATE_NEAREST)
-	_prepare_actor_image(img)
-	return ImageTexture.create_from_image(img)
+	return ImageTexture.create_from_image(_harden_actor_bytes(img))
 
 
 static func _dedupe_tex(textures: Array[Texture2D]) -> Array[Texture2D]:

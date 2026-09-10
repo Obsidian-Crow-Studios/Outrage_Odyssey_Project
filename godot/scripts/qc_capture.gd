@@ -370,12 +370,12 @@ func _staff_opaque() -> bool:
 			var npc := n as GameNPC
 			if not _canvas_opaque(npc):
 				return false
-			if npc.sprite and not _canvas_opaque(npc.sprite):
+			if npc.sprite and not _actor_draw_opaque(npc.sprite):
 				return false
 	if level.player:
 		if not _canvas_opaque(level.player):
 			return false
-		if level.player.sprite and not _canvas_opaque(level.player.sprite):
+		if level.player.sprite and not _actor_draw_opaque(level.player.sprite):
 			return false
 	return true
 
@@ -384,6 +384,16 @@ func _canvas_opaque(ci: CanvasItem) -> bool:
 	if ci.modulate.a < 0.98:
 		return false
 	if ci.self_modulate.a < 0.98:
+		return false
+	return true
+
+
+func _actor_draw_opaque(ci: CanvasItem) -> bool:
+	if not _canvas_opaque(ci):
+		return false
+	if ci.material == null:
+		return false
+	if ci.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
 		return false
 	return true
 
@@ -497,7 +507,7 @@ func _floor_checker() -> bool:
 func _jada_tex_opaque() -> bool:
 	if level.player == null or level.player.sprite == null:
 		return false
-	if not _canvas_opaque(level.player) or not _canvas_opaque(level.player.sprite):
+	if not _actor_draw_opaque(level.player.sprite):
 		return false
 	var sprite := level.player.sprite
 	if sprite.sprite_frames == null or not sprite.sprite_frames.has_animation("idle_se"):
@@ -516,16 +526,21 @@ func _jada_tex_opaque() -> bool:
 	var h := img.get_height()
 	var body := 0
 	var ghost := 0
-	for y in range(0, h, 2):
-		for x in range(0, w, 2):
+	var magenta_holes := 0
+	for y in range(0, h, 1):
+		for x in range(0, w, 1):
 			var c := img.get_pixel(x, y)
-			if c.a < 0.08:
+			if c.r >= 0.84 and c.b >= 0.84 and c.g <= 0.24:
+				magenta_holes += 1
+			if c.a < 0.02:
+				if c.r > 0.01 or c.g > 0.01 or c.b > 0.01:
+					magenta_holes += 1
 				continue
 			if c.a < 0.98:
 				ghost += 1
 			else:
 				body += 1
-	return body >= 40 and ghost == 0
+	return body >= 40 and ghost == 0 and magenta_holes == 0
 
 
 func _register_flip() -> bool:
@@ -894,6 +909,20 @@ func _shot(name: String) -> void:
 		img.save_png(OUT_DIR + "/" + name + ".png")
 
 
+func _crop_saved(src: String, dest: String, w: int, h: int, up: int) -> void:
+	var img := Image.new()
+	if img.load(OUT_DIR + "/" + src + ".png") != OK:
+		return
+	w = mini(w, img.get_width())
+	h = mini(h, img.get_height())
+	var cx := img.get_width() / 2
+	var cy := img.get_height() / 2 - up
+	var x := clampi(cx - w / 2, 0, img.get_width() - w)
+	var y := clampi(cy - h / 2, 0, img.get_height() - h)
+	var cut := img.get_region(Rect2i(x, y, w, h))
+	cut.save_png(OUT_DIR + "/" + dest + ".png")
+
+
 func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
 	var cam := level._game_camera()
 	if cam == null:
@@ -937,6 +966,10 @@ func _shot_jada_opaque(name: String) -> void:
 	elif player.has_method("_play_locomotion"):
 		player.call("_play_locomotion", false)
 	await _shot_zoom(name, Vector2i(5, 5), 3.4)
+	_crop_saved(name, name + "_crop", 200, 260, 50)
+	await _shot_zoom(name + "_legs", Vector2i(5, 5), 5.2)
+	_crop_saved(name + "_legs", name + "_legs_crop", 220, 280, 30)
+	_save_jada_frame(name + "_tex")
 	player.global_position = saved
 
 
