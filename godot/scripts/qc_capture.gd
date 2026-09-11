@@ -573,13 +573,21 @@ func _continuous_bar() -> bool:
 
 
 func _city_plate_full() -> bool:
-	var spr := level.get_node_or_null("CityPlate") as Sprite2D
+	var spr := level.get_node_or_null("CityPlateLayer/CityPlate") as Sprite2D
+	if spr == null:
+		spr = level.get_node_or_null("CityPlate") as Sprite2D
+	if spr == null and level.has_method("_city_plate_sprite"):
+		spr = level.call("_city_plate_sprite") as Sprite2D
 	if spr == null or spr.texture == null or not spr.visible:
 		return false
 	if spr.region_enabled:
 		return false
+	var vp := level.get_viewport_rect().size
+	if vp.x < 8.0 or vp.y < 8.0:
+		vp = Vector2(1280, 720)
 	var h := float(spr.texture.get_height()) * absf(spr.scale.y)
-	return h >= 280.0
+	var w := float(spr.texture.get_width()) * absf(spr.scale.x)
+	return h >= vp.y * 0.92 and w >= vp.x * 0.92
 
 
 func _envelope_wired() -> bool:
@@ -1009,6 +1017,8 @@ func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
 	level.venue_camera_center = level.world.to_global(local)
 	cam.zoom = Vector2(zoom, zoom)
 	level._apply_venue_camera()
+	if level.has_method("_sync_city_plate"):
+		level._sync_city_plate()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _shot(name)
