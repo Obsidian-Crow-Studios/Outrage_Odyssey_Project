@@ -45,7 +45,7 @@ func run(host: LevelBase) -> void:
 			(n as GameNPC).is_frozen = true
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
-	await _shot_zoom("01b_bar_stools_bartender", Vector2i(4, 1), 2.35)
+	await _shot_zoom("01b_bar_stools_bartender", Vector2i(5, 2), 2.15)
 	report["shots"].append("01b_bar_stools_bartender")
 	await _shot_zoom("01c_kitchen_alcove", Vector2i(9, 0), 2.7)
 	report["shots"].append("01c_kitchen_alcove")
