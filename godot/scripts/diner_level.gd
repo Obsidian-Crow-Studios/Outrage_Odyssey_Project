@@ -1,8 +1,8 @@
 extends LevelBase
 
-## Episode 1 diner — F5 bounce #7 (not a rebuild).
-## Fail list: LIGHT sidewalk belt filling the frame, city plate skyline,
-## sealed cream+green envelope (no sawtooth void), 2 stools at (6,2)/(7,2).
+## Episode 1 diner — F5 bounce #8 (not a rebuild).
+## Fail list: continuous bar+register, exactly 2 booths, full city backdrop
+## (no 148px crush / charcoal void), envelope kit (roof/HVAC/door/lanterns).
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -26,13 +26,13 @@ const BARTENDER_A := Vector2i(1, 0)
 const BARTENDER_B := Vector2i(3, 0)
 ## Screen-up nudge so the waiter reads behind the counter, not on the lip.
 const BARTENDER_BEHIND := Vector2(0.0, -10.0)
-## Sidewalk belt outside the sealed hull. Street is a thin apron, not a parking lot.
+## Sidewalk belt outside the sealed hull. Darker street is a RING, not a void fill.
 const SIDEWALK_PAD := 2
-const STREET_PAD := 1
-const SIDEWALK_COLOR := Color(0.82, 0.80, 0.76, 1.0)
+const STREET_PAD := 3
+const SIDEWALK_COLOR := Color(0.90, 0.88, 0.84, 1.0)
 const STREET_COLOR := Color(0.17, 0.18, 0.20, 1.0)
 const CURB_COLOR := Color(0.55, 0.53, 0.50, 1.0)
-const CITY_SKY := Color(0.93, 0.86, 0.74, 1.0)
+const CITY_SKY := Color(0.16, 0.12, 0.20, 1.0)
 const HULL_CREAM := Color(0.96, 0.90, 0.78, 1.0)
 const HULL_GREEN := Color(0.22, 0.46, 0.31, 1.0)
 const HULL_ROOF := Color(0.18, 0.20, 0.22, 1.0)
@@ -211,30 +211,27 @@ func _frame_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
-	## Frame the sidewalk diamond so the LIGHT belt fills left/right/bottom.
-	## Extra height at the top is city skyline, not asphalt void.
-	var walk := _ring_corners(
-		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
-		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
+	## Frame sidewalk + street rings with headroom so the FULL city plate
+	## (skyline + trees) reads behind/around the hull — not a tight sidewalk crop.
+	var street := _ring_corners(
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
 	)
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	for p in walk:
+	for p in street:
 		var g := world.to_global(p)
 		min_p.x = minf(min_p.x, g.x)
 		min_p.y = minf(min_p.y, g.y)
 		max_p.x = maxf(max_p.x, g.x)
 		max_p.y = maxf(max_p.y, g.y)
-	min_p += Vector2(-6, -8)
-	max_p += Vector2(6, 10)
+	min_p += Vector2(-28, -120)
+	max_p += Vector2(28, 36)
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
-	var walk_size := max_p - min_p
-	var zoom_x := vp.x / maxf(walk_size.x, 1.0)
-	## Near-width fit so the sidewalk belt dominates; a little extra height
-	## at the top is the city skyline (not a sea of asphalt).
-	var zoom := clampf(zoom_x * 0.93, 0.90, 2.20)
+	var size := max_p - min_p
+	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 0.92, 0.72, 1.85)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
@@ -246,10 +243,7 @@ func _frame_venue_camera() -> void:
 	cam.limit_right = int(max_p.x + 480.0)
 	cam.limit_bottom = int(max_p.y + 240.0)
 	cam.limit_smoothed = false
-	var vis_h := vp.y / maxf(zoom, 0.01)
-	var cx := (min_p.x + max_p.x) * 0.5
-	var cy := max_p.y + 10.0 - vis_h * 0.5
-	venue_camera_center = Vector2(cx, cy)
+	venue_camera_center = (min_p + max_p) * 0.5
 	_apply_venue_camera()
 
 
@@ -269,6 +263,7 @@ func _tex(tile_id: String) -> Texture2D:
 	if _tex_cache.has(tile_id):
 		return _tex_cache[tile_id] as Texture2D
 	var folders := PackedStringArray([
+		"res://assets/tiles/envelope/",
 		"res://assets/tiles/diner/",
 		"res://assets/tiles/exterior/",
 		"res://assets/tiles/",
@@ -291,6 +286,8 @@ func _tex(tile_id: String) -> Texture2D:
 			if loaded:
 				if WALL_IDS.has(tile_id):
 					loaded = _seal_wall_texture(loaded)
+				if tile_id.begins_with("env_"):
+					loaded = _crop_largest_blob(loaded)
 				loaded = _fit_broken_texture(tile_id, loaded)
 				_tex_cache[tile_id] = loaded
 				return loaded
@@ -301,6 +298,7 @@ func _tex(tile_id: String) -> Texture2D:
 func _load_png(path: String) -> Texture2D:
 	## PR #13 slices may land without .import; ResourceLoader.exists is false
 	## until the editor imports them. Image.load still reads the PNG.
+	## Art's city plate landed as JPEG bytes with a .png name — decode that too.
 	if ResourceLoader.exists(path):
 		var tex := load(path) as Texture2D
 		if tex:
@@ -308,9 +306,18 @@ func _load_png(path: String) -> Texture2D:
 	if not FileAccess.file_exists(path):
 		return null
 	var img := Image.new()
-	if img.load(path) != OK:
+	if img.load(path) == OK:
+		return ImageTexture.create_from_image(img)
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
 		return null
-	return ImageTexture.create_from_image(img)
+	var buf := f.get_buffer(f.get_length())
+	f.close()
+	if buf.size() >= 3 and buf[0] == 0xFF and buf[1] == 0xD8:
+		if img.load_jpg_from_buffer(buf) != OK:
+			return null
+		return ImageTexture.create_from_image(img)
+	return null
 
 
 func _broken_max_width(tile_id: String) -> float:
@@ -546,6 +553,7 @@ func _place_enclosure() -> void:
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
 	_hide_envelope_wall_sprites()
+	_place_envelope_kit()
 	_place_exterior_slices()
 	_block_leaving()
 
@@ -717,8 +725,8 @@ func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
 
 
 func _place_city_plate() -> void:
-	## Skyline sits just north of the sidewalk belt. Street apron covers the
-	## ground; this sprite is behind World so it reads in the top headroom.
+	## Full dusk plate (skyline + tree line) fills the void behind/around the hull.
+	## Do NOT region-crop or squash to a ~148px banner — that was the PR21 fail.
 	var back := get_node_or_null("Backdrop") as Polygon2D
 	if back:
 		back.color = CITY_SKY
@@ -739,21 +747,36 @@ func _place_city_plate() -> void:
 		move_child(spr, 0)
 	spr.visible = true
 	spr.texture = tex
-	spr.region_enabled = true
-	## Lower plate = skyline + sky near the horizon (not the empty cream sky only).
-	var region := Rect2(0, 280, tex.get_width(), tex.get_height() - 280)
-	spr.region_rect = region
+	spr.region_enabled = false
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var cam := _game_camera()
 	var zoom := cam.zoom.x if cam else 1.0
 	var world_vp := vp / maxf(zoom, 0.01)
-	var banner_h := 148.0
-	spr.scale = Vector2(world_vp.x / maxf(region.size.x, 1.0) * 1.12, banner_h / maxf(region.size.y, 1.0))
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	## Cover the viewport (no letterbox charcoal). Keep aspect.
+	var cover := maxf(world_vp.x / maxf(tw, 1.0), world_vp.y / maxf(th, 1.0)) * 1.18
+	spr.scale = Vector2(cover, cover)
 	var cx := venue_camera_center.x if venue_camera_center != Vector2.INF else 0.0
-	var cam_top := venue_camera_center.y - world_vp.y * 0.5
-	spr.global_position = Vector2(cx, cam_top + banner_h * 0.50)
+	var cy := venue_camera_center.y if venue_camera_center != Vector2.INF else 0.0
+	## Tree line is the bottom ~28% of the plate. Sit it on the FAR (north) street
+	## so trees read behind the diner like the lock, not as a foreground hedge.
+	var north := _ring_corners(
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
+	)
+	var north_y := INF
+	for p in north:
+		north_y = minf(north_y, world.to_global(p).y)
+	var tree_local_y := (0.78 - 0.5) * th
+	spr.global_position = Vector2(cx, north_y - tree_local_y * cover)
+	## If that shift would uncover the camera bottom, keep at least cover-center.
+	var cam_bottom := cy + world_vp.y * 0.5
+	var plate_bottom := spr.global_position.y + th * cover * 0.5
+	if plate_bottom < cam_bottom - 8.0:
+		spr.global_position.y += cam_bottom - plate_bottom
 
 
 func _block_leaving() -> void:
@@ -793,8 +816,8 @@ func _clamp_player_inside() -> void:
 
 
 func _place_exterior_rings() -> void:
-	## LIGHT sidewalk diamond belt around the hull. Street apron is a sibling
-	## BEHIND the Floor layer so the checker interior is not buried.
+	## LIGHT sidewalk diamond belt around the hull. Street is a darker RING
+	## outside that — not a viewport-filling asphalt flood.
 	var street_root := world.get_node_or_null("ExtStreet") as Node2D
 	if street_root == null:
 		street_root = Node2D.new()
@@ -808,19 +831,20 @@ func _place_exterior_rings() -> void:
 	if rings == null:
 		rings = Node2D.new()
 		rings.name = "ExtRings"
-		rings.z_index = -9
+		rings.z_index = -11
 		rings.y_sort_enabled = false
 		world.add_child(rings)
 	for child in rings.get_children():
 		child.queue_free()
 	var wall := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
-	var hull_outer := _inflate_corners(wall, HULL_THICK)
+	var _hull_outer := _inflate_corners(wall, HULL_THICK)
 	var walk := _ring_corners(
 		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
 		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
 	)
+	## Solid light pad (interior checker draws on top). Visible concrete belt.
+	_add_quad(rings, walk[0], walk[1], walk[2], walk[3], SIDEWALK_COLOR)
 	_add_street_apron(street_root, walk)
-	_add_ring_band(rings, hull_outer, walk, SIDEWALK_COLOR)
 	var curb_outer := _inflate_corners(walk, 8.0)
 	_add_ring_band(rings, walk, curb_outer, CURB_COLOR)
 	_add_street_dashes(street_root, walk, curb_outer)
@@ -851,27 +875,15 @@ func _inflate_corners(corners: Array[Vector2], dist: float) -> Array[Vector2]:
 
 
 func _add_street_apron(parent: Node2D, walk: Array[Vector2]) -> void:
-	## Axis-aligned asphalt under the iso pad so viewport corners are street,
-	## not void. Stops at the north horizon so the city plate can show.
-	var min_x := INF
-	var max_x := -INF
-	var min_y := INF
-	var max_y := -INF
-	for p in walk:
-		min_x = minf(min_x, p.x)
-		max_x = maxf(max_x, p.x)
-		min_y = minf(min_y, p.y)
-		max_y = maxf(max_y, p.y)
-	var pad := 900.0
-	var horizon := min_y - 22.0
-	_add_quad(
-		parent,
-		Vector2(min_x - pad, horizon),
-		Vector2(max_x + pad, horizon),
-		Vector2(max_x + pad, max_y + pad),
-		Vector2(min_x - pad, max_y + pad),
-		STREET_COLOR
+	## Darker street RING around the light sidewalk. Do not flood the viewport
+	## with asphalt — that buried the city plate into charcoal / a thin banner.
+	var street := _ring_corners(
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
 	)
+	_add_ring_band(parent, walk, street, STREET_COLOR)
+	var outer := _inflate_corners(street, 18.0)
+	_add_ring_band(parent, street, outer, STREET_COLOR.darkened(0.12))
 
 
 func _add_ring_band(parent: Node2D, inner: Array[Vector2], outer: Array[Vector2], color: Color) -> void:
@@ -998,43 +1010,217 @@ func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col
 	return poly
 
 
+func _crop_largest_blob(tex: Texture2D) -> Texture2D:
+	## Envelope slices often include a neighbor tile. Keep the largest opaque piece.
+	if tex == null:
+		return tex
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var min_x := w
+	var min_y := h
+	var max_x := -1
+	var max_y := -1
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a > 0.12:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+				min_y = mini(min_y, y)
+				max_y = maxi(max_y, y)
+	if max_x < min_x:
+		return tex
+	var split := _opaque_gap_split(img, min_x, max_x, min_y, max_y, true)
+	if split.x >= 0:
+		min_x = int(split.x)
+		max_x = int(split.y)
+	split = _opaque_gap_split(img, min_x, max_x, min_y, max_y, false)
+	if split.x >= 0:
+		min_y = int(split.x)
+		max_y = int(split.y)
+	var crop := img.get_region(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	return ImageTexture.create_from_image(crop)
+
+
+func _opaque_gap_split(img: Image, min_a: int, max_a: int, min_b: int, max_b: int, vertical: bool) -> Vector2:
+	## Returns new (min,max) along the split axis, or (-1,-1) if no useful gap.
+	var gap_at := -1
+	var gap_w := 0
+	var i := min_a
+	while i <= max_a:
+		var hit := false
+		for j in range(min_b, max_b + 1):
+			var px := i if vertical else j
+			var py := j if vertical else i
+			if img.get_pixel(px, py).a > 0.12:
+				hit = true
+				break
+		if not hit:
+			var i1 := i
+			while i1 <= max_a:
+				var hit2 := false
+				for j2 in range(min_b, max_b + 1):
+					var px2 := i1 if vertical else j2
+					var py2 := j2 if vertical else i1
+					if img.get_pixel(px2, py2).a > 0.12:
+						hit2 = true
+						break
+				if hit2:
+					break
+				i1 += 1
+			var gw := i1 - i
+			if gw > gap_w:
+				gap_w = gw
+				gap_at = i
+			i = i1
+		else:
+			i += 1
+	if gap_at < 0 or gap_w < 6:
+		return Vector2(-1, -1)
+	var left_w := gap_at - min_a
+	var right_w := max_a - (gap_at + gap_w) + 1
+	if right_w <= 0 and left_w <= 0:
+		return Vector2(-1, -1)
+	if right_w > left_w:
+		return Vector2(gap_at + gap_w, max_a)
+	return Vector2(min_a, gap_at - 1)
+
+
+func _place_envelope_kit() -> void:
+	## Wire Art envelope slices toward the lock building: roof, HVAC, door,
+	## lanterns, cream/green panels, corners. Not a floor-grid stamp (stair stack).
+	var env := world.get_node_or_null("Envelope") as Node2D
+	if env == null:
+		env = Node2D.new()
+		env.name = "Envelope"
+		env.z_index = -4
+		env.y_sort_enabled = false
+		world.add_child(env)
+	for child in env.get_children():
+		child.queue_free()
+	var inner := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
+	var outer := _inflate_corners(inner, HULL_THICK)
+	_tex("env_door_b")
+	_tex("env_stairs_a")
+	_tex("env_stairs_b")
+	_place_envelope_roof(env, outer)
+	_place_envelope_south(env, outer)
+	_place_envelope_corners(env, outer)
+	_place_envelope_sides(env, outer)
+
+
+func _place_envelope_roof(env: Node2D, outer: Array[Vector2]) -> void:
+	## Roof lives on the NORTH cap only. Stamping iso slabs at dining-room
+	## mid-point reads as a grey platform over the kitchen (PR21-style miss).
+	var rise := Vector2(0.0, -48.0)
+	var nw := outer[0] + rise
+	var ne := outer[1] + rise
+	var se := outer[1].lerp(outer[2], 0.22) + Vector2(0.0, -36.0)
+	var sw := outer[0].lerp(outer[3], 0.22) + Vector2(0.0, -36.0)
+	_add_quad(env, nw, ne, se, sw, HULL_ROOF)
+	var ridge := (nw + ne) * 0.5
+	_stamp_env(env, "env_roof_smooth", ridge + Vector2(0, -4), 0.38)
+	_stamp_env(env, "env_roof_gravel", ridge + Vector2(22, -2), 0.28)
+	_stamp_env(env, "env_slab_a", ridge + Vector2(-20, -8), 0.22)
+	_stamp_env(env, "env_slab_b", ridge + Vector2(0, -14), 0.28)
+	## Lock HVAC sits on the back-right of the roof.
+	_stamp_env(env, "env_hvac", ne + Vector2(-20, 2), 0.40)
+
+
+func _place_envelope_south(env: Node2D, outer: Array[Vector2]) -> void:
+	var sw := outer[3]
+	var se := outer[2]
+	var door := sw.lerp(se, 0.50) + Vector2(0.0, -10.0)
+	_stamp_env(env, "env_door_a", door, 0.46)
+	## Flanking lanterns on the south face.
+	_stamp_env(env, "env_lantern_l", sw.lerp(se, 0.36) + Vector2(0.0, -26.0), 0.42)
+	_stamp_env(env, "env_lantern_r", sw.lerp(se, 0.64) + Vector2(0.0, -26.0), 0.42)
+	## Hull already paints cream+green; skip loose trim plates that read as debris.
+
+
+func _place_envelope_corners(env: Node2D, outer: Array[Vector2]) -> void:
+	_stamp_env(env, "env_corner_a", outer[0] + Vector2(4.0, -22.0), 0.32)
+	_stamp_env(env, "env_corner_b", outer[1] + Vector2(-4.0, -22.0), 0.32, true)
+	_stamp_env(env, "env_corner_a", outer[2] + Vector2(-8.0, -20.0), 0.24, true)
+	_stamp_env(env, "env_corner_b", outer[3] + Vector2(8.0, -20.0), 0.24)
+
+
+func _place_envelope_sides(env: Node2D, outer: Array[Vector2]) -> void:
+	## East / west outer faces — windowed panels on the hull, not the sidewalk.
+	var ne := outer[1]
+	var se := outer[2]
+	var nw := outer[0]
+	var sw := outer[3]
+	_stamp_env(env, "env_extra3", ne.lerp(se, 0.12) + Vector2(-12.0, -32.0), 0.22)
+	_stamp_env(env, "env_extra4", nw.lerp(sw, 0.12) + Vector2(12.0, -32.0), 0.22, true)
+	## Remaining panel bits are loaded so the kit is wired; hull already paints cream/green.
+	_tex("env_trim_a")
+	_tex("env_trim_b")
+	_tex("env_wall_panel")
+	_tex("env_wall_window")
+
+
+func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, flip := false) -> Sprite2D:
+	var tex := _tex(tile_id)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.position = pos
+	spr.scale = Vector2(scale, scale)
+	spr.flip_h = flip
+	spr.modulate = Color.WHITE
+	spr.self_modulate = Color.WHITE
+	spr.z_as_relative = true
+	spr.visible = scale > 0.01
+	spr.set_meta("tile_id", tile_id)
+	spr.add_to_group("envelope")
+	parent.add_child(spr)
+	return spr
+
+
 func _place_stage() -> void:
 	var props := _props()
-	## Bar against the north wall. L-piece is the top-left corner.
+	## ONE continuous service counter: bar-left through register on the SAME run.
+	## Fill every cell 1..7 so the register is not a disconnected island.
 	_place_prop(props, "counter_l_se", 1, 1, false, true)
+	_place_prop(props, "counter_se", 2, 1, false, true)
 	_place_prop(props, "counter_se", 3, 1, false, true)
+	_place_prop(props, "counter_se", 4, 1, false, true)
 	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
 	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
+	_place_prop(props, "counter_se", 6, 1, false, true)
 	_place_prop(props, "counter_se", 7, 1, false, true)
 	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
 	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
 	_place_prop(props, "counter_se", 10, 1, true, true)
 
-	## Exactly two stools, customer side of the RIGHT half of the bar.
+	## Exactly two stools, customer side of the register / drink half.
 	## Positive Y = south / toward camera so they sit in front of the counter, not under it.
-	var stool_a := _place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(6, 10))
-	var stool_b := _place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-6, 10))
+	var stool_a := _place_prop(props, "stool", STOOL_A.x, STOOL_A.y, false, true, Vector2(4, 4))
+	var stool_b := _place_prop(props, "stool", STOOL_B.x, STOOL_B.y, false, true, Vector2(-4, 4))
 	if stool_a:
 		stool_a.z_index = 1
 	if stool_b:
 		stool_b.z_index = 1
 
-	## Booths / tables / chairs sit against the west and east walls.
+	## Exactly two booth sets: left wall + right wall. No extra south rows.
 	_place_prop(props, "booth_double_se", 0, 4, false, true)
 	_place_prop(props, "table_condiments", 1, 4, false, true)
 	_place_prop(props, "chair_se", 2, 4, false, true)
-	_place_prop(props, "booth_single_se", 0, 8, false, true)
-	_place_prop(props, "table_empty", 1, 8, false, true)
-	_place_prop(props, "chair_se", 2, 8, false, true)
 
 	_place_prop(props, "booth_double_se", 11, 4, true, true)
 	_place_prop(props, "table_condiments", 10, 4, true, true)
 	_place_prop(props, "chair_se", 9, 4, true, true)
-	_place_prop(props, "booth_single_se", 11, 8, true, true)
-	_place_prop(props, "table_empty", 10, 8, true, true)
-	_place_prop(props, "chair_se", 9, 8, true, true)
 
-	## Plants against the walls between booth rows — not mid-room.
+	## Plants against the walls, south of the remaining booths — not mid-room.
 	_place_prop(props, "plant", 0, 6, false, true)
 	_place_prop(props, "plant", 11, 6, true, true)
 
@@ -1332,8 +1518,8 @@ func _spawn_cast() -> void:
 	cook.force_opaque()
 
 	_spawn_table_loot(1, 4, 15, "Fries")
-	_spawn_table_loot(1, 8, 25, "Drink")
-	_spawn_table_loot(10, 4, 40, "Tip Jar")
+	_spawn_table_loot(10, 4, 25, "Drink")
+	_spawn_table_loot(1, 4, 40, "Tip Jar", Vector2(10, 6))
 
 	player.global_position = world.to_global(_cell_world(DOOR_X, 7))
 	if player.has_method("force_opaque"):
@@ -1363,7 +1549,7 @@ func _table_root_at(gx: int, gy: int) -> Node2D:
 	return null
 
 
-func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String) -> void:
+func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String, extra := Vector2.ZERO) -> void:
 	var scene := preload("res://scenes/loot_item.tscn")
 	var item: LootItem = scene.instantiate()
 	item.value = value
@@ -1375,11 +1561,11 @@ func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String) -> void:
 	item.input_pickable = true
 	if table:
 		## Table root sorts at the south tip. Sit on the tabletop, draw above the sprite.
-		item.position = Vector2(0.0, -22.0)
+		item.position = Vector2(0.0, -22.0) + extra
 		item.z_index = 1
 		item.y_sort_enabled = false
 	else:
-		item.position = _cell_world(gx, gy) + Vector2(0.0, -6.0)
+		item.position = _cell_world(gx, gy) + Vector2(0.0, -6.0) + extra
 		item.z_index = 1
 	if item.has_method("_seat_visual"):
 		item._seat_visual()

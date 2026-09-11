@@ -45,12 +45,22 @@ func run(host: LevelBase) -> void:
 			(n as GameNPC).is_frozen = true
 	await _shot("01_venue_full")
 	report["shots"].append("01_venue_full")
+	await _shot("venue_full")
+	report["shots"].append("venue_full")
 	await _shot_zoom("01b_bar_stools_bartender", Vector2i(5, 2), 2.15)
 	report["shots"].append("01b_bar_stools_bartender")
+	await _shot_zoom("bar_counter_stools", Vector2i(5, 1), 2.45)
+	report["shots"].append("bar_counter_stools")
+	await _shot_zoom("booths_left_right", Vector2i(6, 5), 1.55)
+	report["shots"].append("booths_left_right")
 	await _shot_zoom("01c_kitchen_alcove", Vector2i(9, 0), 2.7)
 	report["shots"].append("01c_kitchen_alcove")
+	await _shot_zoom("kitchen_alcove", Vector2i(9, 0), 2.7)
+	report["shots"].append("kitchen_alcove")
 	await _shot_jada_opaque("01d_jada_opaque")
 	report["shots"].append("01d_jada_opaque")
+	await _shot_jada_opaque("jada_opaque")
+	report["shots"].append("jada_opaque")
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
@@ -316,20 +326,24 @@ func _layout_report() -> Dictionary:
 		"fp_booths": fp_booths,
 		"fp_counters": fp_counters,
 		"fp_plants": fp_plants,
-		"diamonds": fp_stools == 2 and fp_booths >= 4 and fp_counters >= 4 and fp_plants >= 2,
+		"diamonds": fp_stools == 2 and fp_booths == 2 and fp_counters >= 4 and fp_plants >= 2,
 		"floor_w": 12,
 		"floor_h": 10,
 		"two_bar_stools": stools == 2,
+		"two_booths": booths == 2,
 		"stool_cells": _stool_cells(),
 		"stools_at_bar": _stools_at_bar(),
 		"register_flip": _register_flip(),
 		"register_cell": _register_cell(),
+		"continuous_bar": _continuous_bar(),
 		"stations_bounded": _stations_bounded(),
 		"kitchen_l": _kitchen_l(),
 		"kitchen_worker": _kitchen_worker(),
 		"kitchen_can_talk": _kitchen_can_talk(),
 		"sidewalk_ring": _sidewalk_ring(),
 		"ext_art_wired": _ext_art_wired(),
+		"city_plate_full": _city_plate_full(),
+		"envelope_wired": _envelope_wired(),
 		"patrons": _patron_count(),
 		"bartender_top_left": _bartender_top_left(),
 		"bartender_off_stools": _bartender_off_stools(),
@@ -541,6 +555,51 @@ func _jada_tex_opaque() -> bool:
 			else:
 				body += 1
 	return body >= 40 and ghost == 0 and magenta_holes == 0
+
+
+func _continuous_bar() -> bool:
+	var cells := {}
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if int(spr.get_meta("gy", -99)) != 1:
+			continue
+		var id := str(spr.get_meta("tile_id", ""))
+		if id.begins_with("counter") or id == "register":
+			cells[int(spr.get_meta("gx", -1))] = true
+	## Flank the register so it cannot read as a disconnected island.
+	return cells.has(1) and cells.has(4) and cells.has(5) and cells.has(6) and cells.has(7)
+
+
+func _city_plate_full() -> bool:
+	var spr := level.get_node_or_null("CityPlate") as Sprite2D
+	if spr == null or spr.texture == null or not spr.visible:
+		return false
+	if spr.region_enabled:
+		return false
+	var h := float(spr.texture.get_height()) * absf(spr.scale.y)
+	return h >= 280.0
+
+
+func _envelope_wired() -> bool:
+	if not _png_exists("res://assets/tiles/envelope/env_hvac.png"):
+		return false
+	if not _png_exists("res://assets/tiles/envelope/env_door_a.png"):
+		return false
+	if not _png_exists("res://assets/tiles/envelope/env_roof_smooth.png"):
+		return false
+	var n := 0
+	var has_hvac := false
+	var has_door := false
+	for node in get_tree().get_nodes_in_group("envelope"):
+		n += 1
+		var id := str(node.get_meta("tile_id", ""))
+		if id == "env_hvac":
+			has_hvac = true
+		if id == "env_door_a" or id == "env_door_b":
+			has_door = true
+	return n >= 6 and has_hvac and has_door
 
 
 func _register_flip() -> bool:
@@ -869,7 +928,7 @@ func _gate(report: Dictionary) -> Dictionary:
 	var art := bool(audio.get("all_diner_cues", false)) and bool(cast.get("shippable_cast", false)) and bool(cast.get("named_waiter_se", false)) and bool(cast.get("named_waiter_walk_f0", false)) and bool(cast.get("named_manager_se", false)) and bool(cast.get("waiter_from_npc_dir", false)) and bool(cast.get("no_waiter_blob", false)) and bool(cast.get("no_manager_blob", false)) and bool(cast.get("npc_fitted", false)) and bool(report.get("engine_ok", false))
 	var camera: Dictionary = report.get("camera", {})
 	var roles: Dictionary = cast.get("waiter_roles", {})
-	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) >= 4 and int(layout.get("chairs", 0)) >= 4 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false)) and bool(layout.get("ext_art_wired", false)) and bool(layout.get("kitchen_can_talk", false)) and bool(layout.get("bartender_top_left", false)) and bool(layout.get("bartender_off_stools", false)) and bool(layout.get("floor_checker", false)) and bool(layout.get("jada_tex_opaque", false))
+	var layout_ok := bool(collision.get("blocked", false)) and not bool(collision.get("visually_overlapping_if_lt_22", true)) and int(layout.get("stools", 0)) == 2 and bool(layout.get("two_bar_stools", false)) and bool(layout.get("stools_at_bar", false)) and bool(layout.get("register_flip", false)) and int(layout.get("booths", 0)) == 2 and bool(layout.get("two_booths", false)) and int(layout.get("chairs", 0)) >= 2 and int(layout.get("plants", 0)) >= 2 and bool(layout.get("diamonds", false)) and bool(layout.get("continuous_bar", false)) and bool(layout.get("city_plate_full", false)) and bool(layout.get("envelope_wired", false)) and bool(roles.get("split", false)) and bool(cast.get("staff_opaque", false)) and bool(layout.get("stations_bounded", false)) and bool(report.get("stations_after_patrol", false)) and not bool(camera.get("opposing_pan", true)) and bool(camera.get("follows_or_locked", false)) and bool(layout.get("kitchen_l", false)) and bool(layout.get("kitchen_worker", false)) and bool(layout.get("sidewalk_ring", false)) and bool(layout.get("ext_art_wired", false)) and bool(layout.get("kitchen_can_talk", false)) and bool(layout.get("bartender_top_left", false)) and bool(layout.get("bartender_off_stools", false)) and bool(layout.get("floor_checker", false)) and bool(layout.get("jada_tex_opaque", false))
 	var smash_live: Dictionary = report.get("smash_live", {})
 	var cast_after: Dictionary = report.get("cast_after", {})
 	var after_clean := int(cast_after.get("lawyers", 1)) == 0 and int(cast_after.get("rivals", 1)) == 0 and int(cast_after.get("security", 1)) == 0 and int(cast_after.get("thieves", 1)) == 0
