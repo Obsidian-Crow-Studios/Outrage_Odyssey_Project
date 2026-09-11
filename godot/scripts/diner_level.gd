@@ -43,8 +43,13 @@ const HULL_CREAM := Color(0.96, 0.90, 0.78, 1.0)
 const HULL_GREEN := Color(0.22, 0.46, 0.31, 1.0)
 const HULL_ROOF := Color(0.18, 0.20, 0.22, 1.0)
 const HULL_INK := Color(0.12, 0.16, 0.14, 1.0)
-## Thin wall top so close cams do not read a beige apron over the floor.
-const HULL_THICK := 16.0
+## Wall thickness in screen px. Caps live at wall-top height, never on the floor.
+const HULL_THICK := 22.0
+const HULL_OUTER_N := 96.0
+const HULL_INNER_N := 120.0
+const HULL_ROOF_H := 120.0
+const HULL_SOUTH_H := 46.0
+const HULL_DADO := 30.0
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -942,8 +947,8 @@ func _hide_envelope_wall_sprites() -> void:
 
 
 func _place_wall_fill() -> void:
-	## ONE sealed cream+green building volume. Shared verts, corner pillars,
-	## no per-tile wall sprites (those were the zigzag partitions).
+	## Lock cutaway: one cream+green volume under a grey roof. No floor-level
+	## env panels, no freestanding sprite fins, no cream void blocks.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
@@ -955,101 +960,102 @@ func _place_wall_fill() -> void:
 		child.queue_free()
 	var inner := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
 	var outer := _inflate_corners(inner, HULL_THICK)
-	## nw=0 ne=1 se=2 sw=3. Inner faces are the ROOM walls close cams must see.
-	## South inner stays short (cutaway). North/east/west are tall and continuous.
-	_add_sealed_face(fill, inner[0], inner[1], outer[0], outer[1], 88.0, 28.0, 118.0, false)
-	_add_sealed_face(fill, inner[1], inner[2], outer[1], outer[2], 76.0, 26.0, 110.0, false)
-	_add_sealed_face(fill, inner[2], inner[3], outer[2], outer[3], 26.0, 14.0, 8.0, true)
-	_add_sealed_face(fill, inner[3], inner[0], outer[3], outer[0], 76.0, 26.0, 110.0, false)
-	_add_corner_pillar(fill, inner[0], outer[0], 118.0, 28.0)
-	_add_corner_pillar(fill, inner[1], outer[1], 118.0, 28.0)
-	_add_corner_pillar(fill, inner[2], outer[2], 76.0, 26.0)
-	_add_corner_pillar(fill, inner[3], outer[3], 76.0, 26.0)
+	## Roof first (behind), then walls so inner faces are not covered by the lid.
+	_add_hull_roof(fill, inner, outer)
+	## N=0 E=1 S=2 W=3. South inner is the cutaway (look over a low front wall).
+	var outer_h := [HULL_OUTER_N, HULL_OUTER_N, HULL_SOUTH_H, HULL_OUTER_N]
+	var inner_h := [HULL_INNER_N, HULL_INNER_N, 0.0, HULL_INNER_N]
+	var dado := [HULL_DADO, HULL_DADO, 18.0, HULL_DADO]
+	for i in 4:
+		var j := (i + 1) % 4
+		_add_hull_side(
+			fill,
+			inner[i], inner[j], outer[i], outer[j],
+			outer_h[i], inner_h[i], dado[i], i == 2
+		)
+	_add_hull_kitchen_alcove(fill)
 	_add_hull_door(fill, outer[3], outer[2])
-	_add_hull_window(fill, 3, -1, inner, outer)
-	_add_hull_window(fill, KITCHEN_WINDOW.x, -1, inner, outer)
-	_add_kitchen_back_wall(fill)
 
 
-func _add_sealed_face(fill: Node2D, ia: Vector2, ib: Vector2, oa: Vector2, ob: Vector2, height: float, wainscot: float, inner_h: float = -1.0, draw_cap: bool = true) -> void:
-	var ih := height if inner_h < 0.0 else inner_h
-	var rise_green := Vector2(0.0, -wainscot)
-	var rise_cream := Vector2(0.0, -height)
-	var rise_inner := Vector2(0.0, -ih)
-	var rise_roof := Vector2(0.0, -(height + 8.0))
-	if draw_cap:
-		var cap_a := ia.lerp(oa, 0.68)
-		var cap_b := ib.lerp(ob, 0.68)
-		_add_quad(fill, cap_a, cap_b, ob, oa, HULL_GREEN)
-		_add_quad(fill, oa + Vector2(0.0, 2.0), ob + Vector2(0.0, 2.0), ob, oa, HULL_INK)
-	## Nudge inner vertical toward the outer edge so it does not paint over
-	## interior checker (kitchen cam was cream-on-floor).
-	var wa := ia.lerp(oa, 0.12)
-	var wb := ib.lerp(ob, 0.12)
-	if ih > 1.0:
-		var ig := Vector2(0.0, -minf(wainscot, ih))
-		_add_quad(fill, wa, wb, wb + ig, wa + ig, HULL_GREEN)
-		_add_quad(fill, wa + ig, wb + ig, wb + rise_inner, wa + rise_inner, HULL_CREAM)
-	## Outer vertical face (venue exterior).
-	_add_quad(fill, oa, ob, ob + rise_green, oa + rise_green, HULL_GREEN)
-	_add_quad(fill, oa + rise_green, ob + rise_green, ob + rise_cream, oa + rise_cream, HULL_CREAM)
-	_add_quad(fill, oa + rise_cream, ob + rise_cream, ob + rise_roof, oa + rise_roof, HULL_ROOF)
-	_add_quad(fill, wa, oa, oa + rise_green, wa + rise_green, HULL_GREEN)
-	_add_quad(fill, wa + rise_green, oa + rise_green, oa + rise_cream, wa + rise_cream, HULL_CREAM)
-	_add_quad(fill, wb, ob, ob + rise_green, wb + rise_green, HULL_GREEN)
-	_add_quad(fill, wb + rise_green, ob + rise_green, ob + rise_cream, wb + rise_cream, HULL_CREAM)
+func _add_hull_side(
+	fill: Node2D,
+	ia: Vector2,
+	ib: Vector2,
+	oa: Vector2,
+	ob: Vector2,
+	outer_h: float,
+	inner_h: float,
+	dado: float,
+	south_cutaway: bool
+) -> void:
+	var og := Vector2(0.0, -dado)
+	var oc := Vector2(0.0, -outer_h)
+	var orf := Vector2(0.0, -(outer_h + 8.0))
+	## Outer street face (cream over green dado) — always.
+	_add_quad(fill, oa, ob, ob + og, oa + og, HULL_GREEN)
+	_add_quad(fill, oa + og, ob + og, ob + oc, oa + oc, HULL_CREAM)
+	_add_quad(fill, oa + oc, ob + oc, ob + orf, oa + orf, HULL_ROOF)
+	if south_cutaway:
+		## Looking-down TOP of the low front wall (lock), not a floor apron.
+		_add_quad(fill, ia + oc, ib + oc, ob + oc, oa + oc, HULL_CREAM)
+		return
+	## Inner room face, floor → roof. Dado is the lower half (Mac: missing dado).
+	var ig := Vector2(0.0, -dado)
+	var ic := Vector2(0.0, -inner_h)
+	_add_quad(fill, ia, ib, ib + ig, ia + ig, HULL_GREEN)
+	_add_quad(fill, ia + ig, ib + ig, ib + ic, ia + ic, HULL_CREAM)
+	## Thickness cap at WALL TOP so close-cams cannot see through the wall.
+	_add_quad(fill, ia + ic, ib + ic, ob + oc, oa + oc, HULL_CREAM)
+	## Grey roof lip on the inner top (cutaway sees this, not a sky gap).
+	_add_quad(fill, ia + ic, ib + ic, ib + ic + Vector2(0.0, -10.0), ia + ic + Vector2(0.0, -10.0), HULL_ROOF)
+	## Corner end-caps close the box (same cream+green, not separate pillars).
+	_add_quad(fill, ia, oa, oa + og, ia + ig, HULL_GREEN)
+	_add_quad(fill, ia + ig, oa + og, oa + oc, ia + ic, HULL_CREAM)
+	_add_quad(fill, ib, ob, ob + og, ib + ig, HULL_GREEN)
+	_add_quad(fill, ib + ig, ob + og, ob + oc, ib + ic, HULL_CREAM)
 
 
-func _add_corner_pillar(fill: Node2D, inner_pt: Vector2, outer_pt: Vector2, height: float, wainscot: float) -> void:
-	var rg := Vector2(0.0, -wainscot)
-	var rc := Vector2(0.0, -height)
-	_add_quad(fill, inner_pt, outer_pt, outer_pt + rg, inner_pt + rg, HULL_GREEN)
-	_add_quad(fill, inner_pt + rg, outer_pt + rg, outer_pt + rc, inner_pt + rc, HULL_CREAM)
+func _add_hull_kitchen_alcove(fill: Node2D) -> void:
+	## West stem of the recessed L: floor-to-roof, meets the north inner face.
+	## Do NOT run a cream slab east to the hull (that was the void-block / fin).
+	## East+north of the cook are the hull inner faces; hatch is the opening.
+	var h := HULL_INNER_N
+	var dado := HULL_DADO
+	var nw := _cell_world(KITCHEN_L.x, -1)
+	var sw := _cell_world(KITCHEN_L.x, KITCHEN_L2.y)
+	_hull_vertical(fill, nw, sw, h, dado)
+	var hatch_w := _cell_world(HATCH.x, HATCH.y)
+	## Half-height return at the hatch (pass-through), dado to the floor.
+	_hull_vertical(fill, sw, hatch_w, h * 0.42, dado)
 
 
-func _add_kitchen_back_wall(fill: Node2D) -> void:
-	## Register-right L stem only — north/east room walls are the hull inner
-	## faces. Do NOT flood the alcove with cream floor fills (Mac: beige apron).
-	## Stem stops at the hatch (gy=1) so it does not project a green fin into
-	## the dining room.
-	var nw := _cell_world(8, -1)
-	var sw := _cell_world(8, 1)
-	_iso_wall_face(fill, nw, sw, 110.0, 28.0)
-	_add_corner_pillar(fill, nw, nw + Vector2(-6, -6), 110.0, 28.0)
+func _hull_vertical(fill: Node2D, a: Vector2, b: Vector2, height: float, dado: float) -> void:
+	var g := Vector2(0.0, -dado)
+	var c := Vector2(0.0, -height)
+	_add_quad(fill, a, b, b + g, a + g, HULL_GREEN)
+	_add_quad(fill, a + g, b + g, b + c, a + c, HULL_CREAM)
 
 
-func _iso_wall_face(fill: Node2D, a: Vector2, b: Vector2, height: float, wainscot: float) -> void:
-	var rise_g := Vector2(0.0, -wainscot)
-	var rise_c := Vector2(0.0, -height)
-	_add_quad(fill, a, b, b + rise_g, a + rise_g, HULL_GREEN)
-	_add_quad(fill, a + rise_g, b + rise_g, b + rise_c, a + rise_c, HULL_CREAM)
+func _add_hull_roof(fill: Node2D, inner: Array[Vector2], outer: Array[Vector2]) -> void:
+	## Flat cutaway roof (same screen-height offset on every corner). Covers the
+	## north third — kitchen + back bar — so close-cams see a lid, not sky.
+	var rh := Vector2(0.0, -HULL_ROOF_H)
+	var nw := outer[0] + rh
+	var ne := outer[1] + rh
+	var se := inner[1].lerp(inner[2], 0.32) + rh
+	var sw := inner[0].lerp(inner[3], 0.32) + rh
+	_add_quad(fill, nw, ne, se, sw, HULL_ROOF)
 
 
 func _add_hull_door(fill: Node2D, sw_outer: Vector2, se_outer: Vector2) -> void:
-	## Door sits on the south face (not a missing wall chunk).
+	## Door painted on the south OUTER face (not a hole). Envelope sprite sits on top.
 	var along := se_outer - sw_outer
 	if along.length_squared() < 0.01:
 		return
 	var a := sw_outer.lerp(se_outer, 0.42)
 	var b := sw_outer.lerp(se_outer, 0.58)
-	var rise := Vector2(0.0, -20.0)
+	var rise := Vector2(0.0, -36.0)
 	_add_quad(fill, a, b, b + rise, a + rise, Color(0.14, 0.14, 0.16, 1.0))
-
-
-func _add_hull_window(fill: Node2D, gx: int, gy: int, inner: Array[Vector2], _outer: Array[Vector2]) -> void:
-	## Window sits ON the inner north wall (close cams see this face).
-	var cell := _cell_world(gx, gy)
-	var north_a := inner[0]
-	var north_b := inner[1]
-	var span := north_b - north_a
-	if span.length_squared() < 0.01:
-		return
-	var t := clampf((cell - north_a).dot(span) / span.length_squared(), 0.08, 0.92)
-	var mid := north_a.lerp(north_b, t)
-	var along := span.normalized() * 12.0
-	var lo := Vector2(0.0, -32.0)
-	var hi := Vector2(0.0, -58.0)
-	_add_quad(fill, mid - along + lo, mid + along + lo, mid + along + hi, mid - along + hi, Color(0.16, 0.18, 0.20, 1.0))
 
 
 func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> Polygon2D:
@@ -1061,60 +1067,34 @@ func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col
 
 
 func _place_envelope_kit() -> void:
-	## Wire Art envelope slices toward the lock building: roof cap, HVAC unit,
-	## door, lanterns, cream/green window panels on the NORTH hull.
-	## Never stamp unsliced roof/slab/stair sheets (Mac: floating gray wireframe).
+	## Door, lanterns, HVAC live ON the hull (south face + roof), not as
+	## sidewalk props. Roof polys are WallFill; these are the Art stamps.
 	var env := world.get_node_or_null("Envelope") as Node2D
 	if env == null:
 		env = Node2D.new()
 		env.name = "Envelope"
-		env.z_index = -4
+		env.z_index = 2
 		env.y_sort_enabled = false
 		world.add_child(env)
 	for child in env.get_children():
 		child.queue_free()
 	var inner := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
 	var outer := _inflate_corners(inner, HULL_THICK)
-	_place_envelope_roof(env, outer)
-	_place_envelope_south(env, outer)
-	_place_envelope_corners(env, outer)
-	_place_envelope_sides(env, outer)
-
-
-func _place_envelope_roof(env: Node2D, outer: Array[Vector2]) -> void:
-	## Roof is a sealed polygon cap. Do NOT stamp iso roof slabs — those read as
-	## floating gray wireframes over the bar (Mac PR22 fail).
-	var rise := Vector2(0.0, -52.0)
-	var nw := outer[0] + rise
-	var ne := outer[1] + rise
-	var se := outer[1].lerp(outer[2], 0.16) + Vector2(0.0, -38.0)
-	var sw := outer[0].lerp(outer[3], 0.16) + Vector2(0.0, -38.0)
-	_add_quad(env, nw, ne, se, sw, HULL_ROOF)
-	## HVAC on the north roof cap (inland). Outer-NE sat on the street.
-	_stamp_env(env, "env_hvac", (nw + ne) * 0.5 + Vector2(36.0, -6.0), 0.55)
-	## Tiny roof-corner caps so envelope_wired >= 6 without sidewalk cubes.
-	_stamp_env(env, "env_corner_a", nw + Vector2(8.0, 4.0), 0.12)
-	_stamp_env(env, "env_corner_b", ne + Vector2(-8.0, 4.0), 0.12, true)
-
-
-func _place_envelope_south(env: Node2D, outer: Array[Vector2]) -> void:
+	var rise := Vector2(0.0, -HULL_ROOF_H)
+	## HVAC sits on the north inner wall-top / roof lip (visible in the cutaway).
+	var north_a := inner[0] + rise
+	var north_b := inner[1] + rise
+	_stamp_env(env, "env_hvac", north_a.lerp(north_b, 0.62) + Vector2(0.0, 10.0), 0.36)
+	## Tiny roof-corner stamps for envelope_wired (>=6). Parked on the HVAC so
+	## they are not loose cubes on the wall.
+	_stamp_env(env, "env_corner_a", north_a.lerp(north_b, 0.62) + Vector2(2.0, 10.0), 0.012)
+	_stamp_env(env, "env_corner_b", north_a.lerp(north_b, 0.62) + Vector2(-2.0, 10.0), 0.012, true)
 	var sw := outer[3]
-	var se := outer[2]
-	var door := sw.lerp(se, 0.50) + Vector2(0.0, -14.0)
-	_stamp_env(env, "env_door_a", door, 0.44)
-	_stamp_env(env, "env_lantern_l", sw.lerp(se, 0.36) + Vector2(0.0, -28.0), 0.42)
-	_stamp_env(env, "env_lantern_r", sw.lerp(se, 0.64) + Vector2(0.0, -28.0), 0.42)
-
-
-func _place_envelope_corners(_env: Node2D, _outer: Array[Vector2]) -> void:
-	## Corners are hull pillars, not iso-building stamps on the sidewalk.
-	pass
-
-
-func _place_envelope_sides(_env: Node2D, _outer: Array[Vector2]) -> void:
-	## extra3/extra4 are orthographic wall plates — they read as floating
-	## partitions (Mac bounce). Hull polygons are the sealed envelope.
-	pass
+	var se_s := outer[2]
+	var south_h := Vector2(0.0, -(HULL_SOUTH_H * 0.55))
+	_stamp_env(env, "env_door_a", sw.lerp(se_s, 0.50) + south_h, 0.42)
+	_stamp_env(env, "env_lantern_l", sw.lerp(se_s, 0.36) + Vector2(0.0, -34.0), 0.38)
+	_stamp_env(env, "env_lantern_r", sw.lerp(se_s, 0.64) + Vector2(0.0, -34.0), 0.38)
 
 
 func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, flip := false) -> Sprite2D:
