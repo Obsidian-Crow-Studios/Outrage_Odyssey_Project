@@ -4,7 +4,21 @@
 **Camera:** Top-down 45° / isometric tiles  
 **Status:** Mechanics revisit · Active build in `godot/`  
 **Project path:** `~/Desktop/Outrage_Odyssey_Project/godot`  
-**Episode storyboard:** `ArtSource/storyboard/EPISODE_01_DINER.md`
+**Episode storyboard:** `ArtSource/storyboard/EPISODE_01_DINER.md`  
+**Ep1 layout gospel:** `ArtSource/EP1_DINER_LAYOUT_LOCK.md` + `ArtSource/EP1_DINER_LAYOUT_LOCK.png`
+
+---
+
+## Ep1 diner layout (locked — plate wins)
+
+Episode 1 geometry is frozen to the layout plate. **Do not** trade the plate for a closer camera, skyline fill, or soft QC zoom.
+
+1. Building sits **on** sidewalk + street (not floating over city/trees).  
+2. Walls = **solid sealed** cream + green volume (not hollow/open to backdrop).  
+3. **ONE continuous bar** across the service top: bartender left; register + exactly **2** stools on the drink/register half — one aligned run, not a broken L/island.  
+4. Exactly **2 booths** (L+R); kitchen L alcove **register-right**.
+
+Walkable = interior only. Full rules: `ArtSource/EP1_DINER_LAYOUT_LOCK.md`. Floating hull or open walls = FAIL.
 
 ---
 

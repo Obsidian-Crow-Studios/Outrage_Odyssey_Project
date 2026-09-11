@@ -1,16 +1,51 @@
-# EP1_DINER_LAYOUT_LOCK
+# EP1 Diner Layout Lock (GOSPEL)
 
-File: ArtSource/EP1_DINER_LAYOUT_LOCK.png
+**Plate:** `ArtSource/EP1_DINER_LAYOUT_LOCK.png`  
+**Status:** Locked 2026-09-11 (studio-led recovery). Chat / Cursor soft-pass / QC zoom metrics do **not** override this file.
 
-Cursor placement lock:
-1. Sidewalk + street = flat continuous rings — no sawtooth / zigzag. Light sidewalk belt, darker street ring around it.
-2. Walls = sealed solid envelope — no gaps. Roof + HVAC, south door + lanterns, cream/green panels.
-3. Kitchen = recessed L/alcove on register-RIGHT; cook behind it.
-4. Bar:
-   - ONE continuous service counter from bar-left through the register (register sits on that same counter — no disconnected register island).
-   - Bartender = TOP-LEFT behind bar (staff side). Never stands/patrols the right-half drink step-up.
-   - Customer drink / register half = RIGHT half of that continuous counter with exactly 2 stools on the customer side.
-5. Booths = exactly 2 total (one set on the left wall, one set on the right wall). No extra south booth rows.
-6. Exterior = full city backdrop (dusk skyline + tree line) behind/around the hull — not a thin banner and not blank charcoal.
+## Plate wins
 
-Walkable = interior only.
+The layout plate is the **only** layout gospel for Episode 1.  
+If a close-camera or skyline-readability pass fights the plate, **the plate wins**.  
+Floating hull over city/trees = **FAIL**. Hollow walls open to backdrop = **FAIL**. Broken counter islands = **FAIL**.
+
+## Hard rules (must match the plate)
+
+1. **Building sits ON sidewalk + street**  
+   Light sidewalk belt, darker street ring with dashed lines, city/trees behind the hull.  
+   Not floating. Not a thin banner. Not charcoal void under the floor.
+
+2. **Walls = solid sealed cream + green volume**  
+   Continuous envelope (cream upper / green wainscot). Roof + HVAC. South door + lanterns.  
+   Not hollow cutaway panels. Not open corners to the backdrop.
+
+3. **ONE continuous bar across the service top**  
+   - Single aligned counter run from bar-left through the register.  
+   - Bartender LEFT behind the bar (staff side).  
+   - Register + exactly **2** customer stools on the drink/register half (RIGHT).  
+   - Counters must read as **one** run — not a broken L / island gap.
+
+4. **Exactly 2 booths (L + R)**  
+   One booth set left wall, one right wall. No extra south booth rows.  
+   Kitchen = recessed **L/alcove register-RIGHT** with cook staging behind it.
+
+## Also locked
+
+- Walkable = **interior only**. Sidewalk / street / city plate = non-walkable art.  
+- Cast this pass: bartender + register attendant + kitchen worker (waiter sheet OK) + manager. Deferred cast (rival / thief / security / Law) stays OUT.  
+- Food props on tabletops only.  
+- Outburst smash = intact→broken on booths/counter/stools, same diamond footprint.
+
+## Demo loop (unchanged)
+
+Slight → Heat → Live → Viral 60 → Outburst smash → Venue Dominated / Bit Ended.  
+FOCUS STOLEN / Flavor B deferred.
+
+## Authority
+
+| Source | Role |
+|--------|------|
+| `ArtSource/EP1_DINER_LAYOUT_LOCK.png` | Visual gospel |
+| This file | Written lock |
+| `GAME_DESIGN.md` § Ep1 layout | Points here |
+| Cursor / soft QC zoom | Must obey plate; never optimize away from it |
