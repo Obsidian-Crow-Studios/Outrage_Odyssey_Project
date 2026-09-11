@@ -225,18 +225,16 @@ func _frame_venue_camera() -> void:
 		min_p.y = minf(min_p.y, g.y)
 		max_p.x = maxf(max_p.x, g.x)
 		max_p.y = maxf(max_p.y, g.y)
-	min_p += Vector2(-IsoHelper.TILE_W * 0.45, -IsoHelper.TILE_H * 0.45)
-	max_p += Vector2(IsoHelper.TILE_W * 0.45, IsoHelper.TILE_H * 0.55)
+	min_p += Vector2(-6, -8)
+	max_p += Vector2(6, 10)
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var walk_size := max_p - min_p
-	var city_head := 108.0
 	var zoom_x := vp.x / maxf(walk_size.x, 1.0)
-	var zoom_y := vp.y / maxf(walk_size.y + city_head, 1.0)
-	## Fill the frame with the sidewalk ring. Do not force a min-zoom that
-	## pulls asphalt/void into the edges.
-	var zoom := clampf(minf(zoom_x, zoom_y) * 0.98, 0.70, 2.20)
+	## Near-width fit so the sidewalk belt dominates; a little extra height
+	## at the top is the city skyline (not a sea of asphalt).
+	var zoom := clampf(zoom_x * 0.93, 0.90, 2.20)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
@@ -741,25 +739,21 @@ func _place_city_plate() -> void:
 		move_child(spr, 0)
 	spr.visible = true
 	spr.texture = tex
+	spr.region_enabled = true
+	## Lower plate = skyline + sky near the horizon (not the empty cream sky only).
+	var region := Rect2(0, 280, tex.get_width(), tex.get_height() - 280)
+	spr.region_rect = region
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var cam := _game_camera()
 	var zoom := cam.zoom.x if cam else 1.0
 	var world_vp := vp / maxf(zoom, 0.01)
-	var s := world_vp.x / maxf(float(tex.get_width()), 1.0) * 1.08
-	spr.scale = Vector2(s, s)
-	var tex_h := float(tex.get_height()) * s
-	var walk := _ring_corners(
-		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
-		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
-	)
-	var north_y := minf(walk[0].y, walk[1].y)
-	var north_mid := Vector2((walk[0].x + walk[1].x) * 0.5, north_y - 22.0)
-	var horizon := world.to_global(north_mid).y
-	var cx := venue_camera_center.x if venue_camera_center != Vector2.INF else world.to_global(north_mid).x
-	## Bottom of the plate (building row) sits on the horizon; sky fills upward.
-	spr.global_position = Vector2(cx, horizon - tex_h * 0.5)
+	var banner_h := 148.0
+	spr.scale = Vector2(world_vp.x / maxf(region.size.x, 1.0) * 1.12, banner_h / maxf(region.size.y, 1.0))
+	var cx := venue_camera_center.x if venue_camera_center != Vector2.INF else 0.0
+	var cam_top := venue_camera_center.y - world_vp.y * 0.5
+	spr.global_position = Vector2(cx, cam_top + banner_h * 0.50)
 
 
 func _block_leaving() -> void:
@@ -799,8 +793,17 @@ func _clamp_player_inside() -> void:
 
 
 func _place_exterior_rings() -> void:
-	## LIGHT sidewalk diamond belt around the hull. Street is a ground apron
-	## that fills rectangle corners (no grey void). City plate shows above.
+	## LIGHT sidewalk diamond belt around the hull. Street apron is a sibling
+	## BEHIND the Floor layer so the checker interior is not buried.
+	var street_root := world.get_node_or_null("ExtStreet") as Node2D
+	if street_root == null:
+		street_root = Node2D.new()
+		street_root.name = "ExtStreet"
+		street_root.z_index = -12
+		street_root.y_sort_enabled = false
+		world.add_child(street_root)
+	for child in street_root.get_children():
+		child.queue_free()
 	var rings := world.get_node_or_null("ExtRings") as Node2D
 	if rings == null:
 		rings = Node2D.new()
@@ -816,11 +819,11 @@ func _place_exterior_rings() -> void:
 		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
 		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
 	)
-	_add_street_apron(rings, walk)
+	_add_street_apron(street_root, walk)
 	_add_ring_band(rings, hull_outer, walk, SIDEWALK_COLOR)
 	var curb_outer := _inflate_corners(walk, 8.0)
 	_add_ring_band(rings, walk, curb_outer, CURB_COLOR)
-	_add_street_dashes(rings, walk, curb_outer)
+	_add_street_dashes(street_root, walk, curb_outer)
 
 
 func _ring_corners(x0: int, x1: int, y0: int, y1: int) -> Array[Vector2]:
@@ -987,11 +990,12 @@ func _add_hull_window(fill: Node2D, gx: int, gy: int, inner: Array[Vector2], out
 	_add_quad(fill, mid - along + lo, mid + along + lo, mid + along + hi, mid - along + hi, Color(0.16, 0.18, 0.20, 1.0))
 
 
-func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
+func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> Polygon2D:
 	var poly := Polygon2D.new()
 	poly.color = color
 	poly.polygon = PackedVector2Array([a, b, c, d])
 	fill.add_child(poly)
+	return poly
 
 
 func _place_stage() -> void:
@@ -1072,7 +1076,7 @@ func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	spr.set_meta("gy", gy)
 	_mount_sorted(parent, spr, gx, gy, extra)
 	if solid:
-		_add_blocker(gx, gy, tile_id)
+		_add_blocker(gx, gy, tile_id, extra)
 	return spr
 
 
@@ -1115,11 +1119,11 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	return sprite
 
 
-func _add_blocker(gx: int, gy: int, tile_id: String) -> void:
+func _add_blocker(gx: int, gy: int, tile_id: String, extra := Vector2.ZERO) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
 	body.collision_mask = 0
-	body.position = _cell_world(gx, gy)
+	body.position = _cell_world(gx, gy) + extra
 	body.add_to_group("footprint")
 	body.set_meta("tile_id", tile_id)
 	body.set_meta("gx", gx)
