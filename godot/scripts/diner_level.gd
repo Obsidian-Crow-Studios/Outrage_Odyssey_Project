@@ -2,7 +2,7 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall sprites (native 64×80), scrap cityscape, tight cam, continuous bar.
-## Walls: ONE cream+green panel per grid cell at scale≈1.0. Densify / WALL_FIT_PX stretch BAD.
+## Walls: cream+green panels at scale≈1.0 with WALL_STAMP_STEP=45/64 abut. Densify 0.25 / WALL_FIT_PX BAD.
 ## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -32,10 +32,15 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## One native 64×80 panel per ring cell (matches IsoHelper TILE_W/H floor diamond).
-## Step 1.0 — densify 0.25 made the green serrated comb. Scale≈1.0 — no WALL_FIT_PX stretch.
-## Clean recuts in assets/tiles/diner/wall_*.png (64×80); light abut/overlap OK.
-const WALL_STAMP_STEP := 1.0
+## One native 64×80 panel family per ring (matches IsoHelper TILE_W/H floor diamond).
+## Art opaque face on diner/wall_se ≈45px on 64 canvas → step 45/64 abuts margins.
+## PLUS _seal_wall_texture fills interior near-black columns (true picket ink).
+## Densify 0.25 = green comb BAD. Scale≈1.0 — no WALL_FIT_PX stretch.
+## Mid-face opaque ≈45px on 64 canvas. Step 45/64 abuts margins (~19px overlap).
+## Densify 0.25 = green comb BAD. Scale≈1.0 — no WALL_FIT_PX stretch.
+## CRITICAL: load raw PNG (not imported ctex) — fix_alpha_border ate ~5px opaque.
+const WALL_OPAQUE_FACE_PX := 45.0
+const WALL_STAMP_STEP := WALL_OPAQUE_FACE_PX / 64.0 ## 0.703125
 const WALL_NATIVE_SCALE := 1.0
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
@@ -298,7 +303,7 @@ func _tex(tile_id: String) -> Texture2D:
 	for folder in folders:
 		for i in names.size():
 			var path: String = folder + names[i] + ".png"
-			var loaded := _load_png(path)
+			var loaded := _load_png(path, WALL_IDS.has(tile_id))
 			if loaded:
 				if WALL_IDS.has(tile_id):
 					loaded = _seal_wall_texture(loaded)
@@ -309,13 +314,19 @@ func _tex(tile_id: String) -> Texture2D:
 	return null
 
 
-func _load_png(path: String) -> Texture2D:
+func _load_png(path: String, prefer_raw := false) -> Texture2D:
 	## PR #13 slices may land without .import; ResourceLoader.exists is false
 	## until the editor imports them. Image.load still reads the PNG.
 	## Art's city plate landed as JPEG bytes with a .png name — decode that too.
+	## Walls: imported ctex with fix_alpha_border historically ate ~5px opaque
+	## (45→40). Prefer ResourceLoader when import is healthy; else raw PNG.
 	if ResourceLoader.exists(path):
 		var tex := load(path) as Texture2D
 		if tex:
+			if prefer_raw and _wall_opaque_width(tex) < 44:
+				var raw2 := Image.new()
+				if FileAccess.file_exists(path) and raw2.load(path) == OK:
+					return ImageTexture.create_from_image(raw2)
 			return tex
 	if not FileAccess.file_exists(path):
 		return null
@@ -473,9 +484,30 @@ func _looks_like_diner_checker(tex: Texture2D) -> bool:
 	return true
 
 
+func _wall_opaque_width(tex: Texture2D) -> int:
+	var img := tex.get_image()
+	if img == null:
+		return 0
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var min_x := w
+	var max_x := -1
+	var y := mini(40, h - 1)
+	for x in w:
+		if img.get_pixel(x, y).a > 0.08:
+			min_x = mini(min_x, x)
+			max_x = maxi(max_x, x)
+	if max_x < min_x:
+		return 0
+	return max_x - min_x + 1
+
+
 func _seal_wall_texture(tex: Texture2D) -> Texture2D:
-	## Black end-caps on each 64×80 wall slice show as vertical gaps.
-	## Recolor joint columns only; keep the top cornice / bottom outline.
+	## Near-black columns inside each 64×80 slice read as picket V-seams when
+	## stamped (Art groove / end-cap ink). Recolor ALL near-black face pixels to
+	## neighboring cream/green; keep top cornice + bottom tip outline.
 	var img := tex.get_image()
 	if img == null:
 		return tex
@@ -484,21 +516,11 @@ func _seal_wall_texture(tex: Texture2D) -> Texture2D:
 	img.convert(Image.FORMAT_RGBA8)
 	var w := img.get_width()
 	var h := img.get_height()
-	var min_x := w
-	var max_x := -1
-	for y in h:
-		for x in w:
-			if img.get_pixel(x, y).a > 0.08:
-				min_x = mini(min_x, x)
-				max_x = maxi(max_x, x)
-	if max_x < min_x:
-		return tex
-	var join := 6
 	var changed := false
-	for y in range(2, h - 2):
+	## Include cornice rows — black tip caps read as picket V-notches when stamped.
+	## Skip only the iso foot tip (y>=h-8).
+	for y in range(0, h - 8):
 		for x in w:
-			if x > min_x + join and x < max_x - join:
-				continue
 			var c := img.get_pixel(x, y)
 			if c.a < 0.08:
 				continue
@@ -574,21 +596,31 @@ func _place_enclosure() -> void:
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
 	## Native 64×80: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## ONE panel per integer cell + corner_in/out once; door_se / window_se on faces.
+	## Fractional WALL_STAMP_STEP abuts ~45px opaque faces (not densify spam).
+	## corner_in/out once at integers; door_se / window_se once on nearest face stamp.
 	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
 	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
+	var win_a_done := false
+	var win_b_done := false
+	var door_done := false
+	var half := WALL_STAMP_STEP * 0.5
 	var gx := float(x0) + WALL_STAMP_STEP
 	while gx < float(x1) - 0.01:
 		var north_id := "wall_se"
-		if absf(gx - 3.0) < 0.01 or absf(gx - float(KITCHEN_WINDOW.x)) < 0.01:
+		if not win_a_done and absf(gx - 3.0) <= half:
 			north_id = "window_se"
+			win_a_done = true
+		elif not win_b_done and absf(gx - float(KITCHEN_WINDOW.x)) <= half:
+			north_id = "window_se"
+			win_b_done = true
 		_place_wall(props, north_id, gx, float(y0), false, true)
 		var south_id := "wall_se"
 		var south_solid := true
-		if absf(gx - float(DOOR_X)) < 0.01:
+		if not door_done and absf(gx - float(DOOR_X)) <= half:
 			## Gospel door panel (wall_door / door_se) — not a straight wall stamp.
 			south_id = "door_se"
 			south_solid = false
+			door_done = true
 		_place_wall(props, south_id, gx, float(y1), false, south_solid)
 		gx += WALL_STAMP_STEP
 	var gy := float(y0) + WALL_STAMP_STEP
@@ -598,6 +630,13 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 		gy += WALL_STAMP_STEP
 	_place_wall(props, "wall_corner_out", float(x0), float(y1), false, true)
 	_place_wall(props, "wall_corner_out", float(x1), float(y1), true, true)
+	## Guaranteed specials if fractional loop never landed within half-step.
+	if not win_a_done:
+		_place_wall(props, "window_se", 3.0, float(y0), false, true)
+	if not win_b_done:
+		_place_wall(props, "window_se", float(KITCHEN_WINDOW.x), float(y0), false, true)
+	if not door_done:
+		_place_wall(props, "door_se", float(DOOR_X), float(y1), false, false)
 
 
 func _place_kitchen_l(props: Node2D) -> void:

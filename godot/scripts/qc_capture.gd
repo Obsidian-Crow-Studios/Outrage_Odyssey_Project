@@ -40,6 +40,36 @@ func run(host: LevelBase) -> void:
 	report["smash"] = _smash_hook_report()
 
 	_hide_qc_overlays()
+	## Wall wiring debug (mac7): dump stamp gx/gy + texture size once.
+	var wall_dbg: Array = []
+	for n in get_tree().get_nodes_in_group("wall"):
+		if n is Sprite2D:
+			var s := n as Sprite2D
+			wall_dbg.append({
+				"id": str(s.get_meta("tile_id", "")),
+				"gx": s.get_meta("gx", null),
+				"gy": s.get_meta("gy", null),
+				"pos": var_to_str(s.global_position),
+				"scale": var_to_str(s.scale),
+				"tex_w": s.texture.get_width() if s.texture else -1,
+				"tex_h": s.texture.get_height() if s.texture else -1,
+			})
+	report["walls"] = wall_dbg
+	report["wall_count"] = wall_dbg.size()
+	var wf := FileAccess.open(OUT_DIR + "/walls.json", FileAccess.WRITE)
+	if wf:
+		wf.store_string(JSON.stringify(report.get("walls", []), "	"))
+		wf.close()
+	## Prove seal ran: dump one sealed wall_se RGBA PNG.
+	for n in get_tree().get_nodes_in_group("wall"):
+		if n is Sprite2D and str(n.get_meta("tile_id", "")) == "wall_se" and n.texture:
+			var img: Image = n.texture.get_image()
+			if img:
+				if img.is_compressed():
+					img.decompress()
+				img.save_png(OUT_DIR + "/wall_se_runtime_sealed.png")
+			break
+
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
