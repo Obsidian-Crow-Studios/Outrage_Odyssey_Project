@@ -2,7 +2,7 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall sprites (native 64×80), scrap cityscape, tight cam, continuous bar.
-## Walls: cream+green panels at scale≈1.0 with WALL_STAMP_STEP=45/64 abut. Densify 0.25 / WALL_FIT_PX BAD.
+## Walls: cream+green panels at scale≈1.0 with WALL_STAMP_STEP=42/64 over-abut + 3px bleed. Densify 0.25 / WALL_FIT_PX BAD.
 ## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -33,15 +33,16 @@ const SIDEWALK_PAD := 2
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
 ## One native 64×80 panel family per ring (matches IsoHelper TILE_W/H floor diamond).
-## Art opaque face on diner/wall_se ≈45px on 64 canvas → step 45/64 abuts margins.
-## PLUS _seal_wall_texture fills interior near-black columns (true picket ink).
-## Densify 0.25 = green comb BAD. Scale≈1.0 — no WALL_FIT_PX stretch.
-## Mid-face opaque ≈45px on 64 canvas. Step 45/64 abuts margins (~19px overlap).
-## Densify 0.25 = green comb BAD. Scale≈1.0 — no WALL_FIT_PX stretch.
-## CRITICAL: load raw PNG (not imported ctex) — fix_alpha_border ate ~5px opaque.
-const WALL_OPAQUE_FACE_PX := 45.0
-const WALL_STAMP_STEP := WALL_OPAQUE_FACE_PX / 64.0 ## 0.703125
+## Sealed mid-face ≈45px; +3px side bleed → ≈48px (never full-fill iso cutouts).
+## mac8: WALL_OPAQUE_FACE_PX=42 (step 42/64) + bleed + WALL_CORNER_CLEAR + corner z.
+## (Also probed 40/64 — more V-close but heavier picket fins; 42 is the landing.)
+## CRITICAL: load raw PNG if imported opaque width <44 (legacy fix_alpha_border eat).
+const WALL_OPAQUE_FACE_PX := 42.0
+const WALL_STAMP_STEP := WALL_OPAQUE_FACE_PX / 64.0 ## 0.65625
 const WALL_NATIVE_SCALE := 1.0
+## Keep straights ≥ this grid distance from corner cells so corner_in/out dominate
+## joins (avoids double-stack jagged iso feet / stacked fins at NW/SE tips).
+const WALL_CORNER_CLEAR := 0.55
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
@@ -508,6 +509,8 @@ func _seal_wall_texture(tex: Texture2D) -> Texture2D:
 	## Near-black columns inside each 64×80 slice read as picket V-seams when
 	## stamped (Art groove / end-cap ink). Recolor ALL near-black face pixels to
 	## neighboring cream/green; keep top cornice + bottom tip outline.
+	## Then bleed ~3px into transparent side gutters so iso-diagonal abut does not
+	## leave asphalt V-notches (still NOT densify 0.25 / WALL_FIT stretch).
 	var img := tex.get_image()
 	if img == null:
 		return tex
@@ -529,6 +532,30 @@ func _seal_wall_texture(tex: Texture2D) -> Texture2D:
 			var fill := _nearby_wall_color(img, x, y)
 			if fill.a > 0.08:
 				img.set_pixel(x, y, fill)
+				changed = true
+	## Side bleed ONLY (3px): grow opaque face into transparent margin without
+	## filling the whole iso cutout (that would square-off the parallelogram).
+	## Expands ~45px face → ~48px; step uses 42 for ~6px opaque-on-opaque over-abut.
+	var bleed := 3
+	for y in range(0, h - 8):
+		for x in w:
+			var c2 := img.get_pixel(x, y)
+			if c2.a >= 0.08:
+				continue
+			var fill2 := Color(0, 0, 0, 0)
+			for d in range(1, bleed + 1):
+				if x - d >= 0:
+					var L := img.get_pixel(x - d, y)
+					if L.a >= 0.12 and maxf(L.r, maxf(L.g, L.b)) > 0.14:
+						fill2 = L
+						break
+				if x + d < w:
+					var R := img.get_pixel(x + d, y)
+					if R.a >= 0.12 and maxf(R.r, maxf(R.g, R.b)) > 0.14:
+						fill2 = R
+						break
+			if fill2.a > 0.08:
+				img.set_pixel(x, y, fill2)
 				changed = true
 	if not changed:
 		return tex
@@ -596,16 +623,19 @@ func _place_enclosure() -> void:
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
 	## Native 64×80: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## Fractional WALL_STAMP_STEP abuts ~45px opaque faces (not densify spam).
-	## corner_in/out once at integers; door_se / window_se once on nearest face stamp.
-	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
-	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
+	## Fractional WALL_STAMP_STEP over-abuts 3px-bleed sealed faces (42/64).
+	## Straights skip WALL_CORNER_CLEAR of corner cells; corners placed last + z-bump
+	## so corner_in/out dominate joins (no double-stack jagged feet).
 	var win_a_done := false
 	var win_b_done := false
 	var door_done := false
 	var half := WALL_STAMP_STEP * 0.5
 	var gx := float(x0) + WALL_STAMP_STEP
 	while gx < float(x1) - 0.01:
+		## Skip stamps that would double-stack iso feet under corner modules.
+		if gx - float(x0) <= WALL_CORNER_CLEAR or float(x1) - gx <= WALL_CORNER_CLEAR:
+			gx += WALL_STAMP_STEP
+			continue
 		var north_id := "wall_se"
 		if not win_a_done and absf(gx - 3.0) <= half:
 			north_id = "window_se"
@@ -625,9 +655,15 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 		gx += WALL_STAMP_STEP
 	var gy := float(y0) + WALL_STAMP_STEP
 	while gy < float(y1) - 0.01:
+		if gy - float(y0) <= WALL_CORNER_CLEAR or float(y1) - gy <= WALL_CORNER_CLEAR:
+			gy += WALL_STAMP_STEP
+			continue
 		_place_wall(props, "wall_sw", float(x0), gy, false, true)
 		_place_wall(props, "wall_sw", float(x1), gy, true, true)
 		gy += WALL_STAMP_STEP
+	## Corners last so they win y-sort ties / local z over abutting straights.
+	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
+	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
 	_place_wall(props, "wall_corner_out", float(x0), float(y1), false, true)
 	_place_wall(props, "wall_corner_out", float(x1), float(y1), true, true)
 	## Guaranteed specials if fractional loop never landed within half-step.
@@ -1285,7 +1321,12 @@ func _place_wall(parent: Node2D, tile_id: String, gx: float, gy: float, flip: bo
 	spr.set_meta("gx", gx)
 	spr.set_meta("gy", gy)
 	spr.set_meta("flip", flip)
+	var corner := tile_id == "wall_corner_in" or tile_id == "wall_corner_out"
 	_mount_sorted(parent, spr, gx, gy, extra)
+	## Corner root above abutting straights so joins read as one Art corner slice.
+	if corner and spr.get_parent():
+		spr.get_parent().z_index = 1
+		spr.z_index = 1
 	## Blockers stay on integer cells only — half-cell stamps are visual overlap.
 	if solid and is_equal_approx(gx, roundf(gx)) and is_equal_approx(gy, roundf(gy)):
 		_add_blocker(int(roundf(gx)), int(roundf(gy)), tile_id)
