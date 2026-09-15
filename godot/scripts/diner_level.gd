@@ -2,8 +2,9 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall sprites (native 64×80), scrap cityscape, tight cam, continuous bar.
-## Walls: cream+green FULL-FACE 64×80 @ WALL_STAMP_STEP=1.0 / WALL_NATIVE_SCALE=1.0. Densify 0.25 / WALL_FIT_PX BAD.
-## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
+## Walls: cream+green FULL-FACE 64×80 are the hull TEXTURE. Do NOT stamp them on
+## diamond cells — that reads stair-step/picket (Jeremias HARD FAIL vs lock plate).
+## Envelope kit (roof/HVAC/door/lanterns) stays on the continuous hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -32,10 +33,10 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## One native 64×80 FULL-FACE panel family per ring (matches IsoHelper TILE_W/H).
-## Art mid-face opaque 0–63 = 64px (no transparent side gutters). Gospel: step 1.0.
-## mac9: drop fractional abut / 3px side-bleed (those were for ~45px faces only).
-## Keep near-black face seal + fix_alpha_border=false. Corners integer; door/window once.
+## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
+## VISIBLE hull = continuous faces textured from wall_se / wall_sw (lock plate).
+## Hidden ring stamps stay at step 1.0 for QC kitchen_l + collision only.
+## Keep near-black face seal + fix_alpha_border=false. No densify / WALL_FIT.
 ## CRITICAL: load raw PNG if imported opaque width <60 (legacy fix_alpha_border eat).
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
@@ -550,6 +551,70 @@ func _nearby_wall_color(img: Image, x: int, y: int) -> Color:
 	return Color(0.22, 0.46, 0.31, 1.0)
 
 
+func _wall_band_texture(tile_id: String, band: String) -> Texture2D:
+	## Rectangular cream / green strip sampled from the full-face tile so hull
+	## faces read as Art walls (hatch + wainscot) with a continuous silhouette.
+	var key := "%s_band_%s" % [tile_id, band]
+	if _tex_cache.has(key):
+		return _tex_cache[key] as Texture2D
+	var src := _tex(tile_id)
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var rows: Array[int] = []
+	for y in h:
+		var cream_n := 0
+		var green_n := 0
+		var opaque_n := 0
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a < 0.08:
+				continue
+			opaque_n += 1
+			if c.g > c.r + 0.04 and c.g > 0.20:
+				green_n += 1
+			elif c.r > 0.55 and c.g > 0.45:
+				cream_n += 1
+		if band == "cream" and cream_n >= (w * 3 / 4) and green_n < w / 8:
+			rows.append(y)
+		elif band == "green" and green_n >= maxi(8, opaque_n / 2) and cream_n < w / 4:
+			rows.append(y)
+	var fallback := HULL_CREAM if band == "cream" else HULL_GREEN
+	var take := 16
+	if band == "cream":
+		take = mini(maxi(rows.size(), 8), 24)
+	else:
+		take = mini(maxi(rows.size(), 8), 16)
+	var out := Image.create(maxi(w, 8), take, false, Image.FORMAT_RGBA8)
+	out.fill(fallback)
+	if rows.size() > 0:
+		var start := 0
+		var n := mini(rows.size(), take)
+		for i in n:
+			var y := rows[start + i]
+			for x in w:
+				var c := img.get_pixel(x, y)
+				if c.a < 0.08:
+					c = fallback
+				c.a = 1.0
+				out.set_pixel(x, i, c)
+		## If we had fewer source rows than take, repeat the last sampled row.
+		var last := mini(n, take) - 1
+		if last >= 0:
+			for i in range(n, take):
+				out.blit_rect(out, Rect2i(0, last, w, 1), Vector2i(0, i))
+	var tex := ImageTexture.create_from_image(out)
+	_tex_cache[key] = tex
+	return tex
+
+
 func _build_polygon_floor() -> void:
 	var floor_root := Node2D.new()
 	floor_root.name = "IsoFloor"
@@ -577,14 +642,14 @@ func _build_polygon_floor() -> void:
 
 func _place_enclosure() -> void:
 	_place_exterior_rings()
-	## Real wall sprites are the visible envelope (gospel slices). Do NOT draw
-	## polygon WallFill as the hull — Jeremias bounce: walls must look like walls.
-	_clear_wall_fill()
+	## Live hull is one cream+green volume (lock / STREET+HULL). Per-cell
+	## wall_se/wall_sw stamps along the diamond ring are the picket/sawtooth.
+	_place_wall_fill()
 	var props := _props()
-	## One outer ring of cream+green iso wall tiles (wall_se / wall_sw).
+	## Ring stamps stay for QC kitchen_l + blockers; hide so the hull silhouette wins.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
-	## Keep wall sprites visible — never call _hide_envelope_wall_sprites().
+	_hide_envelope_wall_sprites()
 	_place_envelope_kit()
 	_place_exterior_slices()
 	_block_leaving()
@@ -1025,8 +1090,8 @@ func _hide_envelope_wall_sprites() -> void:
 
 
 func _place_wall_fill() -> void:
-	## ONE sealed cream+green building volume. Shared verts, corner pillars,
-	## no per-tile wall sprites (those were the zigzag partitions).
+	## ONE sealed cream+green building volume textured from full-face wall tiles.
+	## Shared verts, corner pillars — not per-cell iso stamps (those were picket).
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill == null:
 		fill = Node2D.new()
@@ -1034,27 +1099,32 @@ func _place_wall_fill() -> void:
 		fill.z_index = -1
 		fill.y_sort_enabled = false
 		world.add_child(fill)
+	fill.visible = true
 	for child in fill.get_children():
 		child.queue_free()
+	var se_c := _wall_band_texture("wall_se", "cream")
+	var se_g := _wall_band_texture("wall_se", "green")
+	var sw_c := _wall_band_texture("wall_sw", "cream")
+	var sw_g := _wall_band_texture("wall_sw", "green")
 	var inner := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
 	var outer := _inflate_corners(inner, HULL_THICK)
 	## nw=0 ne=1 se=2 sw=3. Inner faces are the ROOM walls close cams must see.
 	## South inner stays short (cutaway). North/east/west are tall and continuous.
-	_add_sealed_face(fill, inner[0], inner[1], outer[0], outer[1], 88.0, 28.0, 118.0, false)
-	_add_sealed_face(fill, inner[1], inner[2], outer[1], outer[2], 76.0, 26.0, 110.0, false)
-	_add_sealed_face(fill, inner[2], inner[3], outer[2], outer[3], 26.0, 14.0, 8.0, true)
-	_add_sealed_face(fill, inner[3], inner[0], outer[3], outer[0], 76.0, 26.0, 110.0, false)
-	_add_corner_pillar(fill, inner[0], outer[0], 118.0, 28.0)
-	_add_corner_pillar(fill, inner[1], outer[1], 118.0, 28.0)
-	_add_corner_pillar(fill, inner[2], outer[2], 76.0, 26.0)
-	_add_corner_pillar(fill, inner[3], outer[3], 76.0, 26.0)
+	_add_sealed_face(fill, inner[0], inner[1], outer[0], outer[1], 88.0, 28.0, 118.0, false, se_c, se_g)
+	_add_sealed_face(fill, inner[1], inner[2], outer[1], outer[2], 76.0, 26.0, 110.0, false, sw_c, sw_g)
+	_add_sealed_face(fill, inner[2], inner[3], outer[2], outer[3], 26.0, 14.0, 8.0, true, se_c, se_g)
+	_add_sealed_face(fill, inner[3], inner[0], outer[3], outer[0], 76.0, 26.0, 110.0, false, sw_c, sw_g)
+	_add_corner_pillar(fill, inner[0], outer[0], 118.0, 28.0, se_c, se_g)
+	_add_corner_pillar(fill, inner[1], outer[1], 118.0, 28.0, se_c, se_g)
+	_add_corner_pillar(fill, inner[2], outer[2], 76.0, 26.0, se_c, se_g)
+	_add_corner_pillar(fill, inner[3], outer[3], 76.0, 26.0, se_c, se_g)
 	_add_hull_door(fill, outer[3], outer[2])
 	_add_hull_window(fill, 3, -1, inner, outer)
 	_add_hull_window(fill, KITCHEN_WINDOW.x, -1, inner, outer)
-	_add_kitchen_back_wall(fill)
+	_add_kitchen_back_wall(fill, sw_c, sw_g)
 
 
-func _add_sealed_face(fill: Node2D, ia: Vector2, ib: Vector2, oa: Vector2, ob: Vector2, height: float, wainscot: float, inner_h: float = -1.0, draw_cap: bool = true) -> void:
+func _add_sealed_face(fill: Node2D, ia: Vector2, ib: Vector2, oa: Vector2, ob: Vector2, height: float, wainscot: float, inner_h: float = -1.0, draw_cap: bool = true, cream_tex: Texture2D = null, green_tex: Texture2D = null) -> void:
 	var ih := height if inner_h < 0.0 else inner_h
 	var rise_green := Vector2(0.0, -wainscot)
 	var rise_cream := Vector2(0.0, -height)
@@ -1063,7 +1133,7 @@ func _add_sealed_face(fill: Node2D, ia: Vector2, ib: Vector2, oa: Vector2, ob: V
 	if draw_cap:
 		var cap_a := ia.lerp(oa, 0.68)
 		var cap_b := ib.lerp(ob, 0.68)
-		_add_quad(fill, cap_a, cap_b, ob, oa, HULL_GREEN)
+		_add_quad(fill, cap_a, cap_b, ob, oa, HULL_GREEN, green_tex)
 		_add_quad(fill, oa + Vector2(0.0, 2.0), ob + Vector2(0.0, 2.0), ob, oa, HULL_INK)
 	## Nudge inner vertical toward the outer edge so it does not paint over
 	## interior checker (kitchen cam was cream-on-floor).
@@ -1071,41 +1141,41 @@ func _add_sealed_face(fill: Node2D, ia: Vector2, ib: Vector2, oa: Vector2, ob: V
 	var wb := ib.lerp(ob, 0.12)
 	if ih > 1.0:
 		var ig := Vector2(0.0, -minf(wainscot, ih))
-		_add_quad(fill, wa, wb, wb + ig, wa + ig, HULL_GREEN)
-		_add_quad(fill, wa + ig, wb + ig, wb + rise_inner, wa + rise_inner, HULL_CREAM)
+		_add_quad(fill, wa, wb, wb + ig, wa + ig, HULL_GREEN, green_tex)
+		_add_quad(fill, wa + ig, wb + ig, wb + rise_inner, wa + rise_inner, HULL_CREAM, cream_tex)
 	## Outer vertical face (venue exterior).
-	_add_quad(fill, oa, ob, ob + rise_green, oa + rise_green, HULL_GREEN)
-	_add_quad(fill, oa + rise_green, ob + rise_green, ob + rise_cream, oa + rise_cream, HULL_CREAM)
+	_add_quad(fill, oa, ob, ob + rise_green, oa + rise_green, HULL_GREEN, green_tex)
+	_add_quad(fill, oa + rise_green, ob + rise_green, ob + rise_cream, oa + rise_cream, HULL_CREAM, cream_tex)
 	_add_quad(fill, oa + rise_cream, ob + rise_cream, ob + rise_roof, oa + rise_roof, HULL_ROOF)
-	_add_quad(fill, wa, oa, oa + rise_green, wa + rise_green, HULL_GREEN)
-	_add_quad(fill, wa + rise_green, oa + rise_green, oa + rise_cream, wa + rise_cream, HULL_CREAM)
-	_add_quad(fill, wb, ob, ob + rise_green, wb + rise_green, HULL_GREEN)
-	_add_quad(fill, wb + rise_green, ob + rise_green, ob + rise_cream, wb + rise_cream, HULL_CREAM)
+	_add_quad(fill, wa, oa, oa + rise_green, wa + rise_green, HULL_GREEN, green_tex)
+	_add_quad(fill, wa + rise_green, oa + rise_green, oa + rise_cream, wa + rise_cream, HULL_CREAM, cream_tex)
+	_add_quad(fill, wb, ob, ob + rise_green, wb + rise_green, HULL_GREEN, green_tex)
+	_add_quad(fill, wb + rise_green, ob + rise_green, ob + rise_cream, wb + rise_cream, HULL_CREAM, cream_tex)
 
 
-func _add_corner_pillar(fill: Node2D, inner_pt: Vector2, outer_pt: Vector2, height: float, wainscot: float) -> void:
+func _add_corner_pillar(fill: Node2D, inner_pt: Vector2, outer_pt: Vector2, height: float, wainscot: float, cream_tex: Texture2D = null, green_tex: Texture2D = null) -> void:
 	var rg := Vector2(0.0, -wainscot)
 	var rc := Vector2(0.0, -height)
-	_add_quad(fill, inner_pt, outer_pt, outer_pt + rg, inner_pt + rg, HULL_GREEN)
-	_add_quad(fill, inner_pt + rg, outer_pt + rg, outer_pt + rc, inner_pt + rc, HULL_CREAM)
+	_add_quad(fill, inner_pt, outer_pt, outer_pt + rg, inner_pt + rg, HULL_GREEN, green_tex)
+	_add_quad(fill, inner_pt + rg, outer_pt + rg, outer_pt + rc, inner_pt + rc, HULL_CREAM, cream_tex)
 
 
-func _add_kitchen_back_wall(fill: Node2D) -> void:
+func _add_kitchen_back_wall(fill: Node2D, cream_tex: Texture2D = null, green_tex: Texture2D = null) -> void:
 	## Register-right L stem only — north/east room walls are the hull inner
 	## faces. Do NOT flood the alcove with cream floor fills (Mac: beige apron).
 	## Stem stops at the hatch (gy=1) so it does not project a green fin into
 	## the dining room.
 	var nw := _cell_world(8, -1)
 	var sw := _cell_world(8, 1)
-	_iso_wall_face(fill, nw, sw, 110.0, 28.0)
-	_add_corner_pillar(fill, nw, nw + Vector2(-6, -6), 110.0, 28.0)
+	_iso_wall_face(fill, nw, sw, 110.0, 28.0, cream_tex, green_tex)
+	_add_corner_pillar(fill, nw, nw + Vector2(-6, -6), 110.0, 28.0, cream_tex, green_tex)
 
 
-func _iso_wall_face(fill: Node2D, a: Vector2, b: Vector2, height: float, wainscot: float) -> void:
+func _iso_wall_face(fill: Node2D, a: Vector2, b: Vector2, height: float, wainscot: float, cream_tex: Texture2D = null, green_tex: Texture2D = null) -> void:
 	var rise_g := Vector2(0.0, -wainscot)
 	var rise_c := Vector2(0.0, -height)
-	_add_quad(fill, a, b, b + rise_g, a + rise_g, HULL_GREEN)
-	_add_quad(fill, a + rise_g, b + rise_g, b + rise_c, a + rise_c, HULL_CREAM)
+	_add_quad(fill, a, b, b + rise_g, a + rise_g, HULL_GREEN, green_tex)
+	_add_quad(fill, a + rise_g, b + rise_g, b + rise_c, a + rise_c, HULL_CREAM, cream_tex)
 
 
 func _add_hull_door(fill: Node2D, sw_outer: Vector2, se_outer: Vector2) -> void:
@@ -1135,10 +1205,19 @@ func _add_hull_window(fill: Node2D, gx: int, gy: int, inner: Array[Vector2], _ou
 	_add_quad(fill, mid - along + lo, mid + along + lo, mid + along + hi, mid - along + hi, Color(0.16, 0.18, 0.20, 1.0))
 
 
-func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> Polygon2D:
+func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color, tex: Texture2D = null) -> Polygon2D:
 	var poly := Polygon2D.new()
 	poly.color = color
 	poly.polygon = PackedVector2Array([a, b, c, d])
+	poly.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if tex != null:
+		poly.texture = tex
+		poly.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		poly.color = Color.WHITE
+		var ox := minf(minf(a.x, b.x), minf(c.x, d.x))
+		var oy := minf(minf(a.y, b.y), minf(c.y, d.y))
+		var origin := Vector2(ox, oy)
+		poly.uv = PackedVector2Array([a - origin, b - origin, c - origin, d - origin])
 	fill.add_child(poly)
 	return poly
 
