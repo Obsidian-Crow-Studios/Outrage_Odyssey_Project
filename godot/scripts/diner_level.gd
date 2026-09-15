@@ -1,8 +1,8 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Fail list: street under building, solid hull, continuous bar, no world labels,
-## dollhouse camera. Envelope kit (roof/HVAC/door/lanterns) stays on the volume.
+## Bounce: REAL wall sprites (gospel slices), scrap cityscape, tight cam, continuous bar.
+## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -182,7 +182,7 @@ func _ready() -> void:
 	GameAudio.play_venue(1)
 	_build_diner()
 	_frame_venue_camera()
-	_place_city_plate()
+	_disable_city_plate()
 	_flash("WASD move · click staff/loot · E interact · F smash", Color.WHITE)
 
 	var banner := hud.get_node_or_null("Root/LevelBanner") as Label
@@ -212,15 +212,14 @@ func _want_qc_capture() -> bool:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_clamp_player_inside()
-	_sync_city_plate()
+	## Cityscape scrap — do not resync plate.
 
 
 func _frame_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
-	## Dollhouse frame: sidewalk ring + street pad in view (layout lock). City/trees
-	## stay on the screen-space plate BEYOND the street — never a floating island.
+	## Tight dollhouse: diner + sidewalk ring + street pad ONLY. No sky/trees beyond.
 	var street := _ring_corners(
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
@@ -233,23 +232,24 @@ func _frame_venue_camera() -> void:
 		min_p.y = minf(min_p.y, g.y)
 		max_p.x = maxf(max_p.x, g.x)
 		max_p.y = maxf(max_p.y, g.y)
-	min_p += Vector2(-18, -96)
-	max_p += Vector2(18, 24)
+	## Crop hard to sidewalk+street — looking INTO the diner, not a wide void shot.
+	min_p += Vector2(-4, -36)
+	max_p += Vector2(4, 8)
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var size := max_p - min_p
-	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 0.96, 0.68, 1.85)
+	## Higher zoom — fill the frame with diner + sidewalk + street pad.
+	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 1.22, 1.15, 2.60)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
 	cam.drag_horizontal_enabled = false
 	cam.drag_vertical_enabled = false
-	## Loose limits so bar/kitchen zooms do not clamp into void.
-	cam.limit_left = int(min_p.x - 480.0)
-	cam.limit_top = int(min_p.y - 360.0)
-	cam.limit_right = int(max_p.x + 480.0)
-	cam.limit_bottom = int(max_p.y + 240.0)
+	cam.limit_left = int(min_p.x - 64.0)
+	cam.limit_top = int(min_p.y - 48.0)
+	cam.limit_right = int(max_p.x + 64.0)
+	cam.limit_bottom = int(max_p.y + 48.0)
 	cam.limit_smoothed = false
 	venue_camera_center = (min_p + max_p) * 0.5
 	_apply_venue_camera()
@@ -551,42 +551,39 @@ func _build_polygon_floor() -> void:
 
 func _place_enclosure() -> void:
 	_place_exterior_rings()
-	_place_wall_fill()
+	## Real wall sprites are the visible envelope (gospel slices). Do NOT draw
+	## polygon WallFill as the hull — Jeremias bounce: walls must look like walls.
+	_clear_wall_fill()
 	var props := _props()
-	## One outer ring, snapped to the iso grid. Per-face world nudges put the
-	## SE corner on three planes (folded paper). Extra=ZERO keeps each face
-	## collinear and the four corners as shared joints.
+	## One outer ring of cream+green iso wall tiles (wall_se / wall_sw).
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
-	_hide_envelope_wall_sprites()
+	## Keep wall sprites visible — never call _hide_envelope_wall_sprites().
 	_place_envelope_kit()
 	_place_exterior_slices()
 	_block_leaving()
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## Art lock: wall_se sits on the NE edge (+gx); wall_sw on the NW edge (+gy).
-	## Stamping those 3D panels on every ring cell is what reads as a zigzag of
-	## freestanding partitions. The thick hull is the sealed envelope; only
-	## corners / windows / door stay as sprites.
-	## Corners are hull geometry — extra corner sprites read as leftover partitions.
+	## Gospel slices: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
+	## Stamp REAL cream+green iso panels on every ring cell (not polygon fills).
+	_place_wall(props, "wall_corner_in", x0, y0, false, true)
+	_place_wall(props, "wall_corner_in", x1, y0, true, true)
 	for gx in range(x0 + 1, x1):
 		if gx in [3, KITCHEN_WINDOW.x]:
 			_place_wall(props, "window_se", gx, y0, false, true)
 		else:
-			_add_blocker(gx, y0, "wall_se")
-	_add_blocker(x0, y0, "wall_corner_in")
-	_add_blocker(x1, y0, "wall_corner_in")
+			_place_wall(props, "wall_se", gx, y0, false, true)
 	for gy in range(y0 + 1, y1):
-		_add_blocker(x0, gy, "wall_sw")
-		_add_blocker(x1, gy, "wall_sw")
+		_place_wall(props, "wall_sw", x0, gy, false, true)
+		_place_wall(props, "wall_sw", x1, gy, true, true)
 	for gx2 in range(x0 + 1, x1):
 		if gx2 == DOOR_X:
 			_place_wall(props, "door_se", gx2, y1, false, false)
 		else:
-			_add_blocker(gx2, y1, "wall_se")
-	_add_blocker(x0, y1, "wall_corner_out")
-	_add_blocker(x1, y1, "wall_corner_out")
+			_place_wall(props, "wall_se", gx2, y1, false, true)
+	_place_wall(props, "wall_corner_out", x0, y1, false, true)
+	_place_wall(props, "wall_corner_out", x1, y1, true, true)
 
 
 func _place_kitchen_l(props: Node2D) -> void:
@@ -730,6 +727,28 @@ func _make_diamond_floor(c0: Color, c1: Color) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+
+func _disable_city_plate() -> void:
+	## SCRAP cityscape entirely: no skyline, no tree canopy, no dusk plate.
+	## Outside walls = sidewalk + street only (ExtRings / ExtStreet).
+	## Backdrop matches asphalt so any residual viewport pad is street, not void.
+	var back := get_node_or_null("Backdrop") as Polygon2D
+	if back:
+		back.color = STREET_COLOR
+		back.z_index = -40
+		back.visible = true
+	var layer := get_node_or_null("CityPlateLayer") as CanvasLayer
+	if layer:
+		layer.visible = false
+		for child in layer.get_children():
+			if child is CanvasItem:
+				(child as CanvasItem).visible = false
+	var spr := _city_plate_sprite()
+	if spr:
+		spr.visible = false
+		spr.texture = null
+
+
 func _place_city_plate() -> void:
 	## Screen-space dusk plate (CanvasLayer, camera-independent). World-space
 	## parking at venue-center left Mac zooms looking at Viewport charcoal /
@@ -790,7 +809,8 @@ func _sync_city_plate() -> void:
 	spr.scale = Vector2(cover, cover)
 	spr.position = vp * 0.5
 	spr.region_enabled = false
-	spr.visible = true
+	## Cityscape disabled — keep sprite hidden even if sync is called.
+	spr.visible = false
 
 
 func _block_leaving() -> void:
@@ -932,6 +952,16 @@ func _dash_span(parent: Node2D, walk_a: Vector2, walk_b: Vector2, street_a: Vect
 		var p0 := a.lerp(b, t0)
 		var p1 := a.lerp(b, t1)
 		_add_quad(parent, p0 + n, p1 + n, p1 - n, p0 - n, color)
+
+
+
+func _clear_wall_fill() -> void:
+	## Remove / hide polygon WallFill so only real wall sprites read as the hull.
+	var fill := world.get_node_or_null("WallFill") as Node2D
+	if fill:
+		for child in fill.get_children():
+			child.queue_free()
+		fill.visible = false
 
 
 func _hide_envelope_wall_sprites() -> void:
@@ -1145,19 +1175,14 @@ func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, fli
 
 func _place_stage() -> void:
 	var props := _props()
-	## ONE continuous straight bar (plate / BAR ALIGNMENT callout): cells 1..7 on gy=1.
-	## No counter_l_se L-piece — that read as a broken L / island gap.
-	_place_prop(props, "counter_se", 1, 1, false, true)
-	_place_prop(props, "counter_se", 2, 1, false, true)
-	_place_prop(props, "counter_se", 3, 1, false, true)
-	_place_prop(props, "counter_se", 4, 1, false, true)
-	_place_prop(props, "counter_se", REGISTER_X, REGISTER_Y, false, true)
+	## ONE continuous straight bar (BAR ALIGNMENT callout): cells 1..7 on gy=1.
+	## Rotate/flip modules so the iso long-axis abuts along +gx (not misoriented fins).
+	for gx in range(1, 8):
+		_place_bar_module(props, gx, 1)
 	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
 	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
-	_place_prop(props, "counter_se", 6, 1, false, true)
-	_place_prop(props, "counter_se", 7, 1, false, true)
 	_place_bar_slab()
-	_scale_bar_counters(props)
+	_orient_bar_counters(props)
 	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
 	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
 	_place_prop(props, "counter_se", 10, 1, true, true)
@@ -1254,9 +1279,11 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		## Native 64×80 on the 64×32 diamond. Overscale made neighboring
-		## pillars miss their joints and read as folded-paper steps.
-		sprite.scale = Vector2(1.0, 1.0)
+		## Gospel slices ~180–220px. Overlap neighboring cells so the ring reads as
+		## one cream+green wall (not a picket-fence of fins).
+		var tw := float(tex.get_width())
+		var s := 96.0 / maxf(tw, 1.0)
+		sprite.scale = Vector2(s * 1.20, s * 1.28)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
@@ -1499,30 +1526,42 @@ func _place_bar_slab() -> void:
 		fill = Node2D.new()
 		fill.name = "BarSlab"
 		world.add_child(fill)
-	fill.z_index = 1
+	fill.z_index = 0
 	fill.y_sort_enabled = false
 	for child in fill.get_children():
 		child.queue_free()
-	## Build the slab from each cell center so it tracks the iso diamond run.
+	## Continuous white-top / green-base volume along gy=1 gx1..7 (iso SE cell centers).
 	var pts_n: Array[Vector2] = []
 	var pts_s: Array[Vector2] = []
 	for gx in range(1, 8):
 		var c := _cell_world(gx, 1)
-		## Screen-up = staff side; screen-down = customer lip.
-		pts_n.append(c + Vector2(0.0, -18.0))
-		pts_s.append(c + Vector2(0.0, 14.0))
+		## Staff behind (screen-up) / customer lip toward stools (screen-down).
+		pts_n.append(c + Vector2(0.0, -14.0))
+		pts_s.append(c + Vector2(0.0, 16.0))
 	var top := Color(0.94, 0.94, 0.91, 1.0)
 	var base := HULL_GREEN
-	## Top surface as chained quads (no gaps between modules).
 	for i in range(pts_n.size() - 1):
 		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_n[i + 1], pts_n[i], top)
-		var rise := Vector2(0.0, 16.0)
+		var rise := Vector2(0.0, 20.0)
 		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_s[i + 1] + rise, pts_s[i] + rise, base)
-		_add_quad(fill, pts_n[i], pts_n[i + 1], pts_n[i + 1] + Vector2(0.0, 8.0), pts_n[i] + Vector2(0.0, 8.0), base.darkened(0.10))
+		_add_quad(fill, pts_n[i], pts_n[i + 1], pts_n[i + 1] + Vector2(0.0, 10.0), pts_n[i] + Vector2(0.0, 10.0), base.darkened(0.10))
+	## End caps — one solid bar, not open tubes.
+	if pts_n.size() >= 2:
+		var rise2 := Vector2(0.0, 20.0)
+		_add_quad(fill, pts_s[0], pts_n[0], pts_n[0] + rise2, pts_s[0] + rise2, base.darkened(0.05))
+		var li := pts_n.size() - 1
+		_add_quad(fill, pts_s[li], pts_n[li], pts_n[li] + rise2, pts_s[li] + rise2, base.darkened(0.05))
 
 
-func _scale_bar_counters(props: Node2D) -> void:
-	## Widen counter modules on the gy=1 run so neighboring iso cells abut.
+func _place_bar_module(props: Node2D, gx: int, gy: int) -> void:
+	## counter_se art long-axis is SE (+gx). Unflipped so short ends meet along the run.
+	_place_prop(props, "counter_se", gx, gy, false, true)
+
+
+func _orient_bar_counters(props: Node2D) -> void:
+	## BAR ALIGNMENT: one continuous white-top / green-base run (BarSlab).
+	## Hide per-cell counter_se fins on gx1..7 — they read as misoriented modules.
+	## Keep blockers via _place_prop; register + stools stay visible on customer side.
 	for n in props.get_children():
 		for c in n.get_children():
 			if not (c is Sprite2D):
@@ -1533,9 +1572,10 @@ func _scale_bar_counters(props: Node2D) -> void:
 			var id := str(spr.get_meta("tile_id", ""))
 			if not id.begins_with("counter"):
 				continue
-			if int(spr.get_meta("gx", -1)) > 7:
+			var gx := int(spr.get_meta("gx", -1))
+			if gx < 1 or gx > 7:
 				continue
-			spr.scale = Vector2(1.35, 1.12)
+			spr.visible = false
 
 
 func _hide_npc_world_label(npc: GameNPC) -> void:
