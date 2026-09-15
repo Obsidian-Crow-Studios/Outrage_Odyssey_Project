@@ -2,6 +2,7 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall sprites (gospel slices), scrap cityscape, tight cam, continuous bar.
+## Densify: half-cell overlap + scale bump so cream+green fins read as SOLID walls.
 ## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -30,7 +31,14 @@ const BARTENDER_BEHIND := Vector2(0.0, -10.0)
 const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
-const STREET_PAD := 3
+const STREET_PAD := 4
+## Half-cell stamps so 3D gospel fins overlap (kills picket-fence asphalt gaps).
+const WALL_STAMP_STEP := 0.25
+const WALL_FIT_PX := 104.0
+const WALL_SCALE_X := 1.48
+const WALL_SCALE_Y := 1.46
+## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
+const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
 const STREET_COLOR := Color(0.17, 0.18, 0.20, 1.0)
 const CURB_COLOR := Color(0.55, 0.53, 0.50, 1.0)
@@ -240,7 +248,7 @@ func _frame_venue_camera() -> void:
 		vp = Vector2(1280, 720)
 	var size := max_p - min_p
 	## Higher zoom — fill the frame with diner + sidewalk + street pad.
-	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 1.22, 1.15, 2.60)
+	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 1.24, 1.15, 2.60)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
@@ -566,31 +574,38 @@ func _place_enclosure() -> void:
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
 	## Gospel slices: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## Stamp REAL cream+green iso panels on every ring cell (not polygon fills).
-	_place_wall(props, "wall_corner_in", x0, y0, false, true)
-	_place_wall(props, "wall_corner_in", x1, y0, true, true)
-	for gx in range(x0 + 1, x1):
-		if gx in [3, KITCHEN_WINDOW.x]:
-			_place_wall(props, "window_se", gx, y0, false, true)
-		else:
-			_place_wall(props, "wall_se", gx, y0, false, true)
-	for gy in range(y0 + 1, y1):
-		_place_wall(props, "wall_sw", x0, gy, false, true)
-		_place_wall(props, "wall_sw", x1, gy, true, true)
-	for gx2 in range(x0 + 1, x1):
-		if gx2 == DOOR_X:
-			_place_wall(props, "door_se", gx2, y1, false, false)
-		else:
-			_place_wall(props, "wall_se", gx2, y1, false, true)
-	_place_wall(props, "wall_corner_out", x0, y1, false, true)
-	_place_wall(props, "wall_corner_out", x1, y1, true, true)
+	## Half-cell overlap so 3D fins seal — visible hull is the sprites, not WallFill.
+	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
+	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
+	var gx := float(x0) + WALL_STAMP_STEP
+	while gx < float(x1) - 0.01:
+		var north_id := "wall_se"
+		if absf(gx - 3.0) <= WALL_STAMP_STEP + 0.01 or absf(gx - float(KITCHEN_WINDOW.x)) <= WALL_STAMP_STEP + 0.01:
+			north_id = "window_se"
+		_place_wall(props, north_id, gx, float(y0), false, true)
+		var south_id := "wall_se"
+		var south_solid := true
+		if absf(gx - float(DOOR_X)) < 0.01:
+			south_id = "door_se"
+			south_solid = false
+		_place_wall(props, south_id, gx, float(y1), false, south_solid)
+		gx += WALL_STAMP_STEP
+	var gy := float(y0) + WALL_STAMP_STEP
+	while gy < float(y1) - 0.01:
+		_place_wall(props, "wall_sw", float(x0), gy, false, true)
+		_place_wall(props, "wall_sw", float(x1), gy, true, true)
+		gy += WALL_STAMP_STEP
+	_place_wall(props, "wall_corner_out", float(x0), float(y1), false, true)
+	_place_wall(props, "wall_corner_out", float(x1), float(y1), true, true)
 
 
 func _place_kitchen_l(props: Node2D) -> void:
 	## Recessed L: north window_se (ring at gx=9) + SW half-wall stem so the
 	## cook can loop behind the hatch. Stem is perpendicular to the window wall.
-	_place_wall(props, "wall_sw", KITCHEN_L.x, KITCHEN_L.y, false, true)
-	_place_wall(props, "wall_sw", KITCHEN_L2.x, KITCHEN_L2.y, false, true)
+	var gy := float(KITCHEN_L.y)
+	while gy <= float(KITCHEN_L2.y) + 0.01:
+		_place_wall(props, "wall_sw", float(KITCHEN_L.x), gy, false, true)
+		gy += WALL_STAMP_STEP
 
 
 func _place_exterior_slices() -> void:
@@ -917,7 +932,7 @@ func _add_street_apron(parent: Node2D, walk: Array[Vector2]) -> void:
 	)
 	_add_quad(parent, street[0], street[1], street[2], street[3], STREET_COLOR)
 	_add_ring_band(parent, walk, street, STREET_COLOR)
-	var outer := _inflate_corners(street, 10.0)
+	var outer := _inflate_corners(street, 16.0)
 	_add_ring_band(parent, street, outer, STREET_COLOR.darkened(0.12))
 
 
@@ -1180,7 +1195,8 @@ func _place_stage() -> void:
 	for gx in range(1, 8):
 		_place_bar_module(props, gx, 1)
 	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
-	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
+	## Nudge pedestal onto the continuous BarSlab (was a green island with a floor gap).
+	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true, REGISTER_NUDGE)
 	_place_bar_slab()
 	_orient_bar_counters(props)
 	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
@@ -1222,8 +1238,8 @@ func _props() -> Node2D:
 	return props
 
 
-func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> void:
-	var spr := _make_sprite(tile_id, gx, gy, flip, extra)
+func _place_wall(parent: Node2D, tile_id: String, gx: float, gy: float, flip: bool, solid: bool, extra := Vector2.ZERO) -> void:
+	var spr := _make_sprite(tile_id, int(roundf(gx)), int(roundf(gy)), flip, extra)
 	if spr == null:
 		return
 	spr.add_to_group("wall")
@@ -1232,8 +1248,9 @@ func _place_wall(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	spr.set_meta("gy", gy)
 	spr.set_meta("flip", flip)
 	_mount_sorted(parent, spr, gx, gy, extra)
-	if solid:
-		_add_blocker(gx, gy, tile_id)
+	## Blockers stay on integer cells only — half-cell stamps are visual overlap.
+	if solid and is_equal_approx(gx, roundf(gx)) and is_equal_approx(gy, roundf(gy)):
+		_add_blocker(int(roundf(gx)), int(roundf(gy)), tile_id)
 
 
 func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, solid: bool, extra := Vector2.ZERO) -> Sprite2D:
@@ -1251,7 +1268,7 @@ func _place_prop(parent: Node2D, tile_id: String, gx: int, gy: int, flip: bool, 
 	return spr
 
 
-func _mount_sorted(parent: Node2D, sprite: Sprite2D, gx: int, gy: int, extra: Vector2) -> void:
+func _mount_sorted(parent: Node2D, sprite: Sprite2D, gx: float, gy: float, extra: Vector2) -> void:
 	## Parent sorts at the south tip; sprite stays at cell center for collision probes.
 	var cell := _cell_world(gx, gy) + extra
 	var root := Node2D.new()
@@ -1279,11 +1296,11 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		## Gospel slices ~180–220px. Overlap neighboring cells so the ring reads as
-		## one cream+green wall (not a picket-fence of fins).
+		## Gospel slices ~180–220px. Half-cell stamps + scale bump so fins overlap
+		## into one cream+green wall (not a picket-fence of asphalt gaps).
 		var tw := float(tex.get_width())
-		var s := 96.0 / maxf(tw, 1.0)
-		sprite.scale = Vector2(s * 1.20, s * 1.28)
+		var s := WALL_FIT_PX / maxf(tw, 1.0)
+		sprite.scale = Vector2(s * WALL_SCALE_X, s * WALL_SCALE_Y)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
@@ -1536,8 +1553,9 @@ func _place_bar_slab() -> void:
 	for gx in range(1, 8):
 		var c := _cell_world(gx, 1)
 		## Staff behind (screen-up) / customer lip toward stools (screen-down).
-		pts_n.append(c + Vector2(0.0, -14.0))
-		pts_s.append(c + Vector2(0.0, 16.0))
+		## Slightly deeper so the register pedestal sits on the run, not a floor gap.
+		pts_n.append(c + Vector2(0.0, -16.0))
+		pts_s.append(c + Vector2(0.0, 18.0))
 	var top := Color(0.94, 0.94, 0.91, 1.0)
 	var base := HULL_GREEN
 	for i in range(pts_n.size() - 1):
@@ -1630,7 +1648,20 @@ func _spawn_table_loot(gx: int, gy: int, value: int, item_name: String, extra :=
 		item._seat_visual()
 
 
-func _cell_world(gx: int, gy: int) -> Vector2:
+func _cell_world(gx: float, gy: float) -> Vector2:
+	var ix := floorf(gx)
+	var iy := floorf(gy)
+	var dx := gx - ix
+	var dy := gy - iy
+	var origin := _cell_world_i(int(ix), int(iy))
+	if dx < 0.0001 and dy < 0.0001:
+		return origin
+	var ox := _cell_world_i(int(ix) + 1, int(iy))
+	var oy := _cell_world_i(int(ix), int(iy) + 1)
+	return origin + (ox - origin) * dx + (oy - origin) * dy
+
+
+func _cell_world_i(gx: int, gy: int) -> Vector2:
 	var layer := world.get_node_or_null("Floor") as TileMapLayer
 	if layer and layer.tile_set:
 		return layer.map_to_local(Vector2i(gx, gy))
