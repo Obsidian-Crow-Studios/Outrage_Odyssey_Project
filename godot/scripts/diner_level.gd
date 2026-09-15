@@ -2,7 +2,7 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall sprites (gospel slices), scrap cityscape, tight cam, continuous bar.
-## Densify: half-cell overlap + scale bump so cream+green fins read as SOLID walls.
+## Walls: ONE cream+green panel per grid cell (~10–12% neighbor overlap). Densify spam BAD.
 ## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -32,11 +32,13 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## Half-cell stamps so 3D gospel fins overlap (kills picket-fence asphalt gaps).
-const WALL_STAMP_STEP := 0.25
-const WALL_FIT_PX := 104.0
-const WALL_SCALE_X := 1.48
-const WALL_SCALE_Y := 1.46
+## One gospel panel per ring cell. Step 1.0 — densify 0.25 made the green serrated comb.
+## Scale = pre-densify mac2 (96×1.20/1.28): full cream+green panel, light neighbor overlap.
+## Existing Art gospel PNGs only — no rerolls / no new wall sheets.
+const WALL_STAMP_STEP := 1.0
+const WALL_FIT_PX := 96.0
+const WALL_SCALE_X := 1.20
+const WALL_SCALE_Y := 1.28
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
@@ -574,18 +576,19 @@ func _place_enclosure() -> void:
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
 	## Gospel slices: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## Half-cell overlap so 3D fins seal — visible hull is the sprites, not WallFill.
+	## ONE panel per integer cell + corner assets once (no densify spam / green blobs).
 	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
 	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
 	var gx := float(x0) + WALL_STAMP_STEP
 	while gx < float(x1) - 0.01:
 		var north_id := "wall_se"
-		if absf(gx - 3.0) <= WALL_STAMP_STEP + 0.01 or absf(gx - float(KITCHEN_WINDOW.x)) <= WALL_STAMP_STEP + 0.01:
+		if absf(gx - 3.0) < 0.01 or absf(gx - float(KITCHEN_WINDOW.x)) < 0.01:
 			north_id = "window_se"
 		_place_wall(props, north_id, gx, float(y0), false, true)
 		var south_id := "wall_se"
 		var south_solid := true
 		if absf(gx - float(DOOR_X)) < 0.01:
+			## Gospel door panel (wall_door / door_se) — not a straight wall stamp.
 			south_id = "door_se"
 			south_solid = false
 		_place_wall(props, south_id, gx, float(y1), false, south_solid)
@@ -602,10 +605,8 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 func _place_kitchen_l(props: Node2D) -> void:
 	## Recessed L: north window_se (ring at gx=9) + SW half-wall stem so the
 	## cook can loop behind the hatch. Stem is perpendicular to the window wall.
-	var gy := float(KITCHEN_L.y)
-	while gy <= float(KITCHEN_L2.y) + 0.01:
-		_place_wall(props, "wall_sw", float(KITCHEN_L.x), gy, false, true)
-		gy += WALL_STAMP_STEP
+	_place_wall(props, "wall_sw", float(KITCHEN_L.x), float(KITCHEN_L.y), false, true)
+	_place_wall(props, "wall_sw", float(KITCHEN_L2.x), float(KITCHEN_L2.y), false, true)
 
 
 func _place_exterior_slices() -> void:
@@ -1296,8 +1297,8 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		## Gospel slices ~180–220px. Half-cell stamps + scale bump so fins overlap
-		## into one cream+green wall (not a picket-fence of asphalt gaps).
+		## Gospel slices ~180–220px. One panel ≈ one iso cell + slight overlap so
+		## cream upper stays visible (not densify-cropped to green wainscot only).
 		var tw := float(tex.get_width())
 		var s := WALL_FIT_PX / maxf(tw, 1.0)
 		sprite.scale = Vector2(s * WALL_SCALE_X, s * WALL_SCALE_Y)
