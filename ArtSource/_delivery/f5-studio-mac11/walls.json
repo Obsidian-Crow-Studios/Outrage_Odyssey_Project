@@ -1,0 +1,452 @@
+[
+	{
+		"gx": 0.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(64, 0)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 0.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-288, 176)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 1.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(96, 16)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 1.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-256, 192)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 2.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(128, 32)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 2.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-224, 208)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 3.0,
+		"gy": -1.0,
+		"id": "window_se",
+		"pos": "Vector2(160, 48)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 3.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-192, 224)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 4.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(192, 64)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 4.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-160, 240)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 5.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(224, 80)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 5.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-128, 256)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 6.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(256, 96)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 6.0,
+		"gy": 10.0,
+		"id": "door_se",
+		"pos": "Vector2(-96, 272)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 7.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(288, 112)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 7.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-64, 288)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(320, 128)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(-32, 304)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 9.0,
+		"gy": -1.0,
+		"id": "window_se",
+		"pos": "Vector2(352, 144)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 9.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(0, 320)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 10.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(384, 160)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 10.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(32, 336)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 11.0,
+		"gy": -1.0,
+		"id": "wall_se",
+		"pos": "Vector2(416, 176)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 11.0,
+		"gy": 10.0,
+		"id": "wall_se",
+		"pos": "Vector2(64, 352)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 0.0,
+		"id": "wall_sw",
+		"pos": "Vector2(0, 0)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 0.0,
+		"id": "wall_sw",
+		"pos": "Vector2(416, 208)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 1.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-32, 16)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 1.0,
+		"id": "wall_sw",
+		"pos": "Vector2(384, 224)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 2.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-64, 32)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 2.0,
+		"id": "wall_sw",
+		"pos": "Vector2(352, 240)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 3.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-96, 48)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 3.0,
+		"id": "wall_sw",
+		"pos": "Vector2(320, 256)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 4.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-128, 64)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 4.0,
+		"id": "wall_sw",
+		"pos": "Vector2(288, 272)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 5.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-160, 80)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 5.0,
+		"id": "wall_sw",
+		"pos": "Vector2(256, 288)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 6.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-192, 96)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 6.0,
+		"id": "wall_sw",
+		"pos": "Vector2(224, 304)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 7.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-224, 112)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 7.0,
+		"id": "wall_sw",
+		"pos": "Vector2(192, 320)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 8.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-256, 128)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 8.0,
+		"id": "wall_sw",
+		"pos": "Vector2(160, 336)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 9.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-288, 144)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 9.0,
+		"id": "wall_sw",
+		"pos": "Vector2(128, 352)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": -1.0,
+		"id": "wall_corner_in",
+		"pos": "Vector2(32, -16)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": -1.0,
+		"id": "wall_corner_in",
+		"pos": "Vector2(448, 192)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": -1.0,
+		"gy": 10.0,
+		"id": "wall_corner_out",
+		"pos": "Vector2(-320, 160)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 12.0,
+		"gy": 10.0,
+		"id": "wall_corner_out",
+		"pos": "Vector2(96, 368)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": 0.0,
+		"id": "wall_sw",
+		"pos": "Vector2(288, 144)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": 1.0,
+		"id": "wall_sw",
+		"pos": "Vector2(256, 160)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	}
+]
