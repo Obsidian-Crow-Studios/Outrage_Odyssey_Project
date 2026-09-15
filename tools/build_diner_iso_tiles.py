@@ -130,8 +130,8 @@ def paint_wall(kind: str) -> list[list[tuple[int, int, int, int]]]:
 
     def draw_face(axis: str, opening: str | None = None) -> None:
         # Chunky parallelogram: bottom along diamond edge, extruded inward + up.
-        thick = 10
-        inward = (-0.85, 0.45) if axis == "se" else (0.85, 0.45)
+        thick = 16  # soft-bounce: thicker joins for SE/SW abut
+        inward = (-0.75, 0.40) if axis == "se" else (0.75, 0.40)
         for t_i in range(33):
             t = t_i / 32.0
             bx, by = _edge_se(t) if axis == "se" else _edge_sw(t)
@@ -151,7 +151,8 @@ def paint_wall(kind: str) -> list[list[tuple[int, int, int, int]]]:
                         continue
                     x = int(round(fx))
                     y = int(round(base + fy - rise))
-                    edge = rise <= 1 or rise >= WALL_H - 1 or t_i <= 1 or t_i >= 31
+                    # Soft-bounce: no vertical black end-caps (seam cause); top/bottom rails only
+                    edge = rise <= 0 or rise >= WALL_H
                     if edge:
                         put(x, y, BLACK)
                         continue
