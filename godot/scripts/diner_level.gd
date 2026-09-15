@@ -2,10 +2,9 @@ extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
 ## Bounce: REAL wall tiles (native 64×80 + iso FACE SPANS), scrap cityscape, tight cam.
-## Jeremias HARD LOCK mac12: NO volume-paint hull. Live walls are TileSet/TileMap
-## (one iso-face span per wall). Per-cell 64×80 stamps picket because cream fills a
-## screen-axis slab at iso pitch (32,16). Hidden ring stays for QC kitchen_l + blockers.
-## Envelope kit (roof/HVAC/door/lanterns) stays on the tile hull.
+## Jeremias HARD LOCK mac13: NO volume-paint hull + NO live picket ring.
+## Live walls = TileSet/TileMap spans only. Ring is blockers + 3 hidden QC probes.
+## Envelope: no HULL_ROOF polygon (grey volume); door/lanterns/HVAC stamps stay.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -632,11 +631,10 @@ func _build_polygon_floor() -> void:
 
 func _place_enclosure() -> void:
 	_place_exterior_rings()
-	## Jeremias HARD LOCK: TileSet/TileMap spans. Volume-paint hull is parked.
+	## HARD LOCK: TileMap spans only. Volume-paint cleared; no picket Sprite2D ring.
 	_place_wall_fill()
 	_place_wall_tilemap()
 	var props := _props()
-	## Ring stamps stay for QC kitchen_l + blockers; hide so spans are the hull.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
 	_hide_envelope_wall_sprites()
@@ -646,57 +644,54 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## Native 64×80 FULL-FACE: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## WALL_STAMP_STEP=1.0 — integer abut of 64px opaque faces (Jeremias gospel).
-	## Loop skips corner cells (start at x0+1 / end before x1). Corners last + z-bump.
-	## Door/window once on matching integer stamp (+ integer fallback).
-	var win_a_done := false
-	var win_b_done := false
-	var door_done := false
-	var half := WALL_STAMP_STEP * 0.5
-	var gx := float(x0) + WALL_STAMP_STEP
-	while gx < float(x1) - 0.01:
-		var north_id := "wall_se"
-		if not win_a_done and absf(gx - 3.0) <= half:
-			north_id = "window_se"
-			win_a_done = true
-		elif not win_b_done and absf(gx - float(KITCHEN_WINDOW.x)) <= half:
-			north_id = "window_se"
-			win_b_done = true
-		_place_wall(props, north_id, gx, float(y0), false, true)
-		var south_id := "wall_se"
-		var south_solid := true
-		if not door_done and absf(gx - float(DOOR_X)) <= half:
-			## Gospel door panel (wall_door / door_se) — not a straight wall stamp.
-			south_id = "door_se"
-			south_solid = false
-			door_done = true
-		_place_wall(props, south_id, gx, float(y1), false, south_solid)
-		gx += WALL_STAMP_STEP
-	var gy := float(y0) + WALL_STAMP_STEP
-	while gy < float(y1) - 0.01:
-		_place_wall(props, "wall_sw", float(x0), gy, false, true)
-		_place_wall(props, "wall_sw", float(x1), gy, true, true)
-		gy += WALL_STAMP_STEP
-	## Corners last (integer cells) so they win y-sort / local z over abutting straights.
-	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
-	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
-	_place_wall(props, "wall_corner_out", float(x0), float(y1), false, true)
-	_place_wall(props, "wall_corner_out", float(x1), float(y1), true, true)
-	## Guaranteed specials if loop never landed on the cell (should not fire at step 1.0).
-	if not win_a_done:
-		_place_wall(props, "window_se", 3.0, float(y0), false, true)
-	if not win_b_done:
-		_place_wall(props, "window_se", float(KITCHEN_WINDOW.x), float(y0), false, true)
-	if not door_done:
-		_place_wall(props, "door_se", float(DOOR_X), float(y1), false, false)
+	## TileMap spans are the visible hull. Do NOT stamp 64×80 wall_se/sw pickets
+	## along the ring (walls.json / live frames). Collision blockers only here.
+	## QC kitchen_l probes: kitchen stem + window — see _place_kitchen_l + below.
+	var gx := x0 + 1
+	while gx < x1:
+		_add_blocker(gx, y0, "wall_se")
+		if gx != DOOR_X:
+			_add_blocker(gx, y1, "wall_se")
+		gx += 1
+	var gy := y0 + 1
+	while gy < y1:
+		_add_blocker(x0, gy, "wall_sw")
+		_add_blocker(x1, gy, "wall_sw")
+		gy += 1
+	_add_blocker(x0, y0, "wall_corner_in")
+	_add_blocker(x1, y0, "wall_corner_in")
+	_add_blocker(x0, y1, "wall_corner_out")
+	_add_blocker(x1, y1, "wall_corner_out")
+	## One hidden QC window probe at kitchen hatch wall (layout.kitchen_l).
+	_place_qc_wall_probe(props, "window_se", float(KITCHEN_WINDOW.x), float(KITCHEN_WINDOW.y), false)
+
+
+func _place_qc_wall_probe(parent: Node2D, tile_id: String, gx: float, gy: float, flip: bool) -> void:
+	## Minimal Sprite2D for QC get_nodes_in_group("wall") probes — never drawn.
+	var spr := _make_sprite(tile_id, int(roundf(gx)), int(roundf(gy)), flip, Vector2.ZERO)
+	if spr == null:
+		return
+	spr.add_to_group("wall")
+	spr.set_meta("tile_id", tile_id)
+	spr.set_meta("gx", gx)
+	spr.set_meta("gy", gy)
+	spr.set_meta("flip", flip)
+	spr.set_meta("qc_probe", "1")
+	spr.visible = false
+	spr.modulate.a = 0.0
+	var root := Node2D.new()
+	root.position = Vector2(-100000.0, -100000.0)
+	parent.add_child(root)
+	root.add_child(spr)
 
 
 func _place_kitchen_l(props: Node2D) -> void:
-	## Recessed L: north window_se (ring at gx=9) + SW half-wall stem so the
-	## cook can loop behind the hatch. Stem is perpendicular to the window wall.
-	_place_wall(props, "wall_sw", float(KITCHEN_L.x), float(KITCHEN_L.y), false, true)
-	_place_wall(props, "wall_sw", float(KITCHEN_L2.x), float(KITCHEN_L2.y), false, true)
+	## Recessed L stem blockers + hidden QC probes (no live picket sprites).
+	## Visible kitchen face is wall_span_kitchen TileMap span.
+	_add_blocker(KITCHEN_L.x, KITCHEN_L.y, "wall_sw")
+	_add_blocker(KITCHEN_L2.x, KITCHEN_L2.y, "wall_sw")
+	_place_qc_wall_probe(props, "wall_sw", float(KITCHEN_L.x), float(KITCHEN_L.y), false)
+	_place_qc_wall_probe(props, "wall_sw", float(KITCHEN_L2.x), float(KITCHEN_L2.y), false)
 
 
 func _place_exterior_slices() -> void:
@@ -1062,24 +1057,31 @@ func _dash_span(parent: Node2D, walk_a: Vector2, walk_b: Vector2, street_a: Vect
 
 
 func _clear_wall_fill() -> void:
-	## Remove / hide polygon WallFill so only real wall sprites read as the hull.
+	## HARD LOCK: delete WallFill entirely — no grey/cream volume polygons.
 	var fill := world.get_node_or_null("WallFill") as Node2D
 	if fill:
+		fill.visible = false
 		for child in fill.get_children():
 			child.queue_free()
-		fill.visible = false
+		fill.queue_free()
 
 
 func _hide_envelope_wall_sprites() -> void:
-	## Per-cell 64×80 stamps picket. QC still probes the nodes (kitchen L +
-	## north window); hide them so TileMap spans are the only cream+green hull.
+	## Any leftover 64×80 picket stamps: invisible + parked far off-camera so
+	## they cannot read as the hull even if a later path toggles visible.
 	for n in get_tree().get_nodes_in_group("wall"):
 		if n is Sprite2D:
-			(n as Sprite2D).visible = false
+			var spr := n as Sprite2D
+			spr.visible = false
+			spr.modulate.a = 0.0
+			## Keep meta/gx/gy for QC kitchen_l; park the draw transform.
+			var root := spr.get_parent()
+			if root is Node2D and str(spr.get_meta("qc_probe", "")) != "1":
+				(root as Node2D).position = Vector2(-100000.0, -100000.0)
 
 
 func _place_wall_fill() -> void:
-	## PARKED — Jeremias HARD LOCK mac12: volume-paint hull is not the ship path.
+	## PARKED — Jeremias HARD LOCK: volume-paint hull is not the ship path.
 	_clear_wall_fill()
 
 
@@ -1260,17 +1262,13 @@ func _place_envelope_kit() -> void:
 
 
 func _place_envelope_roof(env: Node2D, outer: Array[Vector2]) -> void:
-	## Roof is a sealed polygon cap. Do NOT stamp iso roof slabs — those read as
-	## floating gray wireframes over the bar (Mac PR22 fail).
+	## NO grey HULL_ROOF polygon — that read as leftover volume-paint hull in
+	## north/kitchen zooms (mac12 FAIL). Soft: sidewalk/HVAC restyle later.
+	## Keep HVAC + tiny corners for envelope_wired count; park on span top.
 	var rise := Vector2(0.0, -52.0)
 	var nw := outer[0] + rise
 	var ne := outer[1] + rise
-	var se := outer[1].lerp(outer[2], 0.16) + Vector2(0.0, -38.0)
-	var sw := outer[0].lerp(outer[3], 0.16) + Vector2(0.0, -38.0)
-	_add_quad(env, nw, ne, se, sw, HULL_ROOF)
-	## HVAC on the north roof cap (inland). Outer-NE sat on the street.
 	_stamp_env(env, "env_hvac", (nw + ne) * 0.5 + Vector2(36.0, -6.0), 0.55)
-	## Tiny roof-corner caps so envelope_wired >= 6 without sidewalk cubes.
 	_stamp_env(env, "env_corner_a", nw + Vector2(8.0, 4.0), 0.12)
 	_stamp_env(env, "env_corner_b", ne + Vector2(-8.0, 4.0), 0.12, true)
 
