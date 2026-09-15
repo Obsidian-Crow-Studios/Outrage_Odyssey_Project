@@ -91,6 +91,16 @@ func run(host: LevelBase) -> void:
 	report["shots"].append("01d_jada_opaque")
 	await _shot_jada_opaque("jada_opaque")
 	report["shots"].append("jada_opaque")
+	await _shot("OO_CAPTURE_wall_hull_venue")
+	report["shots"].append("OO_CAPTURE_wall_hull_venue")
+	await _shot_zoom("OO_CAPTURE_wall_hull_north", Vector2i(11, 0), 2.9)
+	report["shots"].append("OO_CAPTURE_wall_hull_north")
+	await _shot_zoom("OO_CAPTURE_wall_hull_east", Vector2i(11, 3), 2.5)
+	report["shots"].append("OO_CAPTURE_wall_hull_east")
+	await _shot_zoom("OO_CAPTURE_wall_hull_south", Vector2i(5, 10), 2.35)
+	report["shots"].append("OO_CAPTURE_wall_hull_south")
+	await _shot_zoom("OO_CAPTURE_wall_hull_kitchen", Vector2i(9, 0), 2.7)
+	report["shots"].append("OO_CAPTURE_wall_hull_kitchen")
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
