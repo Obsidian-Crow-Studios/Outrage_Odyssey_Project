@@ -93,7 +93,7 @@ func run(host: LevelBase) -> void:
 	report["shots"].append("jada_opaque")
 	await _shot("OO_CAPTURE_wall_hull_venue")
 	report["shots"].append("OO_CAPTURE_wall_hull_venue")
-	await _shot_zoom("OO_CAPTURE_wall_hull_north", Vector2i(11, 0), 2.9)
+	await _shot_zoom("OO_CAPTURE_wall_hull_north", Vector2i(2, 0), 3.15)
 	report["shots"].append("OO_CAPTURE_wall_hull_north")
 	await _shot_zoom("OO_CAPTURE_wall_hull_east", Vector2i(11, 3), 2.5)
 	report["shots"].append("OO_CAPTURE_wall_hull_east")

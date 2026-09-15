@@ -567,8 +567,8 @@ func _hull_paint_color(band: String) -> Color:
 	## Average Art cream / green from full-face tiles. Do NOT copy iso-row strips:
 	## those rows contain the diamond stair-step (mac10 jagged band + UV seams).
 	var key := "hull_paint_%s" % band
-	if _tex_cache.has(key) and _tex_cache[key] is Color:
-		return _tex_cache[key]
+	if _tex_cache.has(key) and typeof(_tex_cache[key]) == TYPE_COLOR:
+		return _tex_cache[key] as Color
 	var acc := Color(0, 0, 0, 0)
 	var n := 0
 	for tile_id in ["wall_se", "wall_sw"]:
