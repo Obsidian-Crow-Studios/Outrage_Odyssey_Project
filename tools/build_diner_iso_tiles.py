@@ -217,6 +217,94 @@ def paint_wall(kind: str) -> list[list[tuple[int, int, int, int]]]:
     return img
 
 
+def paint_wall_span(
+    axis: str,
+    n_cells: int,
+    wall_h: int = WALL_H,
+    door_cell: int | None = None,
+) -> list[list[tuple[int, int, int, int]]]:
+    """One iso face along n diamond edges — continuous cream top, no per-cell picket.
+
+    SE along +gx: first-module diamond matches `wall_se` (N tip at x=32).
+    SW along +gy: first-module diamond is on the right so the span grows left.
+    """
+    n_cells = max(1, n_cells)
+    steps = n_cells * 32
+    thick = 16
+    inward = (-0.75, 0.40) if axis == "se" else (0.75, 0.40)
+    if axis == "se":
+        origin_x = 0
+        w = 32 + n_cells * 32 + 24
+    else:
+        origin_x = n_cells * 32
+        w = origin_x + 64 + 24
+    h = wall_h + n_cells * 16 + TILE_H + 8
+    img = new_canvas(w, h)
+    base = wall_h
+
+    def put(x: int, y: int, c: tuple[int, int, int, int]) -> None:
+        if 0 <= x < w and 0 <= y < h:
+            img[y][x] = c
+
+    for t_i in range(steps + 1):
+        s = t_i / 32.0
+        cell = min(int(s), n_cells - 1)
+        t_local = s - cell
+        if axis == "se":
+            bx = origin_x + 32 + s * 32
+            by = s * 16
+        else:
+            bx = origin_x + 32 - s * 32
+            by = s * 16
+        panel = int(s * 5)
+        for k in range(thick):
+            fx = bx + inward[0] * k
+            fy = by + inward[1] * k
+            for rise in range(wall_h + 1):
+                v = rise / float(max(wall_h, 1))
+                skip = False
+                if door_cell is not None and cell == door_cell and 0.22 < t_local < 0.78 and v < 0.82:
+                    skip = True
+                if skip:
+                    continue
+                x = int(round(fx))
+                y = int(round(base + fy - rise))
+                edge = rise <= 0 or rise >= wall_h
+                if edge:
+                    put(x, y, BLACK)
+                    continue
+                if v < 0.42:
+                    c = GREEN_DK if (panel & 1) else GREEN
+                    if rise % 6 == 0:
+                        c = GREEN_LT
+                    put(x, y, c)
+                elif v < 0.48:
+                    put(x, y, BLACK)
+                else:
+                    put(x, y, CREAM_DK if ((panel + rise) & 1) else CREAM)
+        if door_cell is not None and cell == door_cell:
+            for rise in range(int(wall_h * 0.78)):
+                for u_edge in (0.22, 0.78):
+                    ss = cell + u_edge
+                    if axis == "se":
+                        dx = origin_x + 32 + ss * 32
+                        dy = ss * 16
+                    else:
+                        dx = origin_x + 32 - ss * 32
+                        dy = ss * 16
+                    put(int(round(dx)), int(round(base + dy - rise)), BLACK)
+            for t_i2 in range(int(0.22 * 32), int(0.78 * 32) + 1):
+                ss = cell + t_i2 / 32.0
+                if axis == "se":
+                    dx = origin_x + 32 + ss * 32
+                    dy = ss * 16
+                else:
+                    dx = origin_x + 32 - ss * 32
+                    dy = ss * 16
+                put(int(round(dx)), int(round(base + dy - wall_h * 0.78)), BLACK)
+    return img
+
+
 def blit(
     dest: list[list[tuple[int, int, int, int]]],
     src: list[list[tuple[int, int, int, int]]],

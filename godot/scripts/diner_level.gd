@@ -1,12 +1,11 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: REAL wall sprites (native 64×80), scrap cityscape, tight cam, continuous bar.
-## Walls: cream+green FULL-FACE 64×80 are the hull PAINT SAMPLE only. Do NOT stamp
-## them on diamond cells and do NOT UV-band their iso rows onto faces (mac10:
-## stair-step hatch + vertical seams + white corner gap). Live hull is one sealed
-## volume with shared corner verts and a single wainscot height on N/E/W.
-## Envelope kit (roof/HVAC/door/lanterns) stays on the continuous hull.
+## Bounce: REAL wall tiles (native 64×80 + iso FACE SPANS), scrap cityscape, tight cam.
+## Jeremias HARD LOCK mac12: NO volume-paint hull. Live walls are TileSet/TileMap
+## (one iso-face span per wall). Per-cell 64×80 stamps picket because cream fills a
+## screen-axis slab at iso pitch (32,16). Hidden ring stays for QC kitchen_l + blockers.
+## Envelope kit (roof/HVAC/door/lanterns) stays on the tile hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -36,12 +35,17 @@ const SIDEWALK_PAD := 2
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
 ## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
-## VISIBLE hull = solid cream+green volume (paint sampled from wall_se / wall_sw).
+## VISIBLE hull = TileMapLayer wall SPANS (iso parallelogram along the ring).
 ## Hidden ring stamps stay at step 1.0 for QC kitchen_l + collision only.
+## Volume-paint `_place_wall_fill` is parked (Jeremias HARD LOCK).
 ## Keep near-black face seal + fix_alpha_border=false. No densify / WALL_FIT.
-## CRITICAL: load raw PNG if imported opaque width <60 (legacy fix_alpha_border eat).
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
+## Span tiles (tools/build_diner_wall_spans.py) — rise matches paint_wall().
+const WALL_SPAN_TALL := 48
+const WALL_SPAN_SOUTH := 20
+const WALL_SPAN_NORTH_N := 14
+const WALL_SPAN_SIDE_N := 12
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
@@ -628,11 +632,11 @@ func _build_polygon_floor() -> void:
 
 func _place_enclosure() -> void:
 	_place_exterior_rings()
-	## Live hull is one cream+green volume (lock / STREET+HULL). Per-cell
-	## wall_se/wall_sw stamps along the diamond ring are the picket/sawtooth.
+	## Jeremias HARD LOCK: TileSet/TileMap spans. Volume-paint hull is parked.
 	_place_wall_fill()
+	_place_wall_tilemap()
 	var props := _props()
-	## Ring stamps stay for QC kitchen_l + blockers; hide so the hull silhouette wins.
+	## Ring stamps stay for QC kitchen_l + blockers; hide so spans are the hull.
 	_place_wall_ring(props, -1, FLOOR_W, -1, FLOOR_H)
 	_place_kitchen_l(props)
 	_hide_envelope_wall_sprites()
@@ -1067,44 +1071,82 @@ func _clear_wall_fill() -> void:
 
 
 func _hide_envelope_wall_sprites() -> void:
-	## Every 3D wall/window tile reads as a zigzag partition. QC still probes
-	## the nodes (kitchen L + north window); hide them so the hull polygons
-	## are the only cream+green envelope.
+	## Per-cell 64×80 stamps picket. QC still probes the nodes (kitchen L +
+	## north window); hide them so TileMap spans are the only cream+green hull.
 	for n in get_tree().get_nodes_in_group("wall"):
 		if n is Sprite2D:
 			(n as Sprite2D).visible = false
 
 
 func _place_wall_fill() -> void:
-	## ONE sealed cream+green volume. Shared room-ring verts + one wainscot
-	## height on N/E/W so the north corner miter has no white gap and the green
-	## band does not stair-step. Solid paint (no per-face UV) so no vertical seams.
-	var fill := world.get_node_or_null("WallFill") as Node2D
-	if fill == null:
-		fill = Node2D.new()
-		fill.name = "WallFill"
-		fill.z_index = -1
-		fill.y_sort_enabled = false
-		world.add_child(fill)
-	fill.visible = true
-	for child in fill.get_children():
+	## PARKED — Jeremias HARD LOCK mac12: volume-paint hull is not the ship path.
+	_clear_wall_fill()
+
+
+func _place_wall_tilemap() -> void:
+	## One iso-face SPAN per wall, as TileSet atlas textures on TileMapLayers.
+	## A span is larger than one 64×32 cell, so each face is its own layer with
+	## a single atlas tile placed at the ring start (not per-cell 64×80 stamps).
+	var root := world.get_node_or_null("Walls") as Node2D
+	if root == null:
+		root = Node2D.new()
+		root.name = "Walls"
+		root.y_sort_enabled = false
+		world.add_child(root)
+	## Under envelope (door/lanterns/roof at -4), above floor (-10).
+	root.z_index = -5
+	root.y_sort_enabled = false
+	for child in root.get_children():
 		child.queue_free()
-	var cream := _hull_paint_color("cream")
-	var green := _hull_paint_color("green")
-	var inner := _ring_corners(-1, FLOOR_W, -1, FLOOR_H)
-	var outer := _inflate_corners(inner, HULL_THICK)
-	var room := _inflate_corners(inner, HULL_ROOM_INSET)
-	## nw=0 ne=1 se=2 sw=3. South inner stays short (cutaway). N/E/W are one hull.
-	_add_sealed_face(fill, room[0], room[1], outer[0], outer[1], HULL_OUTER_H, HULL_WAINSCOT, HULL_INNER_H, false, cream, green)
-	_add_sealed_face(fill, room[1], room[2], outer[1], outer[2], HULL_OUTER_H, HULL_WAINSCOT, HULL_INNER_H, false, cream, green)
-	_add_sealed_face(fill, room[2], room[3], outer[2], outer[3], HULL_SOUTH_OUTER_H, HULL_SOUTH_WAINSCOT, HULL_SOUTH_INNER_H, true, cream, green)
-	_add_sealed_face(fill, room[3], room[0], outer[3], outer[0], HULL_OUTER_H, HULL_WAINSCOT, HULL_INNER_H, false, cream, green)
-	_add_corner_pillar(fill, room[0], outer[0], HULL_INNER_H, HULL_WAINSCOT, cream, green)
-	_add_corner_pillar(fill, room[1], outer[1], HULL_INNER_H, HULL_WAINSCOT, cream, green)
-	_add_corner_pillar(fill, room[2], outer[2], HULL_INNER_H, HULL_WAINSCOT, cream, green)
-	_add_corner_pillar(fill, room[3], outer[3], HULL_INNER_H, HULL_WAINSCOT, cream, green)
-	_add_hull_door(fill, outer[3], outer[2])
-	_add_kitchen_back_wall(fill, cream, green)
+	var north := _tex("wall_span_north")
+	var south := _tex("wall_span_south")
+	var west := _tex("wall_span_west")
+	var east := _tex("wall_span_east")
+	var kitchen := _tex("wall_span_kitchen")
+	## SE spans grow +gx (down-right). SW spans grow +gy (down-left); first
+	## module is the RIGHT of the PNG. Do not flip_h the east span — that
+	## mirrors the along-wall axis and sends the strip off the ring.
+	_add_span_layer(root, "North", north, Vector2i(-1, -1), Vector2(32.0, float(WALL_SPAN_TALL + 16)), false)
+	_add_span_layer(root, "South", south, Vector2i(-1, FLOOR_H), Vector2(32.0, float(WALL_SPAN_SOUTH + 16)), false)
+	_add_span_layer(root, "West", west, Vector2i(-1, -1), Vector2(float(WALL_SPAN_SIDE_N * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
+	_add_span_layer(root, "East", east, Vector2i(FLOOR_W, -1), Vector2(float(WALL_SPAN_SIDE_N * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
+	_add_span_layer(root, "Kitchen", kitchen, Vector2i(KITCHEN_L.x, KITCHEN_L.y), Vector2(float(2 * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
+
+
+func _add_span_layer(root: Node2D, layer_name: String, tex: Texture2D, cell: Vector2i, anchor: Vector2, flip: bool) -> void:
+	if tex == null:
+		return
+	var layer := TileMapLayer.new()
+	layer.name = layer_name
+	layer.z_index = 0
+	layer.y_sort_enabled = false
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var tileset := TileSet.new()
+	tileset.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
+	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
+	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
+	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
+	var src := TileSetAtlasSource.new()
+	src.texture = tex
+	src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
+	src.create_tile(Vector2i(0, 0))
+	tileset.add_source(src, 0)
+	layer.tile_set = tileset
+	root.add_child(layer)
+	## Span is many iso cells wide; TileMap cell origin fights a 500px atlas tile.
+	## Draw the TileSet atlas texture with pixel `anchor` on the start-cell center.
+	var spr := Sprite2D.new()
+	spr.name = "Span"
+	spr.texture = tex
+	spr.centered = false
+	spr.flip_h = flip
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var world_pt := _cell_world(float(cell.x), float(cell.y))
+	if flip:
+		spr.position = Vector2(world_pt.x - (float(tex.get_width()) - anchor.x), world_pt.y - anchor.y)
+	else:
+		spr.position = world_pt - anchor
+	layer.add_child(spr)
 
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
