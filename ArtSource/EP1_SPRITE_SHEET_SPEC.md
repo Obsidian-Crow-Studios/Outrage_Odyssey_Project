@@ -32,28 +32,13 @@
 
 ---
 
-## 3. Walls (PRIORITY — wrong aspect today)
+## 3. Walls (DELIVERED — native 64×80)
 
 ### Measured floor gospel
 `godot/assets/tiles/diner/floor_*.png` → **64×32** ✓
 
-### Current wall slices (DIRTY + WRONG SIZE)
-Gospel bounce replacements under `godot/assets/tiles/diner/`:
-
-| File | Current px | Issue |
-|------|------------|-------|
-| `wall_se.png` | 194×273 | Not 64×80; dark RGB in transparent; black edge caps |
-| `wall_sw.png` | 172×266 | same |
-| `wall_window(_se).png` | 182×275 | same |
-| `wall_door(_se).png` | 178×265 | same |
-| `wall_corner(_in/inner).png` | 220×234 | same |
-| `wall_corner_out(er).png` | 131×215 | same + opaque black edge |
-
-Engine currently **scales** these (`WALL_FIT_PX=96`, `WALL_SCALE_X/Y`) — resize alone **cannot** restore correct iso side angles or diamond feet. **Must re-cut.**
-
-### Required deliverables (walls)
-
-Re-slice from cream+green gospel sheet (`ArtSource/tilesets/diner-iso-walls-floors.png` or a clean redraw of the **same** look) into:
+### Clean wall modules (VERIFIED 2026-09-15)
+Under `godot/assets/tiles/diner/` — painted via `tools/build_diner_iso_tiles.py` `paint_wall()` (see `EP1_CLEAN_RECUT_NOTE.md`). **Not** stretched from old 194×273 gospel.
 
 | Name | Cell | Facing | Notes |
 |------|------|--------|-------|
@@ -64,12 +49,10 @@ Re-slice from cream+green gospel sheet (`ArtSource/tilesets/diner-iso-walls-floo
 | `wall_door_se.png` | **64×80** | SE door | Alias: `wall_door.png`, `door_se.png` |
 | `wall_window_se.png` | **64×80** | SE window | Alias: `wall_window.png`, `window_se.png` |
 
-**Master sheet layout (preferred):** row of 6 cells, each **64×80**, **8px** gutter (matches `tools/build_diner_iso_tiles.py`).  
-**SW twins:** Art may ship SE-only; engine can `flip_h` — but if SW is painted, keep identical 64×80 canvas.
+**Engine stamp:** `WALL_STAMP_STEP=1.0`, scale≈`1.0` (`TILE_W / tex_width`). Do **not** revive `WALL_FIT_PX` stretch.
 
-**Drop path:** `godot/assets/tiles/diner/` (replace current oversized gospel slices).
+**Master strip:** `ArtSource/tilesets/diner-iso-walls-64x80-strip.png` — 6×(64×80) + 8px gutters.
 
----
 
 ## 4. Characters / NPCs
 

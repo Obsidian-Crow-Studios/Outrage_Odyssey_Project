@@ -1,8 +1,8 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: REAL wall sprites (gospel slices), scrap cityscape, tight cam, continuous bar.
-## Walls: ONE cream+green panel per grid cell (~10–12% neighbor overlap). Densify spam BAD.
+## Bounce: REAL wall sprites (native 64×80), scrap cityscape, tight cam, continuous bar.
+## Walls: ONE cream+green panel per grid cell at scale≈1.0. Densify / WALL_FIT_PX stretch BAD.
 ## Envelope kit (roof/HVAC/door/lanterns) stays; WallFill polygons are NOT the hull.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -32,13 +32,11 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## One gospel panel per ring cell. Step 1.0 — densify 0.25 made the green serrated comb.
-## Scale = pre-densify mac2 (96×1.20/1.28): full cream+green panel, light neighbor overlap.
-## Existing Art gospel PNGs only — no rerolls / no new wall sheets.
+## One native 64×80 panel per ring cell (matches IsoHelper TILE_W/H floor diamond).
+## Step 1.0 — densify 0.25 made the green serrated comb. Scale≈1.0 — no WALL_FIT_PX stretch.
+## Clean recuts in assets/tiles/diner/wall_*.png (64×80); light abut/overlap OK.
 const WALL_STAMP_STEP := 1.0
-const WALL_FIT_PX := 96.0
-const WALL_SCALE_X := 1.20
-const WALL_SCALE_Y := 1.28
+const WALL_NATIVE_SCALE := 1.0
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
@@ -575,8 +573,8 @@ func _place_enclosure() -> void:
 
 
 func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void:
-	## Gospel slices: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
-	## ONE panel per integer cell + corner assets once (no densify spam / green blobs).
+	## Native 64×80: wall_se on NE edge (+gx); wall_sw on NW edge (+gy).
+	## ONE panel per integer cell + corner_in/out once; door_se / window_se on faces.
 	_place_wall(props, "wall_corner_in", float(x0), float(y0), false, true)
 	_place_wall(props, "wall_corner_in", float(x1), float(y0), true, true)
 	var gx := float(x0) + WALL_STAMP_STEP
@@ -1297,11 +1295,11 @@ func _make_sprite(tile_id: String, gx: int, gy: int, flip: bool, extra: Vector2)
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
 	if WALL_IDS.has(tile_id):
-		## Gospel slices ~180–220px. One panel ≈ one iso cell + slight overlap so
-		## cream upper stays visible (not densify-cropped to green wainscot only).
+		## Native 64×80 modules: diamond feet already match TILE_W. Identity scale
+		## (tiny width-fit only if a slice drifts). No WALL_FIT_PX stretch of old HD.
 		var tw := float(tex.get_width())
-		var s := WALL_FIT_PX / maxf(tw, 1.0)
-		sprite.scale = Vector2(s * WALL_SCALE_X, s * WALL_SCALE_Y)
+		var s := (float(IsoHelper.TILE_W) / maxf(tw, 1.0)) * WALL_NATIVE_SCALE
+		sprite.scale = Vector2(s, s)
 	else:
 		var cap := _broken_max_width(tile_id)
 		if cap > 0.0 and float(tex.get_width()) > cap:
