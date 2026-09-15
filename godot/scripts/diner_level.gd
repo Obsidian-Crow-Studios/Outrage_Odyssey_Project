@@ -1,8 +1,8 @@
 extends LevelBase
 
-## Episode 1 diner — F5 bounce #8 (not a rebuild).
-## Fail list: continuous bar+register, exactly 2 booths, full city backdrop
-## (no 148px crush / charcoal void), envelope kit (roof/HVAC/door/lanterns).
+## Episode 1 diner — studio plate-match (layout lock wins).
+## Fail list: street under building, solid hull, continuous bar, no world labels,
+## dollhouse camera. Envelope kit (roof/HVAC/door/lanterns) stays on the volume.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -28,8 +28,9 @@ const BARTENDER_B := Vector2i(3, 0)
 const BARTENDER_BEHIND := Vector2(0.0, -10.0)
 ## Sidewalk belt outside the sealed hull. Grey pavers (lock), not cream-on-cream.
 const SIDEWALK_PAD := 2
-## Thin street ring so bar/kitchen zooms see city+trees, not an asphalt flood.
-const STREET_PAD := 1
+## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
+## STREET_PAD 1 made the diner float over city/trees.
+const STREET_PAD := 3
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
 const STREET_COLOR := Color(0.17, 0.18, 0.20, 1.0)
 const CURB_COLOR := Color(0.55, 0.53, 0.50, 1.0)
@@ -43,8 +44,8 @@ const HULL_CREAM := Color(0.96, 0.90, 0.78, 1.0)
 const HULL_GREEN := Color(0.22, 0.46, 0.31, 1.0)
 const HULL_ROOF := Color(0.18, 0.20, 0.22, 1.0)
 const HULL_INK := Color(0.12, 0.16, 0.14, 1.0)
-## Thin wall top so close cams do not read a beige apron over the floor.
-const HULL_THICK := 16.0
+## Sealed cream+green volume thickness (plate: opaque hull, not freestanding panels).
+const HULL_THICK := 32.0
 ## Y-sort at the south diamond tip so people draw over furniture they stand in front of.
 const SORT_FOOT := IsoHelper.TILE_H * 0.5
 const SMASH_RANGE := 72.0
@@ -218,11 +219,11 @@ func _frame_venue_camera() -> void:
 	var cam := _game_camera()
 	if cam == null:
 		return
-	## Frame the sidewalk pad. City plate is screen-space behind the hull, so
-	## we do not pull back onto a huge asphalt diamond (that buried the skyline).
+	## Dollhouse frame: sidewalk ring + street pad in view (layout lock). City/trees
+	## stay on the screen-space plate BEYOND the street — never a floating island.
 	var street := _ring_corners(
-		-1 - SIDEWALK_PAD, FLOOR_W + SIDEWALK_PAD,
-		-1 - SIDEWALK_PAD, FLOOR_H + SIDEWALK_PAD
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
+		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
 	)
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
@@ -232,13 +233,13 @@ func _frame_venue_camera() -> void:
 		min_p.y = minf(min_p.y, g.y)
 		max_p.x = maxf(max_p.x, g.x)
 		max_p.y = maxf(max_p.y, g.y)
-	min_p += Vector2(-28, -120)
-	max_p += Vector2(28, 36)
+	min_p += Vector2(-18, -96)
+	max_p += Vector2(18, 24)
 	var vp := get_viewport_rect().size
 	if vp.x < 8.0 or vp.y < 8.0:
 		vp = Vector2(1280, 720)
 	var size := max_p - min_p
-	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 0.92, 0.72, 1.85)
+	var zoom := clampf(minf(vp.x / maxf(size.x, 1.0), vp.y / maxf(size.y, 1.0)) * 0.96, 0.68, 1.85)
 	cam.zoom = Vector2(zoom, zoom)
 	cam.enabled = true
 	cam.position_smoothing_enabled = false
@@ -888,14 +889,15 @@ func _inflate_corners(corners: Array[Vector2], dist: float) -> Array[Vector2]:
 
 
 func _add_street_apron(parent: Node2D, walk: Array[Vector2]) -> void:
-	## Darker street RING around the light sidewalk. Do not flood the viewport
-	## with asphalt — that buried the city plate into charcoal / a thin banner.
+	## Solid dark street under the sidewalk+building assembly, then a darker lip.
+	## Plate: grounded on asphalt — not a thin banner and not floating over trees.
 	var street := _ring_corners(
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_W + SIDEWALK_PAD + STREET_PAD,
 		-1 - SIDEWALK_PAD - STREET_PAD, FLOOR_H + SIDEWALK_PAD + STREET_PAD
 	)
+	_add_quad(parent, street[0], street[1], street[2], street[3], STREET_COLOR)
 	_add_ring_band(parent, walk, street, STREET_COLOR)
-	var outer := _inflate_corners(street, 8.0)
+	var outer := _inflate_corners(street, 10.0)
 	_add_ring_band(parent, street, outer, STREET_COLOR.darkened(0.12))
 
 
@@ -1143,16 +1145,19 @@ func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, fli
 
 func _place_stage() -> void:
 	var props := _props()
-	## ONE continuous service counter: bar-left through register on the SAME run.
-	## Fill every cell 1..7 so the register is not a disconnected island.
-	_place_prop(props, "counter_l_se", 1, 1, false, true)
+	## ONE continuous straight bar (plate / BAR ALIGNMENT callout): cells 1..7 on gy=1.
+	## No counter_l_se L-piece — that read as a broken L / island gap.
+	_place_prop(props, "counter_se", 1, 1, false, true)
 	_place_prop(props, "counter_se", 2, 1, false, true)
 	_place_prop(props, "counter_se", 3, 1, false, true)
 	_place_prop(props, "counter_se", 4, 1, false, true)
+	_place_prop(props, "counter_se", REGISTER_X, REGISTER_Y, false, true)
 	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
 	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
 	_place_prop(props, "counter_se", 6, 1, false, true)
 	_place_prop(props, "counter_se", 7, 1, false, true)
+	_place_bar_slab()
+	_scale_bar_counters(props)
 	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
 	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
 	_place_prop(props, "counter_se", 10, 1, true, true)
@@ -1434,7 +1439,7 @@ func _spawn_cast() -> void:
 		26.0,
 		_patrol_world([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)])
 	)
-	bartender.label.text = "Bartender"
+	_hide_npc_world_label(bartender)
 	bartender.force_opaque()
 	## Register attendant: same waiter sheet, short walk behind the register only.
 	var cashier := _add_npc(GameNPC.Kind.WAITER, _cell_world(REGISTER_X, 0) + behind)
@@ -1450,13 +1455,14 @@ func _spawn_cast() -> void:
 		24.0,
 		_patrol_world([Vector2i(REGISTER_X, REGISTER_Y), Vector2i(4, 1), Vector2i(REGISTER_X, 2)])
 	)
-	cashier.label.text = "Register"
+	_hide_npc_world_label(cashier)
 	cashier.force_opaque()
 	## Manager stays idle in front of the bar. No floor roam.
 	var manager := _add_npc(GameNPC.Kind.MANAGER, _cell_world(4, 2))
 	manager.max_interactions = 3
 	manager.facing = "se"
 	manager.set_station()
+	_hide_npc_world_label(manager)
 	manager.force_opaque()
 	## Kitchen worker inside the register-right L (waiter sheet, not a floor waiter).
 	var cook := _add_npc(GameNPC.Kind.PATRON, _cell_world(KITCHEN_WORKER.x, KITCHEN_WORKER.y))
@@ -1469,7 +1475,7 @@ func _spawn_cast() -> void:
 		18.0,
 		_patrol_world([HATCH, Vector2i(10, 1)])
 	)
-	cook.label.text = "Kitchen"
+	_hide_npc_world_label(cook)
 	cook.force_opaque()
 
 	_spawn_table_loot(1, 4, 15, "Fries")
@@ -1481,6 +1487,64 @@ func _spawn_cast() -> void:
 		player.force_opaque()
 	_props().move_child(player, -1)
 	_strip_deferred_cast()
+
+
+
+
+func _place_bar_slab() -> void:
+	## Continuous white-top / green-base volume under the counter sprites so the
+	## service run reads as ONE bar (plate) even when module art leaves iso gaps.
+	var fill := world.get_node_or_null("BarSlab") as Node2D
+	if fill == null:
+		fill = Node2D.new()
+		fill.name = "BarSlab"
+		world.add_child(fill)
+	fill.z_index = 1
+	fill.y_sort_enabled = false
+	for child in fill.get_children():
+		child.queue_free()
+	## Build the slab from each cell center so it tracks the iso diamond run.
+	var pts_n: Array[Vector2] = []
+	var pts_s: Array[Vector2] = []
+	for gx in range(1, 8):
+		var c := _cell_world(gx, 1)
+		## Screen-up = staff side; screen-down = customer lip.
+		pts_n.append(c + Vector2(0.0, -18.0))
+		pts_s.append(c + Vector2(0.0, 14.0))
+	var top := Color(0.94, 0.94, 0.91, 1.0)
+	var base := HULL_GREEN
+	## Top surface as chained quads (no gaps between modules).
+	for i in range(pts_n.size() - 1):
+		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_n[i + 1], pts_n[i], top)
+		var rise := Vector2(0.0, 16.0)
+		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_s[i + 1] + rise, pts_s[i] + rise, base)
+		_add_quad(fill, pts_n[i], pts_n[i + 1], pts_n[i + 1] + Vector2(0.0, 8.0), pts_n[i] + Vector2(0.0, 8.0), base.darkened(0.10))
+
+
+func _scale_bar_counters(props: Node2D) -> void:
+	## Widen counter modules on the gy=1 run so neighboring iso cells abut.
+	for n in props.get_children():
+		for c in n.get_children():
+			if not (c is Sprite2D):
+				continue
+			var spr := c as Sprite2D
+			if int(spr.get_meta("gy", -99)) != 1:
+				continue
+			var id := str(spr.get_meta("tile_id", ""))
+			if not id.begins_with("counter"):
+				continue
+			if int(spr.get_meta("gx", -1)) > 7:
+				continue
+			spr.scale = Vector2(1.35, 1.12)
+
+
+func _hide_npc_world_label(npc: GameNPC) -> void:
+	## Plate gospel: no floating Bartender / Register / Kitchen billboards.
+	if npc == null or not is_instance_valid(npc):
+		return
+	if npc.label:
+		npc.label.text = ""
+		npc.label.visible = false
 
 
 func _patrol_world(cells: Array) -> Array[Vector2]:
