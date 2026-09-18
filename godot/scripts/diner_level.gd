@@ -1,9 +1,9 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: REAL wall tiles (native 64×80 + iso FACE SPANS), scrap cityscape, tight cam.
-## Jeremias HARD LOCK mac13: NO volume-paint hull + NO live picket ring.
-## Live walls = TileSet/TileMap spans only. Ring is blockers + 3 hidden QC probes.
+## Bounce: native 64×80 wall modules on a real Godot TileSet. No span painter.
+## Jeremias lock 2026-09-18: wall_se / wall_sw / door / window / corners only.
+## Scale 1, nearest, no stretch / seal / densify / painted spans. Ring is blockers + QC probes.
 ## Envelope: no HULL_ROOF polygon (grey volume); door/lanterns/HVAC stamps stay.
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -34,17 +34,12 @@ const SIDEWALK_PAD := 2
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
 ## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
-## VISIBLE hull = TileMapLayer wall SPANS (iso parallelogram along the ring).
-## Hidden ring stamps stay at step 1.0 for QC kitchen_l + collision only.
+## VISIBLE hull = TileMapLayer of native module cells (not one span sprite per side).
+## Hidden ring stamps stay off-camera for QC kitchen_l + collision only.
 ## Volume-paint `_place_wall_fill` is parked (Jeremias HARD LOCK).
-## Keep near-black face seal + fix_alpha_border=false. No densify / WALL_FIT.
+## Do not seal, densify, or WALL_FIT these modules on the live TileSet.
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
-## Span tiles (tools/build_diner_wall_spans.py) — rise matches paint_wall().
-const WALL_SPAN_TALL := 48
-const WALL_SPAN_SOUTH := 20
-const WALL_SPAN_NORTH_N := 14
-const WALL_SPAN_SIDE_N := 12
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
 const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
@@ -687,7 +682,7 @@ func _place_qc_wall_probe(parent: Node2D, tile_id: String, gx: float, gy: float,
 
 func _place_kitchen_l(props: Node2D) -> void:
 	## Recessed L stem blockers + hidden QC probes (no live picket sprites).
-	## Visible kitchen face is wall_span_kitchen TileMap span.
+	## Visible kitchen stem is wall_sw TileMap cells (native module).
 	_add_blocker(KITCHEN_L.x, KITCHEN_L.y, "wall_sw")
 	_add_blocker(KITCHEN_L2.x, KITCHEN_L2.y, "wall_sw")
 	_place_qc_wall_probe(props, "wall_sw", float(KITCHEN_L.x), float(KITCHEN_L.y), false)
@@ -1086,69 +1081,84 @@ func _place_wall_fill() -> void:
 
 
 func _place_wall_tilemap() -> void:
-	## One iso-face SPAN per wall, as TileSet atlas textures on TileMapLayers.
-	## A span is larger than one 64×32 cell, so each face is its own layer with
-	## a single atlas tile placed at the ring start (not per-cell 64×80 stamps).
+	## Native modules on one isometric TileSet. Not span PNGs, not volume paint.
 	var root := world.get_node_or_null("Walls") as Node2D
 	if root == null:
 		root = Node2D.new()
 		root.name = "Walls"
-		root.y_sort_enabled = false
 		world.add_child(root)
-	## Under envelope (door/lanterns/roof at -4), above floor (-10).
 	root.z_index = -5
 	root.y_sort_enabled = false
 	for child in root.get_children():
 		child.queue_free()
-	var north := _tex("wall_span_north")
-	var south := _tex("wall_span_south")
-	var west := _tex("wall_span_west")
-	var east := _tex("wall_span_east")
-	var kitchen := _tex("wall_span_kitchen")
-	## SE spans grow +gx (down-right). SW spans grow +gy (down-left); first
-	## module is the RIGHT of the PNG. Do not flip_h the east span — that
-	## mirrors the along-wall axis and sends the strip off the ring.
-	_add_span_layer(root, "North", north, Vector2i(-1, -1), Vector2(32.0, float(WALL_SPAN_TALL + 16)), false)
-	_add_span_layer(root, "South", south, Vector2i(-1, FLOOR_H), Vector2(32.0, float(WALL_SPAN_SOUTH + 16)), false)
-	_add_span_layer(root, "West", west, Vector2i(-1, -1), Vector2(float(WALL_SPAN_SIDE_N * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
-	_add_span_layer(root, "East", east, Vector2i(FLOOR_W, -1), Vector2(float(WALL_SPAN_SIDE_N * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
-	_add_span_layer(root, "Kitchen", kitchen, Vector2i(KITCHEN_L.x, KITCHEN_L.y), Vector2(float(2 * 32 + 32), float(WALL_SPAN_TALL + 16)), false)
-
-
-func _add_span_layer(root: Node2D, layer_name: String, tex: Texture2D, cell: Vector2i, anchor: Vector2, flip: bool) -> void:
-	if tex == null:
-		return
 	var layer := TileMapLayer.new()
-	layer.name = layer_name
-	layer.z_index = 0
-	layer.y_sort_enabled = false
+	layer.name = "Modules"
 	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.y_sort_enabled = false
+	layer.tile_set = _make_wall_tileset()
+	root.add_child(layer)
+	_paint_wall_modules(layer)
+
+
+func _make_wall_tileset() -> TileSet:
 	var tileset := TileSet.new()
 	tileset.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var src := TileSetAtlasSource.new()
-	src.texture = tex
-	src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
-	src.create_tile(Vector2i(0, 0))
-	tileset.add_source(src, 0)
-	layer.tile_set = tileset
-	root.add_child(layer)
-	## Span is many iso cells wide; TileMap cell origin fights a 500px atlas tile.
-	## Draw the TileSet atlas texture with pixel `anchor` on the start-cell center.
-	var spr := Sprite2D.new()
-	spr.name = "Span"
-	spr.texture = tex
-	spr.centered = false
-	spr.flip_h = flip
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var world_pt := _cell_world(float(cell.x), float(cell.y))
-	if flip:
-		spr.position = Vector2(world_pt.x - (float(tex.get_width()) - anchor.x), world_pt.y - anchor.y)
-	else:
-		spr.position = world_pt - anchor
-	layer.add_child(spr)
+	var order: Array[String] = [
+		"wall_se", "wall_sw", "door_se", "window_se", "wall_corner_in", "wall_corner_out",
+	]
+	for i in order.size():
+		var tex := _load_native_wall(order[i])
+		if tex == null:
+			push_error("native wall missing: " + order[i])
+			continue
+		var src := TileSetAtlasSource.new()
+		src.texture = tex
+		src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
+		src.create_tile(Vector2i(0, 0))
+		var data := src.get_tile_data(Vector2i(0, 0), 0)
+		if data:
+			## Same sit as _apply_footprint_offset: bottom of the 64x80 PNG on the diamond tip.
+			var oy := int(IsoHelper.TILE_H * 0.5 - float(tex.get_height()) * 0.5)
+			data.texture_origin = Vector2i(0, oy)
+		tileset.add_source(src, i)
+	return tileset
+
+
+func _load_native_wall(tile_id: String) -> Texture2D:
+	## Imported PNG as-is. fix_alpha_border is off. Do not seal, stretch, or paint.
+	var path := "res://assets/tiles/diner/%s.png" % tile_id
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex:
+			return tex
+	return null
+
+
+func _paint_wall_modules(layer: TileMapLayer) -> void:
+	const ID_SE := 0
+	const ID_SW := 1
+	const ID_DOOR := 2
+	const ID_WIN := 3
+	const ID_CIN := 4
+	const ID_COUT := 5
+	for gx in range(0, FLOOR_W):
+		var src := ID_WIN if gx == KITCHEN_WINDOW.x else ID_SE
+		layer.set_cell(Vector2i(gx, -1), src, Vector2i(0, 0))
+	for gx in range(0, FLOOR_W):
+		var src := ID_DOOR if gx == DOOR_X else ID_SE
+		layer.set_cell(Vector2i(gx, FLOOR_H), src, Vector2i(0, 0))
+	for gy in range(0, FLOOR_H):
+		layer.set_cell(Vector2i(-1, gy), ID_SW, Vector2i(0, 0))
+		layer.set_cell(Vector2i(FLOOR_W, gy), ID_SW, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, -1), ID_CIN, Vector2i(0, 0))
+	layer.set_cell(Vector2i(FLOOR_W, -1), ID_CIN, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, FLOOR_H), ID_COUT, Vector2i(0, 0))
+	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_COUT, Vector2i(0, 0))
+	layer.set_cell(KITCHEN_L, ID_SW, Vector2i(0, 0))
+	layer.set_cell(KITCHEN_L2, ID_SW, Vector2i(0, 0))
 
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
