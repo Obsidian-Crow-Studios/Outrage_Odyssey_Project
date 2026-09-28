@@ -40,6 +40,36 @@ func run(host: LevelBase) -> void:
 	report["smash"] = _smash_hook_report()
 
 	_hide_qc_overlays()
+	## Wall wiring debug (mac7): dump stamp gx/gy + texture size once.
+	var wall_dbg: Array = []
+	for n in get_tree().get_nodes_in_group("wall"):
+		if n is Sprite2D:
+			var s := n as Sprite2D
+			wall_dbg.append({
+				"id": str(s.get_meta("tile_id", "")),
+				"gx": s.get_meta("gx", null),
+				"gy": s.get_meta("gy", null),
+				"pos": var_to_str(s.global_position),
+				"scale": var_to_str(s.scale),
+				"tex_w": s.texture.get_width() if s.texture else -1,
+				"tex_h": s.texture.get_height() if s.texture else -1,
+			})
+	report["walls"] = wall_dbg
+	report["wall_count"] = wall_dbg.size()
+	var wf := FileAccess.open(OUT_DIR + "/walls.json", FileAccess.WRITE)
+	if wf:
+		wf.store_string(JSON.stringify(report.get("walls", []), "	"))
+		wf.close()
+	## Prove seal ran: dump one sealed wall_se RGBA PNG.
+	for n in get_tree().get_nodes_in_group("wall"):
+		if n is Sprite2D and str(n.get_meta("tile_id", "")) == "wall_se" and n.texture:
+			var img: Image = n.texture.get_image()
+			if img:
+				if img.is_compressed():
+					img.decompress()
+				img.save_png(OUT_DIR + "/wall_se_runtime_sealed.png")
+			break
+
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = true
@@ -61,6 +91,25 @@ func run(host: LevelBase) -> void:
 	report["shots"].append("01d_jada_opaque")
 	await _shot_jada_opaque("jada_opaque")
 	report["shots"].append("jada_opaque")
+	await _shot("OO_CAPTURE_wall_tilemap_venue")
+	report["shots"].append("OO_CAPTURE_wall_tilemap_venue")
+	await _shot_zoom("OO_CAPTURE_wall_tilemap_north", Vector2i(2, 0), 3.15)
+	report["shots"].append("OO_CAPTURE_wall_tilemap_north")
+	await _shot_zoom("OO_CAPTURE_wall_tilemap_east", Vector2i(11, 3), 2.5)
+	report["shots"].append("OO_CAPTURE_wall_tilemap_east")
+	await _shot_zoom("OO_CAPTURE_wall_tilemap_south", Vector2i(5, 10), 2.35)
+	report["shots"].append("OO_CAPTURE_wall_tilemap_south")
+	await _shot_zoom("OO_CAPTURE_wall_tilemap_kitchen", Vector2i(9, 0), 2.7)
+	report["shots"].append("OO_CAPTURE_wall_tilemap_kitchen")
+	## mac28 tip closeups — south/east/west/north cells
+	await _shot_zoom("OO_CAPTURE_corner_south", Vector2i(12, 10), 3.4)
+	report["shots"].append("OO_CAPTURE_corner_south")
+	await _shot_zoom("OO_CAPTURE_corner_east", Vector2i(12, -1), 3.4)
+	report["shots"].append("OO_CAPTURE_corner_east")
+	await _shot_zoom("OO_CAPTURE_corner_west", Vector2i(-1, 10), 3.4)
+	report["shots"].append("OO_CAPTURE_corner_west")
+	await _shot_zoom("OO_CAPTURE_corner_north", Vector2i(-1, -1), 3.4)
+	report["shots"].append("OO_CAPTURE_corner_north")
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
