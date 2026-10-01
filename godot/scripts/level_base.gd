@@ -772,7 +772,7 @@ func _tick_rec_dot(delta: float) -> void:
 	if rec_dot == null or _rec_dot_atlas == null or not is_live or not rec_dot.visible:
 		return
 	_rec_dot_time += delta
-	var frame := int(_rec_dot_time / 0.2) % 4
+	var frame := int(_rec_dot_time / 0.1) % 4
 	if frame == _rec_dot_frame:
 		return
 	_set_rec_dot_frame(frame)
