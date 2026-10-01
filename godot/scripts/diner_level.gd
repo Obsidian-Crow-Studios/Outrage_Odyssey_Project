@@ -42,8 +42,6 @@ const STREET_PAD := 4
 ## Do not seal, densify, or WALL_FIT these modules on the live TileSet.
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
-## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
-const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
 const STREET_COLOR := Color(0.17, 0.18, 0.20, 1.0)
 const CURB_COLOR := Color(0.55, 0.53, 0.50, 1.0)
@@ -1344,18 +1342,16 @@ func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, fli
 
 func _place_stage() -> void:
 	var props := _props()
-	## ONE continuous straight bar (BAR ALIGNMENT callout): cells 1..7 on gy=1.
-	## Rotate/flip modules so the iso long-axis abuts along +gx (not misoriented fins).
+	## ONE continuous counter (BAR ALIGNMENT): flipped counter_se on gy=1, gx 1..7.
+	## Unflipped art runs NE and reads as fins; flip_h lays the long axis on +gx
+	## so the modules overlap into one top. Register sits on that run (cell 5).
+	## Kitchen wall (8, 1) is the right end — no second counter past the hatch.
 	for gx in range(1, 8):
 		_place_bar_module(props, gx, 1)
-	## Flip so the keypad faces into the diner / service side (SW), not the outer wall.
-	## Nudge pedestal onto the continuous BarSlab (was a green island with a floor gap).
-	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true, REGISTER_NUDGE)
-	_place_bar_slab()
-	_orient_bar_counters(props)
+	## Keypad faces the diner. Same cell as the counter module, no pedestal nudge.
+	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true)
 	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
 	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
-	_place_prop(props, "counter_se", 10, 1, true, true)
 
 	## Exactly two stools, customer side of the register / drink half.
 	## Positive Y = south / toward camera so they sit in front of the counter, not under it.
@@ -1694,65 +1690,10 @@ func _spawn_cast() -> void:
 
 
 
-func _place_bar_slab() -> void:
-	## Continuous white-top / green-base volume under the counter sprites so the
-	## service run reads as ONE bar (plate) even when module art leaves iso gaps.
-	var fill := world.get_node_or_null("BarSlab") as Node2D
-	if fill == null:
-		fill = Node2D.new()
-		fill.name = "BarSlab"
-		world.add_child(fill)
-	fill.z_index = 0
-	fill.y_sort_enabled = false
-	for child in fill.get_children():
-		child.queue_free()
-	## Continuous white-top / green-base volume along gy=1 gx1..7 (iso SE cell centers).
-	var pts_n: Array[Vector2] = []
-	var pts_s: Array[Vector2] = []
-	for gx in range(1, 8):
-		var c := _cell_world(gx, 1)
-		## Staff behind (screen-up) / customer lip toward stools (screen-down).
-		## Slightly deeper so the register pedestal sits on the run, not a floor gap.
-		pts_n.append(c + Vector2(0.0, -16.0))
-		pts_s.append(c + Vector2(0.0, 18.0))
-	var top := Color(0.94, 0.94, 0.91, 1.0)
-	var base := HULL_GREEN
-	for i in range(pts_n.size() - 1):
-		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_n[i + 1], pts_n[i], top)
-		var rise := Vector2(0.0, 20.0)
-		_add_quad(fill, pts_s[i], pts_s[i + 1], pts_s[i + 1] + rise, pts_s[i] + rise, base)
-		_add_quad(fill, pts_n[i], pts_n[i + 1], pts_n[i + 1] + Vector2(0.0, 10.0), pts_n[i] + Vector2(0.0, 10.0), base.darkened(0.10))
-	## End caps — one solid bar, not open tubes.
-	if pts_n.size() >= 2:
-		var rise2 := Vector2(0.0, 20.0)
-		_add_quad(fill, pts_s[0], pts_n[0], pts_n[0] + rise2, pts_s[0] + rise2, base.darkened(0.05))
-		var li := pts_n.size() - 1
-		_add_quad(fill, pts_s[li], pts_n[li], pts_n[li] + rise2, pts_s[li] + rise2, base.darkened(0.05))
-
-
 func _place_bar_module(props: Node2D, gx: int, gy: int) -> void:
-	## counter_se art long-axis is SE (+gx). Unflipped so short ends meet along the run.
-	_place_prop(props, "counter_se", gx, gy, false, true)
-
-
-func _orient_bar_counters(props: Node2D) -> void:
-	## BAR ALIGNMENT: one continuous white-top / green-base run (BarSlab).
-	## Hide per-cell counter_se fins on gx1..7 — they read as misoriented modules.
-	## Keep blockers via _place_prop; register + stools stay visible on customer side.
-	for n in props.get_children():
-		for c in n.get_children():
-			if not (c is Sprite2D):
-				continue
-			var spr := c as Sprite2D
-			if int(spr.get_meta("gy", -99)) != 1:
-				continue
-			var id := str(spr.get_meta("tile_id", ""))
-			if not id.begins_with("counter"):
-				continue
-			var gx := int(spr.get_meta("gx", -1))
-			if gx < 1 or gx > 7:
-				continue
-			spr.visible = false
+	## counter_se long-axis is NE when unflipped, so a gy=1 row reads as fins.
+	## flip_h swings that axis onto +gx; neighboring cells then share one top.
+	_place_prop(props, "counter_se", gx, gy, true, true)
 
 
 func _hide_npc_world_label(npc: GameNPC) -> void:
