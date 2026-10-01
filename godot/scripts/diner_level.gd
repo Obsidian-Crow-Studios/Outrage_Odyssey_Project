@@ -204,11 +204,7 @@ var _tex_cache: Dictionary = {}
 func _ready() -> void:
 	venue_id = 1
 	venue_name = "Joe's Diner"
-	goal_recoveries = 0
-	spawn_rival = false
-	spawn_thieves = false
-	spawn_security = false
-	spawn_lawyer = false
+	_apply_interaction_card()
 	super._ready()
 	GameAudio.play_venue(1)
 	_build_diner()
@@ -229,6 +225,21 @@ func _ready() -> void:
 		var cap := QcCapture.new()
 		add_child(cap)
 		cap.run(self)
+
+
+func _apply_interaction_card() -> void:
+	## Frozen card — play uses these. Deferred spawn flags stay off.
+	goal_escalations = Ep1DinerCard.GOAL_ESCALATIONS
+	goal_steal_value = Ep1DinerCard.GOAL_STEAL_VALUE
+	goal_outbursts = Ep1DinerCard.GOAL_OUTBURSTS
+	goal_recoveries = Ep1DinerCard.GOAL_RECOVERIES
+	health = Ep1DinerCard.HP_START
+	spawn_focus_stolen = Ep1DinerCard.SPAWN_FOCUS_STOLEN
+	spawn_flavor_b = Ep1DinerCard.SPAWN_FLAVOR_B
+	spawn_rival = Ep1DinerCard.SPAWN_RIVAL
+	spawn_thieves = Ep1DinerCard.SPAWN_THIEVES
+	spawn_security = Ep1DinerCard.SPAWN_SECURITY
+	spawn_lawyer = Ep1DinerCard.SPAWN_LAWYER
 
 
 func _want_qc_capture() -> bool:

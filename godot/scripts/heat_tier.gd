@@ -1,8 +1,8 @@
 class_name HeatTier
 extends RefCounted
 
-const VIRAL_THRESHOLD := 60.0
-const MAX := 100.0
+const VIRAL_THRESHOLD := Ep1DinerCard.VIRAL_THRESHOLD
+const MAX := Ep1DinerCard.OUTBURST_HEAT
 
 
 static func is_viral(heat: float) -> bool:
