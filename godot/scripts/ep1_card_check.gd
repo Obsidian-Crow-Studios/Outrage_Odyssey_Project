@@ -1,10 +1,10 @@
-extends SceneTree
+extends Node
 
 ## Headless lock check: the diner play loop uses the frozen Ep1 interaction card.
-## Run: godot --headless --path godot -s res://scripts/ep1_card_check.gd
+## Run: godot --headless --path godot res://scenes/levels/diner.tscn -- --card-check
 
-var level: Node
-var phase := "boot"
+var level: LevelBase
+var phase := "idle"
 var elapsed := 0.0
 var outburst_t0 := -1.0
 var outburst_seen := false
@@ -13,33 +13,55 @@ var feet: Dictionary = {}
 var props_before: Array[Dictionary] = []
 
 
-func _initialize() -> void:
-	var packed: PackedScene = load("res://scenes/levels/diner.tscn")
-	if packed == null:
-		_fail("diner scene did not load")
+func run(diner: LevelBase) -> void:
+	level = diner
+	if not _check_play():
 		return
-	level = packed.instantiate()
-	root.add_child(level)
-	phase = "play"
+	level.heat = Ep1DinerCard.OUTBURST_HEAT
+	phase = "outburst"
 
 
-func _process(delta: float) -> bool:
+func _process(delta: float) -> void:
 	elapsed += delta
-	if phase == "play":
-		if not _check_play():
-			return true
-		level.heat = Ep1DinerCard.OUTBURST_HEAT
-		phase = "outburst"
-		return false
-	if phase == "outburst":
-		return _check_outburst()
-	if phase == "finish":
-		if not _check_endings():
-			return true
-		print("CARD_OK")
-		quit(0)
-		return true
-	return false
+	if phase != "outburst":
+		return
+	if level.is_in_outburst and not outburst_seen:
+		outburst_seen = true
+		outburst_t0 = elapsed
+		if not level.player.is_invincible:
+			_fail("outburst did not make Jada invincible")
+			return
+	if outburst_seen and level.is_in_outburst and not hp_hit:
+		hp_hit = true
+		var before := level.health
+		level._apply_security_hit(40.0)
+		if not is_equal_approx(level.health, before):
+			_fail("HP dropped during outburst")
+			return
+	if outburst_seen and not level.is_in_outburst:
+		var dur := elapsed - outburst_t0
+		if dur < 14.5 or dur > 17.5:
+			_fail("outburst lasted %s s" % dur)
+			return
+		if not is_equal_approx(level.heat, 0.0):
+			_fail("heat after outburst %s" % level.heat)
+			return
+		if level.player.is_invincible:
+			_fail("invincible stuck after outburst")
+			return
+		if level.outbursts_done < 1:
+			_fail("outburst did not count")
+			return
+		if not _opaque(level.player) or not _opaque(level.player.sprite):
+			_fail("Jada transparent after outburst")
+			return
+		if not _smash_kept(level):
+			return
+		phase = "finish"
+		_check_endings()
+		return
+	if elapsed > 22.0:
+		_fail("outburst did not finish")
 
 
 func _check_play() -> bool:
@@ -104,40 +126,6 @@ func _check_play() -> bool:
 	return true
 
 
-func _check_outburst() -> bool:
-	var diner := level as LevelBase
-	if diner.is_in_outburst and not outburst_seen:
-		outburst_seen = true
-		outburst_t0 = elapsed
-		if not diner.player.is_invincible:
-			return _fail("outburst did not make Jada invincible")
-	if outburst_seen and diner.is_in_outburst and not hp_hit:
-		hp_hit = true
-		var before := diner.health
-		diner._apply_security_hit(40.0)
-		if not is_equal_approx(diner.health, before):
-			return _fail("HP dropped during outburst")
-	if outburst_seen and not diner.is_in_outburst:
-		var dur := elapsed - outburst_t0
-		if dur < 14.5 or dur > 17.5:
-			return _fail("outburst lasted %s s" % dur)
-		if not is_equal_approx(diner.heat, 0.0):
-			return _fail("heat after outburst %s" % diner.heat)
-		if diner.player.is_invincible:
-			return _fail("invincible stuck after outburst")
-		if diner.outbursts_done < 1:
-			return _fail("outburst did not count")
-		if not _opaque(diner.player) or not _opaque(diner.player.sprite):
-			return _fail("Jada transparent after outburst")
-		if not _smash_kept(diner):
-			return false
-		phase = "finish"
-		return false
-	if elapsed > 22.0:
-		return _fail("outburst did not finish")
-	return false
-
-
 func _check_endings() -> bool:
 	var diner := level as LevelBase
 	diner.escalations_done = diner.goal_escalations
@@ -148,8 +136,8 @@ func _check_endings() -> bool:
 	if diner.end_title == null or diner.end_title.text != "Venue Dominated":
 		return _fail("win title %s" % (diner.end_title.text if diner.end_title else "null"))
 	var packed: PackedScene = load("res://scenes/levels/diner.tscn")
-	var other: LevelBase = packed.instantiate()
-	root.add_child(other)
+	var other := packed.instantiate() as LevelBase
+	get_tree().root.add_child(other)
 	if not is_equal_approx(other.health, 100.0):
 		return _fail("second diner HP")
 	if other.spawn_focus_stolen or other.spawn_flavor_b or other.spawn_rival or other.spawn_thieves or other.spawn_security or other.spawn_lawyer:
@@ -157,6 +145,8 @@ func _check_endings() -> bool:
 	other.health = 0.0
 	if other.end_title == null or other.end_title.text != "Bit Ended":
 		return _fail("lose title %s" % (other.end_title.text if other.end_title else "null"))
+	print("CARD_OK")
+	get_tree().quit(0)
 	return true
 
 
@@ -290,5 +280,5 @@ func _drip_untouched() -> bool:
 func _fail(msg: String) -> bool:
 	print("CARD_FAIL: %s" % msg)
 	push_error(msg)
-	quit(1)
+	get_tree().quit(1)
 	return false

@@ -208,6 +208,11 @@ func _ready() -> void:
 	super._ready()
 	GameAudio.play_venue(1)
 	_build_diner()
+	if _want_card_check() and not get_tree().root.has_meta("ep1_card_check"):
+		get_tree().root.set_meta("ep1_card_check", true)
+		var check = load("res://scripts/ep1_card_check.gd").new()
+		add_child(check)
+		check.run(self)
 	_frame_venue_camera()
 	_disable_city_plate()
 	_flash("WASD move · click staff/loot · E interact · F smash", Color.WHITE)
@@ -240,6 +245,15 @@ func _apply_interaction_card() -> void:
 	spawn_thieves = Ep1DinerCard.SPAWN_THIEVES
 	spawn_security = Ep1DinerCard.SPAWN_SECURITY
 	spawn_lawyer = Ep1DinerCard.SPAWN_LAWYER
+
+
+func _want_card_check() -> bool:
+	if OS.get_environment("OO_CARD_CHECK") == "1":
+		return true
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--card-check":
+			return true
+	return false
 
 
 func _want_qc_capture() -> bool:

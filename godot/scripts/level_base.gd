@@ -697,6 +697,7 @@ func _magnet_steal() -> void:
 
 func _destroy_props() -> void:
 	## In-place intact→broken swap lives on the venue. No destroy radius.
+	pass
 
 
 # --- End states ---
