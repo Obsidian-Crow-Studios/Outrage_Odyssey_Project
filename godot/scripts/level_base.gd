@@ -72,7 +72,10 @@ var objectives_label: Label
 var held_label: Label
 var live_banner: Label
 var live_chat: Label
-var rec_dot: ColorRect
+var rec_dot: TextureRect
+var _rec_dot_atlas: AtlasTexture
+var _rec_dot_time := 0.0
+var _rec_dot_frame := -1
 var flash_label: Label
 var dialogue_panel: PanelContainer
 var dialogue_title: Label
@@ -90,6 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_apply_venue_camera()
+	_tick_rec_dot(delta)
 	if level_finished:
 		return
 	_tick_live_chat(delta)
@@ -245,7 +249,11 @@ func _build_hud() -> void:
 	held_label = root.get_node("HeldLabel") as Label
 	live_banner = root.get_node("LiveBanner") as Label
 	live_chat = root.get_node("LiveChat") as Label
-	rec_dot = root.get_node_or_null("RecDot") as ColorRect
+	rec_dot = root.get_node_or_null("RecDot") as TextureRect
+	_bind_rec_dot()
+	var viral_tick := root.get_node_or_null("HeatBar/ViralTick") as CanvasItem
+	if viral_tick:
+		viral_tick.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flash_label = root.get_node("Flash") as Label
 	dialogue_panel = root.get_node("DialoguePanel") as PanelContainer
 	dialogue_title = root.get_node("DialoguePanel/Margin/VBox/Title") as Label
@@ -348,7 +356,9 @@ func go_live(intensity: String) -> void:
 		live_banner.visible = true
 		if rec_dot:
 			rec_dot.visible = true
-			_pulse_rec_dot()
+			rec_dot.modulate = Color.WHITE
+			_rec_dot_time = 0.0
+			_set_rec_dot_frame(0)
 		_flash("Going Live…", Color.RED)
 		player.sync_pose(heat, is_live, is_in_outburst)
 		GameAudio.going_live()
@@ -735,13 +745,37 @@ func defeat_rival() -> void:
 	GameAudio.exit_rival()
 
 
-func _pulse_rec_dot() -> void:
+func _bind_rec_dot() -> void:
+	_rec_dot_atlas = null
 	if rec_dot == null:
 		return
-	var tw := create_tween()
-	tw.set_loops()
-	tw.tween_property(rec_dot, "modulate:a", 0.25, 0.45)
-	tw.tween_property(rec_dot, "modulate:a", 1.0, 0.45)
+	rec_dot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var tex := rec_dot.texture
+	if tex is AtlasTexture:
+		_rec_dot_atlas = tex as AtlasTexture
+	elif tex != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(0, 0, 8, 8)
+		rec_dot.texture = atlas
+		_rec_dot_atlas = atlas
+
+
+func _set_rec_dot_frame(frame: int) -> void:
+	if _rec_dot_atlas == null:
+		return
+	_rec_dot_frame = frame
+	_rec_dot_atlas.region = Rect2(frame * 8, 0, 8, 8)
+
+
+func _tick_rec_dot(delta: float) -> void:
+	if rec_dot == null or _rec_dot_atlas == null or not is_live or not rec_dot.visible:
+		return
+	_rec_dot_time += delta
+	var frame := int(_rec_dot_time / 0.2) % 4
+	if frame == _rec_dot_frame:
+		return
+	_set_rec_dot_frame(frame)
 
 
 func _apply_venue_camera() -> void:

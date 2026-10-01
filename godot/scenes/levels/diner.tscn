@@ -1,7 +1,14 @@
-[gd_scene load_steps=3 format=3 uid="uid://diner001"]
+[gd_scene load_steps=6 format=3 uid="uid://diner001"]
 
 [ext_resource type="Script" path="res://scripts/diner_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://c8recdotui001" path="res://assets/ui/rec_dot.png" id="3_recdot"]
+[ext_resource type="Texture2D" uid="uid://c8vtickui0001" path="res://assets/ui/viral_tick.png" id="4_vtick"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_recdot"]
+resource_local_to_scene = true
+atlas = ExtResource("3_recdot")
+region = Rect2(0, 0, 8, 8)
 
 [node name="Diner" type="Node2D"]
 y_sort_enabled = true
@@ -90,14 +97,17 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0.55, 0.15, 1)
 
-[node name="ViralTick" type="ColorRect" parent="HUD/Root/HeatBar"]
+[node name="ViralTick" type="TextureRect" parent="HUD/Root/HeatBar"]
 layout_mode = 0
 offset_left = 120.0
-offset_top = -3.0
-offset_right = 123.0
-offset_bottom = 21.0
+offset_top = 0.0
+offset_right = 122.0
+offset_bottom = 18.0
 mouse_filter = 2
-color = Color(1, 1, 1, 1)
+texture_filter = 1
+texture = ExtResource("4_vtick")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="HeatLabel" type="Label" parent="HUD/Root"]
 layout_mode = 0
@@ -162,19 +172,22 @@ theme_override_font_sizes/font_size = 22
 text = "● LIVE"
 horizontal_alignment = 1
 
-[node name="RecDot" type="ColorRect" parent="HUD/Root"]
+[node name="RecDot" type="TextureRect" parent="HUD/Root"]
 visible = false
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -78.0
-offset_top = 226.0
-offset_right = -66.0
-offset_bottom = 238.0
+offset_left = -76.0
+offset_top = 228.0
+offset_right = -68.0
+offset_bottom = 236.0
 grow_horizontal = 2
 mouse_filter = 2
-color = Color(1, 0.12, 0.16, 1)
+texture_filter = 1
+texture = SubResource("AtlasTexture_recdot")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="LiveChat" type="Label" parent="HUD/Root"]
 layout_mode = 1
