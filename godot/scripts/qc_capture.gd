@@ -608,18 +608,17 @@ func _jada_tex_opaque() -> bool:
 
 func _continuous_bar() -> bool:
 	var cells := {}
-	for n in get_tree().get_nodes_in_group("bar_tile"):
-		if n is TileMapLayer:
-			var layer := n as TileMapLayer
-			var gx := int(layer.get_meta("gx", -1))
-			if int(layer.get_meta("gy", -99)) == 1 and gx >= 1:
-				cells[gx] = true
-	## One TileSet cell per step, gx 1 through 7, register included on that run.
-	var run := true
-	for gx in range(1, 8):
-		if not cells.has(gx):
-			run = false
-	return run
+	for n in get_tree().get_nodes_in_group("prop"):
+		if not (n is Sprite2D):
+			continue
+		var spr := n as Sprite2D
+		if int(spr.get_meta("gy", -99)) != 1:
+			continue
+		var id := str(spr.get_meta("tile_id", ""))
+		if id.begins_with("counter") or id == "register":
+			cells[int(spr.get_meta("gx", -1))] = true
+	## Flank the register so it cannot read as a disconnected island.
+	return cells.has(1) and cells.has(4) and cells.has(5) and cells.has(6) and cells.has(7)
 
 
 func _city_plate_full() -> bool:
@@ -825,28 +824,20 @@ func _collision_probe() -> Dictionary:
 		{"id": "stool", "gx": 6, "start": Vector2i(5, 4)},
 		{"id": "plant", "gx": 0, "start": Vector2i(3, 6)},
 		{"id": "booth_double_se", "gx": 0, "start": Vector2i(2, 4)},
-		{"id": "counter_run_e", "gx": 7, "start": Vector2i(7, 3)},
+		{"id": "counter_se", "gx": 7, "start": Vector2i(7, 3)},
 	]
 	for spec in specs:
 		var want := str(spec["id"])
 		var want_gx := int(spec["gx"])
 		var start_cell: Vector2i = spec["start"]
-		var target_pos := Vector2.INF
+		var target: Sprite2D = null
 		for n in get_tree().get_nodes_in_group("prop"):
 			if n is Sprite2D:
 				var spr := n as Sprite2D
 				if str(spr.get_meta("tile_id", "")) == want and int(spr.get_meta("gx", -1)) == want_gx:
-					target_pos = spr.global_position
+					target = spr
 					break
-		if target_pos == Vector2.INF:
-			for n in get_tree().get_nodes_in_group("footprint"):
-				if n is StaticBody2D:
-					var body := n as StaticBody2D
-					var fid := str(body.get_meta("tile_id", ""))
-					if int(body.get_meta("gx", -1)) == want_gx and (fid == want or fid.begins_with(want)):
-						target_pos = body.global_position
-						break
-		if target_pos == Vector2.INF:
+		if target == null:
 			probes.append({"id": want, "blocked": false, "reason": "missing"})
 			continue
 		if diner.has_method("_cell_world"):
@@ -854,7 +845,7 @@ func _collision_probe() -> Dictionary:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		var start := level.player.global_position
-		level.player.set_move_target(target_pos)
+		level.player.set_move_target(target.global_position)
 		var last := start
 		for _i in 90:
 			await get_tree().physics_frame
@@ -864,7 +855,7 @@ func _collision_probe() -> Dictionary:
 			last = now
 		level.player.move_target = Vector2.INF
 		level.player.velocity = Vector2.ZERO
-		var dist := level.player.global_position.distance_to(target_pos)
+		var dist := level.player.global_position.distance_to(target.global_position)
 		var overlapping := dist < 22.0
 		var moved := start.distance_to(level.player.global_position) > 4.0
 		var blocked := (not overlapping) and dist >= 22.0

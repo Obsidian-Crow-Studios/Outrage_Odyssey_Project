@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ft1025euytyi"
-path="res://.godot/imported/wall_corner_north.png-d2a305c992f3ee6b95f1cfa246afdb5c.ctex"
+uid="uid://cobutg006ufbj"
+path="res://.godot/imported/window_sw.png-75f020dbca65eeb8739bca1b81b11b5e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/diner/wall_corner_north.png"
-dest_files=["res://.godot/imported/wall_corner_north.png-d2a305c992f3ee6b95f1cfa246afdb5c.ctex"]
+source_file="res://assets/tiles/diner/window_sw.png"
+dest_files=["res://.godot/imported/window_sw.png-75f020dbca65eeb8739bca1b81b11b5e.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

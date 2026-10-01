@@ -1,12 +1,10 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: one-cell wall / window / door / corner TileSet modules. No span painter.
-## Jeremias: the inner shell in the middle of the NE wall stays out — not a fill,
-## not a second layer, not a corner wing. Bays abut. Thickness follows the hatch
-## (cream frame, green base, top cap). The hatch sprite is not stamped as a wall.
-## Straight bar is counter_run cells on a TileSet. Neighbors abut. No BarSlab,
-## no flip, no overlap, no hidden counter modules. Scale 1, nearest.
+## Bounce: one-cell wall bays cut from the hatch jamb. Window cells keep that shell
+## and open the hatch glass. Two windows on the NE wall, two on the NW wall.
+## Diamond Down 64×32, nearest, scale 1. Neighbors abut. No span, no volume fill.
+## No stretch / seal / densify / painted spans / volume hull. Ring is blockers + QC probes.
 ## Envelope: no HULL_ROOF polygon (grey volume); door/lantern stamps stay.
 ## mac28: env_corner_a/b stamps REMOVED (orphan floaters in grey void).
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
@@ -37,15 +35,14 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
-## VISIBLE hull = TileMapLayer: wall_se/wall_sw modules + separate door/window/corners.
+## One-bay modules are 32px wide (one Diamond Down step). VISIBLE hull is the TileMap.
 ## Hidden ring stamps stay off-camera for QC kitchen_l + collision only.
 ## Volume-paint `_place_wall_fill` is parked (Jeremias HARD LOCK).
 ## Do not seal, densify, or WALL_FIT these modules on the live TileSet.
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
-## Register sits on the counter cell. No pedestal nudge onto a painted slab.
-const REGISTER_NUDGE := Vector2(0.0, -6.0)
+## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
+const REGISTER_NUDGE := Vector2(8.0, 12.0)
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68, 1.0)
 const STREET_COLOR := Color(0.17, 0.18, 0.20, 1.0)
 const CURB_COLOR := Color(0.55, 0.53, 0.50, 1.0)
@@ -136,10 +133,6 @@ const FOOTPRINTS := {
 	"stool": Vector2(44, 34),
 	"counter_l_se": Vector2(80, 40),
 	"counter_se": Vector2(52, 30),
-	"counter_run": Vector2(52, 26),
-	"counter_run_w": Vector2(52, 26),
-	"counter_run_e": Vector2(52, 26),
-	"counter_run_broken": Vector2(52, 26),
 	"register": Vector2(44, 26),
 	"hatch_se": Vector2(52, 30),
 	"plant": Vector2(48, 28),
@@ -1125,9 +1118,9 @@ func _make_wall_tileset() -> TileSet:
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
 	var order: Array[String] = [
-		"wall_se", "wall_sw", "door_se", "window_se",
+		"wall_se", "wall_sw", "window_se", "window_sw",
+		"door_se",
 		"wall_corner_south", "wall_corner_east", "wall_corner_west", "wall_corner_north",
-		"wall_sw_end_n", "wall_sw_end_s",
 	]
 	for i in order.size():
 		var tex := _load_native_wall(order[i])
@@ -1163,34 +1156,25 @@ func _load_native_wall(tile_id: String) -> Texture2D:
 func _paint_wall_modules(layer: TileMapLayer) -> void:
 	const ID_SE := 0
 	const ID_SW := 1
-	const ID_DOOR := 2
-	const ID_WIN := 3
-	const ID_SOUTH := 4
-	const ID_EAST := 5
-	const ID_WEST := 6
-	const ID_NORTH := 7
-	const ID_SW_N := 8
-	const ID_SW_S := 9
-	## One cell, one module. The kitchen window IS the north-wall cell at
-	## (9, -1). It is not a second graphic sitting in the middle of a bay.
+	const ID_WIN := 2
+	const ID_WIN_SW := 3
+	## One cell, one bay. NE wall is gy=-1 (down-right). NW wall is gx=-1 (down-left).
+	## Windows: twice on each of those walls. Kitchen window stays one of the NE pair.
+	var ne_windows := [4, KITCHEN_WINDOW.x]
+	var nw_windows := [2, 6]
 	for gx in range(0, FLOOR_W):
-		var north_id := ID_WIN if gx == KITCHEN_WINDOW.x and KITCHEN_WINDOW.y == -1 else ID_SE
-		var south_id := ID_DOOR if gx == DOOR_X else ID_SE
+		var north_id := ID_WIN if gx in ne_windows else ID_SE
 		layer.set_cell(Vector2i(gx, -1), north_id, Vector2i(0, 0))
-		layer.set_cell(Vector2i(gx, FLOOR_H), south_id, Vector2i(0, 0))
+		layer.set_cell(Vector2i(gx, FLOOR_H), ID_SE, Vector2i(0, 0))
 	for gy in range(0, FLOOR_H):
-		var sid := ID_SW
-		if gy == 0:
-			sid = ID_SW_N
-		elif gy == FLOOR_H - 1:
-			sid = ID_SW_S
-		layer.set_cell(Vector2i(-1, gy), sid, Vector2i(0, 0))
-		layer.set_cell(Vector2i(FLOOR_W, gy), sid, Vector2i(0, 0))
-	## Tips close the run. East/west are one-sided end caps, not wings.
-	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_SOUTH, Vector2i(0, 0))
-	layer.set_cell(Vector2i(FLOOR_W, -1), ID_EAST, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, FLOOR_H), ID_WEST, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, -1), ID_NORTH, Vector2i(0, 0))
+		var west_id := ID_WIN_SW if gy in nw_windows else ID_SW
+		layer.set_cell(Vector2i(-1, gy), west_id, Vector2i(0, 0))
+		layer.set_cell(Vector2i(FLOOR_W, gy), ID_SW, Vector2i(0, 0))
+	## Tips are the same bay, so the run continues into the corner without a wing.
+	layer.set_cell(Vector2i(FLOOR_W, -1), ID_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, -1), ID_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, FLOOR_H), ID_SW, Vector2i(0, 0))
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
 	var d := b - a
@@ -1358,12 +1342,13 @@ func _stamp_env(parent: Node2D, tile_id: String, pos: Vector2, scale: float, fli
 
 func _place_stage() -> void:
 	var props := _props()
-	## Straight bar: one counter tile repeated on gy=1, gx 1..7. Ends close the run.
-	_place_bar_tiles(props)
-	## Keypad faces the room. The register sits on the counter cell, not a slab.
+	## Straight bar: one counter_run cell per bay, gx 1..7. Neighbors abut. No slab.
+	_place_bar_tiles()
 	_place_prop(props, "register", REGISTER_X, REGISTER_Y, true, true, REGISTER_NUDGE)
-	## Hatch stays the kitchen pass. It is not a wall cell and not a bar segment.
+	_clear_bar_slab()
+	## Hatch is the south opening of the register-right kitchen L, not a bar segment.
 	_place_prop(props, "hatch_se", HATCH.x, HATCH.y, false, true)
+	_place_prop(props, "counter_se", 10, 1, true, true)
 
 	## Exactly two stools, customer side of the register / drink half.
 	## Positive Y = south / toward camera so they sit in front of the counter, not under it.
@@ -1519,8 +1504,6 @@ func _destroy_props() -> void:
 		smashed = true
 	if _scatter_outburst_extras() > 0:
 		smashed = true
-	if _smash_bar_tiles():
-		smashed = true
 	if smashed:
 		GameAudio.play("outburst_smash")
 		_shake_camera(7.0, 0.28)
@@ -1548,10 +1531,6 @@ func _try_player_smash() -> void:
 		return
 	var target := _nearest_smashable(player.global_position, SMASH_RANGE)
 	if target == null:
-		if _smash_bar_near(player.global_position, SMASH_RANGE):
-			gain_clout(15, "kick clip")
-			GameAudio.play("outburst_smash")
-			_shake_camera(5.0, 0.18)
 		return
 	var tile_id := str(target.get_meta("tile_id", ""))
 	if not SWAP_1TO1.has(tile_id):
@@ -1708,17 +1687,40 @@ func _spawn_cast() -> void:
 
 
 
-var _bar_layers: Dictionary = {}
-const BAR_SRC_MID := 0
-const BAR_SRC_WEST := 1
-const BAR_SRC_EAST := 2
-const BAR_SRC_BROKEN := 3
-
-
 func _clear_bar_slab() -> void:
 	var fill := world.get_node_or_null("BarSlab") as Node2D
 	if fill:
 		fill.queue_free()
+
+
+func _place_bar_tiles() -> void:
+	## One TileSet. Each cell is centered on its diamond so the 32px run abuts.
+	_clear_bar_slab()
+	var old := world.get_node_or_null("BarTiles")
+	if old:
+		old.queue_free()
+	var root := Node2D.new()
+	root.name = "BarTiles"
+	root.z_index = 0
+	root.y_sort_enabled = true
+	world.add_child(root)
+	var tileset := _make_bar_tileset()
+	for gx in range(1, 8):
+		var holder := Node2D.new()
+		holder.position = _cell_world(gx, 1) + Vector2(0.0, SORT_FOOT)
+		holder.y_sort_enabled = true
+		root.add_child(holder)
+		var layer := TileMapLayer.new()
+		layer.name = "BarCell%d" % gx
+		layer.tile_set = tileset
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		layer.position = Vector2(0.0, -SORT_FOOT)
+		layer.set_cell(Vector2i(0, 0), 0, Vector2i(0, 0))
+		layer.set_meta("tile_id", "counter_run")
+		layer.set_meta("gx", gx)
+		layer.set_meta("gy", 1)
+		holder.add_child(layer)
+		_add_blocker(gx, 1, "counter_run")
 
 
 func _make_bar_tileset() -> TileSet:
@@ -1727,95 +1729,50 @@ func _make_bar_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var order: Array[String] = ["counter_run", "counter_run_w", "counter_run_e", "counter_run_broken"]
-	for i in order.size():
-		var tex := _load_native_wall(order[i])
-		if tex == null:
-			push_error("counter module missing: " + order[i])
-			continue
-		var src := TileSetAtlasSource.new()
-		src.texture = tex
-		src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
-		src.create_tile(Vector2i(0, 0))
-		var data := src.get_tile_data(Vector2i(0, 0), 0)
-		if data:
-			## Stand the counter on the diamond. Same origin for every segment
-			## so the repeating tile meets its neighbor on the cell edge.
-			var oy := int(8.0 - float(tex.get_height()) * 0.5)
-			data.texture_origin = Vector2i(0, oy)
-		tileset.add_source(src, i)
+	var tex := _load_native_wall("counter_run")
+	if tex == null:
+		push_error("counter_run missing")
+		return tileset
+	var src := TileSetAtlasSource.new()
+	src.texture = tex
+	src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
+	src.create_tile(Vector2i(0, 0))
+	var data := src.get_tile_data(Vector2i(0, 0), 0)
+	if data:
+		var oy := int((float(tex.get_height()) - float(IsoHelper.TILE_H)) * 0.5)
+		data.texture_origin = Vector2i(0, oy)
+	tileset.add_source(src, 0)
 	return tileset
 
 
-func _place_bar_tiles(props: Node2D) -> void:
-	## Real TileSet cells. One graphic repeats. Ends only close that end.
-	## Each cell is its own layer so it y-sorts with staff, and the tile
-	## stays centered on the iso cell so neighbors abut.
+func _place_bar_slab() -> void:
+	## Painted bar volume stays off. The run is counter_run tiles.
 	_clear_bar_slab()
-	_bar_layers.clear()
-	var tileset := _make_bar_tileset()
-	for gx in range(1, 8):
-		var src_id := BAR_SRC_MID
-		var tile_id := "counter_run"
-		if gx == 1:
-			src_id = BAR_SRC_WEST
-			tile_id = "counter_run_w"
-		elif gx == 7:
-			src_id = BAR_SRC_EAST
-			tile_id = "counter_run_e"
-		var root := Node2D.new()
-		root.position = _cell_world(gx, 1) + Vector2(0.0, SORT_FOOT)
-		root.y_sort_enabled = true
-		props.add_child(root)
-		var layer := TileMapLayer.new()
-		layer.name = "BarCell%d" % gx
-		layer.tile_set = tileset
-		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		layer.position = Vector2(0.0, -SORT_FOOT)
-		layer.set_cell(Vector2i(0, 0), src_id, Vector2i(0, 0))
-		layer.set_meta("gx", gx)
-		layer.set_meta("gy", 1)
-		layer.set_meta("tile_id", tile_id)
-		layer.add_to_group("bar_tile")
-		root.add_child(layer)
-		_bar_layers[gx] = layer
-		_add_blocker(gx, 1, tile_id)
 
 
-func _smash_bar_tiles() -> bool:
-	var hit := false
-	for gx in _bar_layers.keys():
-		if _set_bar_broken(int(gx)):
-			hit = true
-	return hit
+func _place_bar_module(props: Node2D, gx: int, gy: int) -> void:
+	## counter_se art long-axis is SE (+gx). Unflipped so short ends meet along the run.
+	_place_prop(props, "counter_se", gx, gy, false, true)
 
 
-func _smash_bar_near(from: Vector2, radius: float) -> bool:
-	var best := -1
-	var best_d := radius
-	for gx in _bar_layers.keys():
-		var layer: TileMapLayer = _bar_layers[gx]
-		if layer == null or layer.get_cell_source_id(Vector2i(0, 0)) == BAR_SRC_BROKEN:
-			continue
-		var d := from.distance_to(world.to_global(_cell_world(int(gx), 1)))
-		if d < best_d:
-			best_d = d
-			best = int(gx)
-	if best < 0:
-		return false
-	return _set_bar_broken(best)
-
-
-func _set_bar_broken(gx: int) -> bool:
-	var layer: TileMapLayer = _bar_layers.get(gx)
-	if layer == null:
-		return false
-	if layer.get_cell_source_id(Vector2i(0, 0)) == BAR_SRC_BROKEN:
-		return false
-	## Broken module keeps the same edge columns, so the run still abuts.
-	layer.set_cell(Vector2i(0, 0), BAR_SRC_BROKEN, Vector2i(0, 0))
-	layer.set_meta("tile_id", "counter_run_broken")
-	return true
+func _orient_bar_counters(props: Node2D) -> void:
+	## BAR ALIGNMENT: one continuous white-top / green-base run (BarSlab).
+	## Hide per-cell counter_se fins on gx1..7 — they read as misoriented modules.
+	## Keep blockers via _place_prop; register + stools stay visible on customer side.
+	for n in props.get_children():
+		for c in n.get_children():
+			if not (c is Sprite2D):
+				continue
+			var spr := c as Sprite2D
+			if int(spr.get_meta("gy", -99)) != 1:
+				continue
+			var id := str(spr.get_meta("tile_id", ""))
+			if not id.begins_with("counter"):
+				continue
+			var gx := int(spr.get_meta("gx", -1))
+			if gx < 1 or gx > 7:
+				continue
+			spr.visible = false
 
 
 func _hide_npc_world_label(npc: GameNPC) -> void:
