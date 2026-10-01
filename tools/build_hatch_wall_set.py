@@ -1,195 +1,363 @@
 #!/usr/bin/env python3
-"""Wall and bar TileSet cells cut from the hatch jamb and the counter face.
+"""Solid wall bays that meet the existing hatch module on a 64x32 diamond grid.
 
-Each bay is 32px wide, the Diamond Down step. Column 31 of one cell is the
-same pixels as column 0 of the next cell shifted by 16px, so neighbors abut.
-The window keeps that outer shell and opens the hatch's framed glass in the
-cream. It is not the hatch sprite stamped as a solid wall.
+The window cell is not drawn here. The diner stamps godot/assets/props/hatch_se.png
+itself (flip_h on the northwest wall). These PNGs are only the solid bays: one
+32px cell, the grid step, with the hatch's outline, top thickness, cream face,
+and green base. Neighbors of a window are separate cells whose edge is cut to
+the hatch's real alpha so the seam is the hatch's own outline.
 """
 
 from __future__ import annotations
 
-import struct
-import zlib
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 DINER = ROOT / "godot" / "assets" / "tiles" / "diner"
-HATCH = ROOT / "godot" / "assets" / "props" / "hatch_se.png"
-COUNTER = ROOT / "godot" / "assets" / "props" / "counter_se.png"
+HATCH_PATH = ROOT / "godot" / "assets" / "props" / "hatch_se.png"
 
 CELL = 32
 CLEAR = (0, 0, 0, 0)
+INK = (8, 8, 8, 255)
+
+# Vertical build of one bay, under the 2:1 top line. Depths are counted off the
+# hatch's own frame (top slab, cream face, green base), not a stretched copy.
+CAP = 5
+CREAM = 38
+GREEN = 12
+FACE = 1 + CAP + CREAM + GREEN + 1  # ink, cap, cream, green, ink
 
 
-def column(path: Path, x: int) -> list[tuple[int, int, int, int]]:
-    im = Image.open(path).convert("RGBA")
-    px = im.load()
-    return [px[x, y] for y in range(im.height) if px[x, y][3] > 40]
+def top_of(x: int) -> int:
+    """2:1. Column 31 lands on the next cell's column 0 after the +16 step."""
+    return (x + 1) // 2
 
 
-def y_back(x: int) -> int:
-    """2:1. x=31 lands on the next cell's x=0 after the +16 step."""
-    return 1 + (x + 1) // 2
+def canvas_h() -> int:
+    return top_of(CELL - 1) + FACE + 2
 
 
-def new_canvas(h: int) -> list[list[tuple[int, int, int, int]]]:
-    return [[CLEAR for _ in range(CELL)] for _ in range(h)]
+def _sample_row(hatch: Image.Image, pred) -> list[tuple[int, int, int, int]]:
+    """CELL distinct pixels of this material, spread across the hatch. Not one column."""
+    px = hatch.load()
+    w, h = hatch.size
+    found: list[tuple[int, int, int, int]] = []
+    for y in range(h):
+        for x in range(w):
+            c = px[x, y]
+            if c[3] > 200 and pred(c):
+                found.append(c)
+    if len(found) < 4:
+        return [(232, 216, 184, 255)] * CELL
+    out = []
+    for i in range(CELL):
+        j = int(round(i * (len(found) - 1) / (CELL - 1)))
+        out.append(found[j])
+    return out
 
 
-def blit_template(template: list[tuple[int, int, int, int]]) -> list[list[tuple[int, int, int, int]]]:
-    h = y_back(CELL - 1) + len(template) + 2
-    img = new_canvas(h)
+def _is_cream(c) -> bool:
+    r, g, b, a = c
+    # Warm face, not the window's white glass.
+    return r > 180 and r < 245 and 150 < g < 230 and 100 < b < 200 and r > b + 20
+
+
+def _is_green(c) -> bool:
+    r, g, b, a = c
+    return g > r + 20 and g > 50 and r < 90 and b < 100
+
+
+def _is_cap(c) -> bool:
+    r, g, b, a = c
+    return r > 230 and 200 < g < 245 and 160 < b < 220 and r > b + 15
+
+
+def build_wall(hatch: Image.Image) -> Image.Image:
+    cream = _sample_row(hatch, _is_cream)
+    green = _sample_row(hatch, _is_green)
+    cap = _sample_row(hatch, _is_cap)
+    h = canvas_h()
+    img = Image.new("RGBA", (CELL, h), CLEAR)
+    px = img.load()
     for x in range(CELL):
-        y0 = y_back(x)
-        for i, c in enumerate(template):
-            img[y0 + i][x] = c
+        y0 = top_of(x)
+        # Outline, top thickness, cream face, green base, outline.
+        px[x, y0] = INK
+        for i in range(CAP):
+            px[x, y0 + 1 + i] = cap[x]
+        lip = y0 + 1 + CAP
+        px[x, lip] = (200, 176, 144, 255)
+        for i in range(CREAM - 1):
+            px[x, lip + 1 + i] = cream[x]
+        g0 = y0 + 1 + CAP + CREAM
+        for i in range(GREEN):
+            px[x, g0 + i] = green[x]
+        px[x, g0 + GREEN] = INK
     return img
 
 
-def punch_window(img: list[list[tuple[int, int, int, int]]], template: list[tuple[int, int, int, int]], reveal, glass) -> None:
-    """Opening stays off the edge columns so the shell still meets a solid bay."""
-    ink = template[0]
-    # Cream run of the jamb, between the top outline and the green base.
-    greens = [i for i, c in enumerate(template) if c[1] > c[0] + 12 and c[1] > 40]
-    if not greens:
-        return
-    g0 = greens[0]
-    # Opening sits in the cream face, under the hatch top slab, above the sill.
-    top = 12
-    bot = g0 - 4
-    x0, x1 = 6, 25
-    if bot - top < 10:
-        return
-    for x in range(x0, x1 + 1):
-        yb = y_back(x)
-        for y in range(yb + top, yb + bot):
-            img[y][x] = glass
-        # Cream frame stays; ink the opening, then a 2px tan reveal inside it.
-        img[yb + top][x] = ink
-        img[yb + bot - 1][x] = ink
-    for y_off in range(top, bot):
-        for x in (x0, x1):
-            img[y_back(x) + y_off][x] = ink
-    for x in range(x0 + 1, x1):
-        yb = y_back(x)
-        for t in range(1, 3):
-            img[yb + top + t][x] = reveal
-            img[yb + bot - 1 - t][x] = reveal
-    for y_off in range(top + 1, bot - 1):
-        img[y_back(x0 + 1) + y_off][x0 + 1] = reveal
-        img[y_back(x0 + 2) + y_off][x0 + 2] = reveal
-        img[y_back(x1 - 1) + y_off][x1 - 1] = reveal
-        img[y_back(x1 - 2) + y_off][x1 - 2] = reveal
+def origin_for(size: tuple[int, int], ox: int = 0, oy_extra: int = 0) -> tuple[int, int]:
+    """Godot texture_origin. Texture top sits on the diamond top (cell.y - 16)."""
+    w, h = size
+    oy = (h - 32) // 2 + oy_extra
+    return ox, oy
 
 
-def flip_h(img):
-    return [list(reversed(row)) for row in img]
+def stamp(canvas: dict, img: Image.Image, gx: int, gy: int, origin: tuple[int, int], mark: int) -> None:
+    px = img.load()
+    w, h = img.size
+    cx = (gx - gy) * CELL
+    cy = (gx + gy) * (CELL // 2)
+    ox, oy = origin
+    tlx = cx - w // 2 + ox
+    tly = cy - h // 2 + oy
+    for y in range(h):
+        for x in range(w):
+            c = px[x, y]
+            if c[3] < 40:
+                continue
+            key = (tlx + x, tly + y)
+            prev = canvas.get(key)
+            if prev is None:
+                canvas[key] = (c, mark)
+            else:
+                # Later stamp wins visually; keep both marks so overlap is visible.
+                canvas[key] = (c, prev[1] | mark)
 
 
-def write_png(path: Path, rows) -> None:
-    h = len(rows)
-    w = len(rows[0])
-    raw = bytearray()
-    for row in rows:
-        raw.append(0)
-        for px in row:
-            raw.extend(px)
+def marks_touch(canvas: dict, a: int, b: int) -> tuple[int, int]:
+    """Return (overlap pixels, contact pixels) between two marks."""
+    both = 0
+    owned = {m: set() for m in (a, b)}
+    for (x, y), (_c, m) in canvas.items():
+        if m & a and m & b:
+            both += 1
+        elif m & a:
+            owned[a].add((x, y))
+        elif m & b:
+            owned[b].add((x, y))
+    contact = 0
+    for x, y in owned[a]:
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n in owned[b]:
+                contact += 1
+                break
+    return both, contact
 
-    def chunk(tag: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
-    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+MARK_WALL = 1
+MARK_WIN = 2
+MARK_WALL2 = 4
 
 
-def reveal_color() -> tuple[int, int, int, int]:
-    im = Image.open(HATCH).convert("RGBA")
-    px = im.load()
-    best = (160, 136, 104, 255)
-    found = 0
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = px[x, y]
-            if a > 200 and 140 <= r <= 180 and 110 <= g <= 155 and 80 <= b <= 120 and r > g > b:
-                best = (r, g, b, 255)
-                found += 1
-    if found == 0:
-        raise SystemExit("hatch reveal color missing")
+def _edge_ys(img: Image.Image, origin: tuple[int, int], gx: int) -> dict[int, tuple[int, int]]:
+    """Opaque top and bottom in screen space, keyed by screen x."""
+    px = img.load()
+    w, h = img.size
+    cx = gx * CELL
+    cy = gx * (CELL // 2)
+    tlx = cx - w // 2 + origin[0]
+    tly = cy - h // 2 + origin[1]
+    cols: dict[int, list[int]] = {}
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] > 40:
+                cols.setdefault(tlx + x, []).append(tly + y)
+    return {x: (min(ys), max(ys)) for x, ys in cols.items()}
+
+
+def align_wall_origin(wall: Image.Image, hatch: Image.Image) -> tuple[int, int]:
+    """Shift the solid bay so its top line sits on the hatch's top line.
+
+    The same shift applies to every solid bay, so they still abut each other.
+    """
+    base = origin_for(wall.size)
+    h_origin = origin_for(hatch.size)
+    hatch_edge = _edge_ys(hatch, h_origin, 0)
+    best = base
+    best_score = 10**9
+    for ox in range(-6, 7):
+        for oy in range(-20, 21):
+            origin = (base[0] + ox, base[1] + oy)
+            wall_edge = _edge_ys(wall, origin, 0)
+            err = 0
+            n = 0
+            for x, (ht, hb) in hatch_edge.items():
+                if x not in wall_edge:
+                    continue
+                wt, wb = wall_edge[x]
+                err += abs(wt - ht) + abs(wb - hb)
+                n += 1
+            if n < 8:
+                continue
+            score = err / n
+            if score < best_score:
+                best_score = score
+                best = origin
+    print("aligned wall origin", best, "mean edge error", round(best_score, 2))
     return best
 
 
-def glass_color() -> tuple[int, int, int, int]:
-    im = Image.open(HATCH).convert("RGBA")
-    px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = px[x, y]
-            if a > 200 and r > 245 and g > 245 and b > 245:
-                return (r, g, b, 255)
-    return (248, 248, 248, 255)
+def fit_neighbors(wall: Image.Image, hatch: Image.Image, w_origin: tuple[int, int]) -> tuple[Image.Image, Image.Image, tuple[int, int], tuple[int, int]]:
+    """Cut the bays beside a window so their pixels meet the hatch and nothing covers it.
+
+    West bay is the cell at gx-1 (its right edge meets the hatch).
+    East bay is the cell at gx+1 (its left edge meets the hatch).
+    """
+    h_origin = origin_for(hatch.size)
+    # Screen-space of three cells: wall west, hatch, wall east.
+    canvas: dict = {}
+    stamp(canvas, wall, 0, 0, w_origin, MARK_WALL)
+    stamp(canvas, hatch, 1, 0, h_origin, MARK_WIN)
+    stamp(canvas, wall, 2, 0, w_origin, MARK_WALL2)
+
+    def build(which: int, gx: int) -> Image.Image:
+        # Start from the wall stamp, drop any pixel the hatch also owns,
+        # then grow the bay by one pixel where a hatch pixel is still not touching it.
+        cells = {}
+        for (x, y), (c, m) in canvas.items():
+            if m & which and not (m & MARK_WIN):
+                cells[(x, y)] = c
+        hatch_px = {(x, y) for (x, y), (_c, m) in canvas.items() if m & MARK_WIN}
+        # Grow until every hatch pixel that faces this bay touches the bay,
+        # but never paint over the hatch and never leave this cell's x-range
+        # plus a small margin already inside the wall canvas.
+        cx = (gx - 0) * CELL
+        # Ownership is the wall's own x span, expanded by the hatch overlap we deleted.
+        xs = [x for (x, _y) in cells]
+        if not xs:
+            return wall.copy()
+        x_lo, x_hi = min(xs) - 2, max(xs) + 2
+        changed = True
+        guard = 0
+        while changed and guard < 8:
+            changed = False
+            guard += 1
+            extra = []
+            for hx, hy in hatch_px:
+                neighbors = ((hx + 1, hy), (hx - 1, hy), (hx, hy + 1), (hx, hy - 1))
+                if any(n in cells for n in neighbors):
+                    continue
+                # Only close a gap that sits inside this bay's x span.
+                for nx, ny in neighbors:
+                    if nx < x_lo or nx > x_hi or (nx, ny) in hatch_px or (nx, ny) in cells:
+                        continue
+                    # Use the nearest existing bay pixel's color so the extension
+                    # is the cell, not a new fill laid over the seam.
+                    best = None
+                    best_d = 99
+                    for dx in range(-3, 4):
+                        for dy in range(-3, 4):
+                            p = (nx + dx, ny + dy)
+                            if p in cells:
+                                d = abs(dx) + abs(dy)
+                                if d < best_d:
+                                    best_d = d
+                                    best = cells[p]
+                    if best is not None and best_d <= 3:
+                        extra.append(((nx, ny), best))
+            for p, c in extra:
+                if p not in cells and p not in hatch_px:
+                    cells[p] = c
+                    changed = True
+        if not cells:
+            return wall.copy()
+        xs = [p[0] for p in cells]
+        ys = [p[1] for p in cells]
+        minx, miny, maxx, maxy = min(xs), min(ys), max(xs), max(ys)
+        out = Image.new("RGBA", (maxx - minx + 1, maxy - miny + 1), CLEAR)
+        op = out.load()
+        for (x, y), c in cells.items():
+            op[x - minx, y - miny] = c
+        # texture_origin so this image lands on the same screen pixels.
+        # tl = cell - size/2 + origin  => origin = tl - cell + size/2
+        # We stored absolute screen coords. cell center:
+        cell = (gx * CELL, gx * (CELL // 2))
+        # The image's (0,0) is screen (minx, miny), and that must equal
+        # cell - size/2 + origin.
+        ox = minx - cell[0] + out.size[0] // 2
+        oy = miny - cell[1] + out.size[1] // 2
+        out.info["origin"] = (ox, oy)
+        return out
+
+    west = build(MARK_WALL, 0)
+    east = build(MARK_WALL2, 2)
+    return west, east, west.info["origin"], east.info["origin"]
 
 
-def top_slab(n: int) -> list[tuple[int, int, int, int]]:
-    """Cream pixels from the hatch's top surface, in the order they appear."""
-    col = column(HATCH, 12)
-    cream = []
-    for c in col:
-        r, g, b, a = c
-        if a > 200 and r > 180 and g > 150 and b > 100 and not (g > r + 12):
-            cream.append(c)
-        if len(cream) >= n:
-            break
-    if len(cream) < n:
-        raise SystemExit("hatch top slab shorter than the wall thickness")
-    return cream[:n]
+def flip_h(img: Image.Image) -> Image.Image:
+    return img.transpose(Image.FLIP_LEFT_RIGHT)
 
 
-def build() -> dict[str, list]:
-    # Hatch solid jamb, column 43: outline, cream face, green base, outline.
-    wall_col = column(HATCH, 43)
-    face = wall_col[1:]  # drop the jamb's own back outline; the bay draws one
-    # Eight pixels of the hatch's top surface sit above that face. Same shell
-    # on the solid bay and the window, so the edges still meet.
-    ink = wall_col[0]
-    arris = next(c for c in wall_col if c[0] > 240 and c[1] > 230)
-    template = [ink, *top_slab(8), arris, *face]
-    # Counter front, column 31: white top, green base.
-    bar_col = column(COUNTER, 31)
-    solid = blit_template(template)
-    window = [row[:] for row in solid]
-    punch_window(window, template, reveal_color(), glass_color())
-    # Edge columns of the window must remain the solid shell.
-    for y, row in enumerate(window):
-        row[0] = solid[y][0]
-        row[1] = solid[y][1]
-        row[CELL - 2] = solid[y][CELL - 2]
-        row[CELL - 1] = solid[y][CELL - 1]
-    bar = blit_template(bar_col)
-    modules = {
-        "wall_se": solid,
-        "wall_sw": flip_h(solid),
-        "window_se": window,
-        "window_sw": flip_h(window),
-        "door_se": [row[:] for row in solid],
-        "wall_corner_east": [row[:] for row in solid],
-        "wall_corner_west": [row[:] for row in solid],
-        "wall_corner_south": [row[:] for row in solid],
-        "wall_corner_north": [row[:] for row in solid],
-        "counter_run": bar,
-    }
-    return modules
+def save(img: Image.Image, name: str) -> None:
+    path = DINER / name
+    img.save(path)
+    print(f"wrote {path} {img.size}")
+
+
+def preview(wall, west, east, hatch, w_origin, west_o, east_o, h_origin) -> None:
+    # NE run gx 2..6, window at gx 4. Plus a solid-solid pair.
+    canvas: dict = {}
+    for gx in range(2, 8):
+        if gx == 4:
+            stamp(canvas, hatch, gx, -1, h_origin, MARK_WIN)
+        elif gx == 3:
+            stamp(canvas, west, gx, -1, west_o, MARK_WALL)
+        elif gx == 5:
+            stamp(canvas, east, gx, -1, east_o, MARK_WALL)
+        else:
+            stamp(canvas, wall, gx, -1, w_origin, MARK_WALL)
+    if not canvas:
+        return
+    xs = [p[0] for p in canvas]
+    ys = [p[1] for p in canvas]
+    minx, miny = min(xs), min(ys)
+    img = Image.new("RGBA", (max(xs) - minx + 1, max(ys) - miny + 1), (32, 36, 32, 255))
+    px = img.load()
+    for (x, y), (c, m) in canvas.items():
+        if m & MARK_WIN and m & MARK_WALL:
+            px[x - minx, y - miny] = (255, 0, 0, 255)
+        else:
+            px[x - minx, y - miny] = c
+    big = img.resize((img.width * 3, img.height * 3), Image.NEAREST)
+    out = Path("/tmp/wall_meet_preview.png")
+    big.save(out)
+    print("preview", out, img.size)
 
 
 def main() -> None:
-    modules = build()
-    for name, img in modules.items():
-        path = DINER / f"{name}.png"
-        write_png(path, img)
-        print(f"{name} {len(img[0])}x{len(img)}")
+    hatch = Image.open(HATCH_PATH).convert("RGBA")
+    wall = build_wall(hatch)
+    w_origin = align_wall_origin(wall, hatch)
+    west, east, west_o, east_o = fit_neighbors(wall, hatch, w_origin)
+    h_origin = origin_for(hatch.size)
+
+    # Prove solids abut, and the fitted bays meet the hatch without covering it.
+    pair: dict = {}
+    stamp(pair, wall, 0, 0, w_origin, MARK_WALL)
+    stamp(pair, wall, 1, 0, w_origin, MARK_WALL2)
+    print("solid-solid overlap, contact", marks_touch(pair, MARK_WALL, MARK_WALL2))
+
+    meet: dict = {}
+    stamp(meet, west, 0, 0, west_o, MARK_WALL)
+    stamp(meet, hatch, 1, 0, h_origin, MARK_WIN)
+    stamp(meet, east, 2, 0, east_o, MARK_WALL2)
+    print("west-hatch overlap, contact", marks_touch(meet, MARK_WALL, MARK_WIN))
+    print("east-hatch overlap, contact", marks_touch(meet, MARK_WALL2, MARK_WIN))
+    print("west origin", west_o, "east origin", east_o)
+    print("wall origin", w_origin, "hatch origin", h_origin, "wall", wall.size, "hatch", hatch.size)
+
+    save(wall, "wall_se.png")
+    save(flip_h(wall), "wall_sw.png")
+    save(west, "wall_se_west.png")
+    save(east, "wall_se_east.png")
+    # Northwest neighbors are the same bays mirrored. flip_h in the TileSet
+    # would also work; these files keep the SW sources explicit.
+    save(flip_h(west), "wall_sw_west.png")
+    save(flip_h(east), "wall_sw_east.png")
+    preview(wall, west, east, hatch, w_origin, west_o, east_o, h_origin)
 
 
 if __name__ == "__main__":

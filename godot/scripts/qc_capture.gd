@@ -110,6 +110,10 @@ func run(host: LevelBase) -> void:
 	report["shots"].append("OO_CAPTURE_corner_west")
 	await _shot_zoom("OO_CAPTURE_corner_north", Vector2i(-1, -1), 3.4)
 	report["shots"].append("OO_CAPTURE_corner_north")
+	await _shot_zoom("OO_CAPTURE_wall_tilemap_west", Vector2i(-1, 4), 2.8)
+	report["shots"].append("OO_CAPTURE_wall_tilemap_west")
+	await _shot_zoom("OO_CAPTURE_bar", Vector2i(4, 1), 2.6)
+	report["shots"].append("OO_CAPTURE_bar")
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false

@@ -1,8 +1,8 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: one-cell wall bays cut from the hatch jamb. Window cells keep that shell
-## and open the hatch glass. Two windows on the NE wall, two on the NW wall.
+## Walls: the window cell is props/hatch_se.png, twice on the NE wall and twice on the NW wall.
+## Solid bays are separate cells fitted to that hatch so neighbors abut.
 ## Diamond Down 64×32, nearest, scale 1. Neighbors abut. No span, no volume fill.
 ## No stretch / seal / densify / painted spans / volume hull. Ring is blockers + QC probes.
 ## Envelope: no HULL_ROOF polygon (grey volume); door/lantern stamps stay.
@@ -1111,21 +1111,43 @@ func _place_wall_tilemap() -> void:
 	_paint_wall_modules(layer)
 
 
+## Source ids for the wall TileSet. Window is the diner hatch, not a redraw.
+const WALL_SE := 0
+const WALL_SE_WEST := 1
+const WALL_SE_EAST := 2
+const WALL_SW := 3
+const WALL_SW_WEST := 4
+const WALL_SW_EAST := 5
+const WALL_WIN := 6
+
+
 func _make_wall_tileset() -> TileSet:
 	var tileset := TileSet.new()
 	tileset.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var order: Array[String] = [
-		"wall_se", "wall_sw", "window_se", "window_sw",
-		"door_se",
-		"wall_corner_south", "wall_corner_east", "wall_corner_west", "wall_corner_north",
+	## Origins are the ones that put each cell on the hatch's edge. See
+	## tools/build_hatch_wall_set.py. A shared centering formula leaves a gap.
+	var specs: Array = [
+		["res://assets/tiles/diner/wall_se.png", Vector2i(0, 21)],
+		["res://assets/tiles/diner/wall_se_west.png", Vector2i(1, 20)],
+		["res://assets/tiles/diner/wall_se_east.png", Vector2i(-1, 20)],
+		["res://assets/tiles/diner/wall_sw.png", Vector2i(0, 21)],
+		["res://assets/tiles/diner/wall_sw_west.png", Vector2i(-1, 20)],
+		["res://assets/tiles/diner/wall_sw_east.png", Vector2i(1, 20)],
+		["res://assets/props/hatch_se.png", Vector2i(0, 21)],
 	]
-	for i in order.size():
-		var tex := _load_native_wall(order[i])
+	for i in specs.size():
+		var path: String = specs[i][0]
+		var origin: Vector2i = specs[i][1]
+		var tex := load(path) as Texture2D
 		if tex == null:
-			push_error("native wall missing: " + order[i])
+			var img := Image.load_from_file(path)
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+		if tex == null:
+			push_error("wall tile missing: " + path)
 			continue
 		var src := TileSetAtlasSource.new()
 		src.texture = tex
@@ -1133,9 +1155,13 @@ func _make_wall_tileset() -> TileSet:
 		src.create_tile(Vector2i(0, 0))
 		var data := src.get_tile_data(Vector2i(0, 0), 0)
 		if data:
-			## Diamond sits on the wall top face; face hangs below the cell.
-			var oy := int((float(tex.get_height()) - float(IsoHelper.TILE_H)) * 0.5)
-			data.texture_origin = Vector2i(0, oy)
+			data.texture_origin = origin
+		if i == WALL_WIN:
+			var alt := src.create_alternative_tile(Vector2i(0, 0))
+			var flipped := src.get_tile_data(Vector2i(0, 0), alt)
+			if flipped:
+				flipped.flip_h = true
+				flipped.texture_origin = origin
 		tileset.add_source(src, i)
 	return tileset
 
@@ -1154,27 +1180,39 @@ func _load_native_wall(tile_id: String) -> Texture2D:
 
 
 func _paint_wall_modules(layer: TileMapLayer) -> void:
-	const ID_SE := 0
-	const ID_SW := 1
-	const ID_WIN := 2
-	const ID_WIN_SW := 3
 	## One cell, one bay. NE wall is gy=-1 (down-right). NW wall is gx=-1 (down-left).
-	## Windows: twice on each of those walls. Kitchen window stays one of the NE pair.
+	## The window cell is the hatch module, twice on each of those walls.
+	## The bay on either side is cut to the hatch's outline so the seam is not covered.
 	var ne_windows := [4, KITCHEN_WINDOW.x]
 	var nw_windows := [2, 6]
 	for gx in range(0, FLOOR_W):
-		var north_id := ID_WIN if gx in ne_windows else ID_SE
-		layer.set_cell(Vector2i(gx, -1), north_id, Vector2i(0, 0))
-		layer.set_cell(Vector2i(gx, FLOOR_H), ID_SE, Vector2i(0, 0))
+		var north_id := WALL_SE
+		var north_alt := 0
+		if gx in ne_windows:
+			north_id = WALL_WIN
+		elif (gx + 1) in ne_windows:
+			north_id = WALL_SE_WEST
+		elif (gx - 1) in ne_windows:
+			north_id = WALL_SE_EAST
+		layer.set_cell(Vector2i(gx, -1), north_id, Vector2i(0, 0), north_alt)
+		layer.set_cell(Vector2i(gx, FLOOR_H), WALL_SE, Vector2i(0, 0))
 	for gy in range(0, FLOOR_H):
-		var west_id := ID_WIN_SW if gy in nw_windows else ID_SW
-		layer.set_cell(Vector2i(-1, gy), west_id, Vector2i(0, 0))
-		layer.set_cell(Vector2i(FLOOR_W, gy), ID_SW, Vector2i(0, 0))
+		var west_id := WALL_SW
+		var west_alt := 0
+		if gy in nw_windows:
+			west_id = WALL_WIN
+			west_alt = 1
+		elif (gy + 1) in nw_windows:
+			west_id = WALL_SW_WEST
+		elif (gy - 1) in nw_windows:
+			west_id = WALL_SW_EAST
+		layer.set_cell(Vector2i(-1, gy), west_id, Vector2i(0, 0), west_alt)
+		layer.set_cell(Vector2i(FLOOR_W, gy), WALL_SW, Vector2i(0, 0))
 	## Tips are the same bay, so the run continues into the corner without a wing.
-	layer.set_cell(Vector2i(FLOOR_W, -1), ID_SE, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, -1), ID_SE, Vector2i(0, 0))
-	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_SE, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, FLOOR_H), ID_SW, Vector2i(0, 0))
+	layer.set_cell(Vector2i(FLOOR_W, -1), WALL_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, -1), WALL_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), WALL_SE, Vector2i(0, 0))
+	layer.set_cell(Vector2i(-1, FLOOR_H), WALL_SW, Vector2i(0, 0))
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
 	var d := b - a
