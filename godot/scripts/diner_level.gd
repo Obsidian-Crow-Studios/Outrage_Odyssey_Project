@@ -1,10 +1,10 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: native wall_se / wall_sw TileSet modules (visibly tiled panels). No span painter.
-## Jeremias 2026-09-28: continuous hull REJECTED (mac15). Lock = tiled wall_se/wall_sw exterior shell;
-## door / window / corners stay separate. Continuous PNGs unused. Scale 1, nearest.
-## No stretch / seal / densify / painted spans / volume hull. Ring is blockers + QC probes.
+## Walls: approved ring PNGs as TileSet scene cells (scenes/walls/). Scale 1, nearest.
+## No stretch / flip / rotate / recolor / painted spans / volume hull.
+## Panels step one iso cell: +gx = (+32,+16) NE/SE slope, +gy = (-32,+16) NW/SW slope.
+## Ring blockers + hidden QC probes stay. Visible shell is only the approved tiles.
 ## Envelope: no HULL_ROOF polygon (grey volume); door/lantern stamps stay.
 ## mac28: env_corner_a/b stamps REMOVED (orphan floaters in grey void).
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
@@ -35,11 +35,14 @@ const SIDEWALK_PAD := 2
 ## Full street ring under/around the sidewalk (plate gospel). Do NOT thin for zoom —
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
-## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
-## VISIBLE hull = TileMapLayer: wall_se/wall_sw modules + separate door/window/corners.
+## VISIBLE hull = TileMapLayer scene cells from assets/tiles/diner/ring/.
 ## Hidden ring stamps stay off-camera for QC kitchen_l + collision only.
-## Volume-paint `_place_wall_fill` is parked (Jeremias HARD LOCK).
-## Do not seal, densify, or WALL_FIT these modules on the live TileSet.
+## Volume-paint `_place_wall_fill` is parked. Do not seal or WALL_FIT the ring tiles.
+## NE run (gx) is 12 panels, NW run (gy) is 10, matching the 12×10 floor.
+## Two windows on each back run, indices 3 and 7 from the north corner. Front runs solid.
+const RING_NE_COUNT := 12
+const RING_NW_COUNT := 10
+const RING_WIN_AT := [3, 7]
 const WALL_STAMP_STEP := 1.0
 const WALL_NATIVE_SCALE := 1.0
 ## Screen nudge: register pedestal onto the BarSlab run (customer-side / +Y).
@@ -199,6 +202,8 @@ const BROKEN_MAX_W := {
 }
 
 var _tex_cache: Dictionary = {}
+var _wall_scene_ids: Dictionary = {}
+var _wall_verify_retried := false
 
 
 func _ready() -> void:
@@ -1093,23 +1098,39 @@ func _place_wall_fill() -> void:
 
 
 func _place_wall_tilemap() -> void:
-	## Native 64x80 wall_se/wall_sw tiled modules on one isometric TileSet. Not span PNGs.
+	## Approved ring as isometric TileSet scene cells. Not span PNGs, not volume paint.
 	var root := world.get_node_or_null("Walls") as Node2D
 	if root == null:
 		root = Node2D.new()
 		root.name = "Walls"
 		world.add_child(root)
+	## Behind actors (z 0) and the envelope door (z -4). Above the floor (z -10).
 	root.z_index = -5
+	root.z_as_relative = true
 	root.y_sort_enabled = false
 	for child in root.get_children():
 		child.queue_free()
+	var tileset := _make_wall_tileset()
+	var panels := _make_wall_layer("Panels", 0, tileset)
+	var corners := _make_wall_layer("Corners", 1, tileset)
+	root.add_child(panels)
+	root.add_child(corners)
+	_paint_wall_modules(panels, corners)
+	## Scene tiles spawn in update_internals. Atlas coord is always (0, 0);
+	## the scene id is the alternative tile.
+	panels.update_internals()
+	corners.update_internals()
+	_verify_wall_ring.call_deferred()
+
+
+func _make_wall_layer(layer_name: String, z: int, tileset: TileSet) -> TileMapLayer:
 	var layer := TileMapLayer.new()
-	layer.name = "Modules"
+	layer.name = layer_name
 	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	layer.y_sort_enabled = false
-	layer.tile_set = _make_wall_tileset()
-	root.add_child(layer)
-	_paint_wall_modules(layer)
+	layer.z_index = z
+	layer.tile_set = tileset
+	return layer
 
 
 func _make_wall_tileset() -> TileSet:
@@ -1118,65 +1139,229 @@ func _make_wall_tileset() -> TileSet:
 	tileset.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
-	var order: Array[String] = [
-		"wall_se", "wall_sw", "door_se", "window_se",
-		"wall_corner_south", "wall_corner_east", "wall_corner_west", "wall_corner_north",
+	var src := TileSetScenesCollectionSource.new()
+	_wall_scene_ids.clear()
+	var names: Array[String] = [
+		"corner_north", "corner_south", "corner_east", "corner_west",
+		"ne_solid", "ne_window", "nw_solid", "nw_window", "se_solid", "sw_solid",
 	]
-	for i in order.size():
-		var tex := _load_native_wall(order[i])
-		if tex == null:
-			push_error("native wall missing: " + order[i])
+	for tile_name in names:
+		var path := "res://scenes/walls/%s.tscn" % tile_name
+		var scene := load(path) as PackedScene
+		if scene == null:
+			push_error("wall scene missing: " + path)
 			continue
-		var src := TileSetAtlasSource.new()
-		src.texture = tex
-		src.texture_region_size = Vector2i(tex.get_width(), tex.get_height())
-		src.create_tile(Vector2i(0, 0))
-		var data := src.get_tile_data(Vector2i(0, 0), 0)
-		if data:
-			## Diamond sits on the wall top face; face hangs below the cell.
-			var oy := int((float(tex.get_height()) - float(IsoHelper.TILE_H)) * 0.5)
-			data.texture_origin = Vector2i(0, oy)
-		tileset.add_source(src, i)
+		var sid := src.create_scene_tile(scene)
+		_wall_scene_ids[tile_name] = sid
+	tileset.add_source(src, 0)
 	return tileset
 
 
-func _load_native_wall(tile_id: String) -> Texture2D:
-	## Prefer imported PNG (fix_alpha_border off). Fall back to raw load if not imported yet.
-	var path := "res://assets/tiles/diner/%s.png" % tile_id
-	if ResourceLoader.exists(path):
-		var tex := load(path) as Texture2D
-		if tex:
-			return tex
-	var img := Image.load_from_file(path)
-	if img == null or img.is_empty():
-		return null
-	return ImageTexture.create_from_image(img)
+func _paint_wall_modules(panels: TileMapLayer, corners: TileMapLayer) -> void:
+	## Cells are one iso step apart, so shared scene offsets abut at (+32,+16) / (-32,+16).
+	## corner_north (-1,-1), corner_east (13,-1), corner_west (-1,10), corner_south (12,10).
+	## Lower arms use the opposite slope: east continues with SW, west continues with SE.
+	if _wall_scene_ids.size() < 10:
+		push_error("wall ring tileset incomplete")
+		return
+	var src := 0
+	var atlas := Vector2i.ZERO
+	corners.set_cell(Vector2i(-1, -1), src, atlas, int(_wall_scene_ids["corner_north"]))
+	corners.set_cell(Vector2i(FLOOR_W + 1, -1), src, atlas, int(_wall_scene_ids["corner_east"]))
+	corners.set_cell(Vector2i(-1, FLOOR_H), src, atlas, int(_wall_scene_ids["corner_west"]))
+	corners.set_cell(Vector2i(FLOOR_W, FLOOR_H), src, atlas, int(_wall_scene_ids["corner_south"]))
+	var win := {}
+	for i in RING_WIN_AT:
+		win[int(i)] = true
+	for j in RING_NE_COUNT:
+		var ne_id: int = int(_wall_scene_ids["ne_window"] if win.has(j) else _wall_scene_ids["ne_solid"])
+		panels.set_cell(Vector2i(1 + j, -1), src, atlas, ne_id)
+		var se_id: int = int(_wall_scene_ids["se_solid"])
+		panels.set_cell(Vector2i(j, FLOOR_H), src, atlas, se_id)
+	for i in RING_NW_COUNT:
+		var nw_id: int = int(_wall_scene_ids["nw_window"] if win.has(i) else _wall_scene_ids["nw_solid"])
+		panels.set_cell(Vector2i(-1, i), src, atlas, nw_id)
+		var sw_id: int = int(_wall_scene_ids["sw_solid"])
+		panels.set_cell(Vector2i(FLOOR_W + 1, i), src, atlas, sw_id)
 
 
-func _paint_wall_modules(layer: TileMapLayer) -> void:
-	const ID_SE := 0
-	const ID_SW := 1
-	const ID_DOOR := 2
-	const ID_WIN := 3
-	const ID_SOUTH := 4
-	const ID_EAST := 5
-	const ID_WEST := 6
-	const ID_NORTH := 7
-	## mac26: mac25 step-2 SE/SW bay runs + distinct native corner tips.
-	## No TileMap rotate-as-fix. No UV plate warp. No continuous/span/volume.
-	for gx in range(0, FLOOR_W, 2):
-		layer.set_cell(Vector2i(gx, -1), ID_SE, Vector2i(0, 0))
-		layer.set_cell(Vector2i(gx, FLOOR_H), ID_SE, Vector2i(0, 0))
-	layer.set_cell(KITCHEN_WINDOW, ID_WIN, Vector2i(0, 0))
-	layer.set_cell(Vector2i(DOOR_X, FLOOR_H), ID_DOOR, Vector2i(0, 0))
-	for gy in range(0, FLOOR_H, 2):
-		layer.set_cell(Vector2i(-1, gy), ID_SW, Vector2i(0, 0))
-		layer.set_cell(Vector2i(FLOOR_W, gy), ID_SW, Vector2i(0, 0))
-	## Distinct tips — Diamond Down screen map
-	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_SOUTH, Vector2i(0, 0))  ## south tip
-	layer.set_cell(Vector2i(FLOOR_W, -1), ID_EAST, Vector2i(0, 0))         ## east tip
-	layer.set_cell(Vector2i(-1, FLOOR_H), ID_WEST, Vector2i(0, 0))          ## west tip
-	layer.set_cell(Vector2i(-1, -1), ID_NORTH, Vector2i(0, 0))              ## north tip
+func _wall_tree_dump() -> String:
+	var root := world.get_node_or_null("Walls")
+	if root == null:
+		return "no Walls node"
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("ids %s" % str(_wall_scene_ids))
+	_dump_node(root, 0, lines)
+	return "\n".join(lines)
+
+
+func _dump_node(node: Node, depth: int, lines: PackedStringArray) -> void:
+	var extra := ""
+	if node is Sprite2D:
+		var spr := node as Sprite2D
+		extra = " tex=%s" % str(spr.texture)
+	if node is TileMapLayer:
+		var layer := node as TileMapLayer
+		extra = " cell(-1,-1)=%s/%s" % [layer.get_cell_source_id(Vector2i(-1, -1)), layer.get_cell_alternative_tile(Vector2i(-1, -1))]
+	lines.append("%s%s %s%s" % ["  ".repeat(depth), node.name, node.get_class(), extra])
+	if depth > 3:
+		return
+	for child in node.get_children():
+		_dump_node(child, depth + 1, lines)
+
+
+func wall_ring_entries() -> Array:
+	## Top-left of each ring sprite in World space. Empty until scene tiles instantiate.
+	var out: Array = []
+	var root := world.get_node_or_null("Walls")
+	if root == null:
+		return out
+	_collect_wall_sprites(root, out)
+	return out
+
+
+func _collect_wall_sprites(node: Node, out: Array) -> void:
+	if node is Sprite2D:
+		var spr := node as Sprite2D
+		var tex := spr.texture
+		if tex != null:
+			var tl := world.to_local(spr.global_position)
+			if spr.centered:
+				tl -= Vector2(tex.get_width(), tex.get_height()) * spr.scale * 0.5
+			out.append({
+				"name": spr.name,
+				"tl": tl,
+				"size": Vector2(tex.get_width(), tex.get_height()),
+				"scale": spr.scale,
+				"centered": spr.centered,
+				"flip_h": spr.flip_h,
+				"flip_v": spr.flip_v,
+				"rot": spr.rotation,
+				"filter": int(spr.texture_filter),
+			})
+	for child in node.get_children():
+		_collect_wall_sprites(child, out)
+
+
+func _verify_wall_ring() -> void:
+	var entries := wall_ring_entries()
+	if entries.is_empty():
+		if not _wall_verify_retried:
+			_wall_verify_retried = true
+			_verify_wall_ring.call_deferred()
+		else:
+			push_error("wall ring: no scene sprites instantiated\n" + _wall_tree_dump())
+		return
+	var fails := _wall_join_failures(entries)
+	if fails.is_empty():
+		print("wall ring joins ok (%d sprites)" % entries.size())
+	else:
+		for msg in fails:
+			push_error("wall ring: " + str(msg))
+
+
+func _wall_join_failures(entries: Array) -> PackedStringArray:
+	## In-engine check of the measured joins. Top-left deltas, scale 1, no flip/rotate.
+	var fails := PackedStringArray()
+	var by := {}
+	for e in entries:
+		var key := str(e["name"])
+		if not by.has(key):
+			by[key] = []
+		(by[key] as Array).append(e)
+		var sc: Vector2 = e["scale"]
+		if absf(sc.x - 1.0) > 0.001 or absf(sc.y - 1.0) > 0.001:
+			fails.append("%s scale %s" % [key, sc])
+		if bool(e["centered"]):
+			fails.append("%s centered" % key)
+		if bool(e["flip_h"]) or bool(e["flip_v"]) or absf(float(e["rot"])) > 0.001:
+			fails.append("%s transformed" % key)
+		var filt := int(e["filter"])
+		if filt != CanvasItem.TEXTURE_FILTER_NEAREST and filt != CanvasItem.TEXTURE_FILTER_PARENT_NODE:
+			fails.append("%s filter %d" % [key, filt])
+	var ne := _sorted_tls(by, ["ne_solid", "ne_window"], true)
+	var nw := _sorted_tls(by, ["nw_solid", "nw_window"], false)
+	var se := _sorted_tls(by, ["se_solid"], true)
+	var sw := _sorted_tls(by, ["sw_solid"], false)
+	_expect_step(fails, "ne", ne, Vector2(32, 16))
+	_expect_step(fails, "nw", nw, Vector2(-32, 16))
+	_expect_step(fails, "se", se, Vector2(32, 16))
+	_expect_step(fails, "sw", sw, Vector2(-32, 16))
+	if ne.size() != RING_NE_COUNT:
+		fails.append("ne count %d" % ne.size())
+	if nw.size() != RING_NW_COUNT:
+		fails.append("nw count %d" % nw.size())
+	if se.size() != RING_NE_COUNT:
+		fails.append("se count %d" % se.size())
+	if sw.size() != RING_NW_COUNT:
+		fails.append("sw count %d" % sw.size())
+	var cn_v: Vector2 = _only_tl(by, "corner_north", fails)
+	var cs_v: Vector2 = _only_tl(by, "corner_south", fails)
+	var ce_v: Vector2 = _only_tl(by, "corner_east", fails)
+	var cw_v: Vector2 = _only_tl(by, "corner_west", fails)
+	var have_cn := by.has("corner_north")
+	var have_cs := by.has("corner_south")
+	var have_ce := by.has("corner_east")
+	var have_cw := by.has("corner_west")
+	if have_cn and nw.size() > 0:
+		_expect_delta(fails, "cn->nw", nw[0] - cn_v, Vector2(-32, 16))
+	if have_cn and ne.size() > 0:
+		_expect_delta(fails, "cn->ne", ne[0] - cn_v, Vector2(64, 16))
+	if have_cw and nw.size() > 0:
+		_expect_delta(fails, "cw->nw", nw[nw.size() - 1] - cw_v, Vector2(32, -16))
+	if have_ce and ne.size() > 0:
+		_expect_delta(fails, "ce->ne", ne[ne.size() - 1] - ce_v, Vector2(-32, -16))
+	if have_cw and se.size() > 0:
+		_expect_delta(fails, "cw->se", se[0] - cw_v, Vector2(32, 32))
+	if have_ce and sw.size() > 0:
+		_expect_delta(fails, "ce->sw", sw[0] - ce_v, Vector2(-32, 32))
+	if have_cs and se.size() > 0:
+		_expect_delta(fails, "cs->se", se[se.size() - 1] - cs_v, Vector2(-32, -16))
+	if have_cs and sw.size() > 0:
+		_expect_delta(fails, "cs->sw", sw[sw.size() - 1] - cs_v, Vector2(64, -16))
+	var ne_wins := 0
+	var nw_wins := 0
+	if by.has("ne_window"):
+		ne_wins = (by["ne_window"] as Array).size()
+	if by.has("nw_window"):
+		nw_wins = (by["nw_window"] as Array).size()
+	if ne_wins != 2:
+		fails.append("ne windows %d" % ne_wins)
+	if nw_wins != 2:
+		fails.append("nw windows %d" % nw_wins)
+	return fails
+
+
+func _sorted_tls(by: Dictionary, names: Array, by_x: bool) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	for n in names:
+		if not by.has(n):
+			continue
+		for e in by[n]:
+			pts.append(e["tl"])
+	pts.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		if by_x:
+			return a.x < b.x if not is_equal_approx(a.x, b.x) else a.y < b.y
+		return a.y < b.y if not is_equal_approx(a.y, b.y) else a.x < b.x
+	)
+	return pts
+
+
+func _only_tl(by: Dictionary, tile_name: String, fails: PackedStringArray) -> Vector2:
+	if not by.has(tile_name) or (by[tile_name] as Array).size() != 1:
+		fails.append("%s missing" % tile_name)
+		return Vector2.ZERO
+	return (by[tile_name] as Array)[0]["tl"]
+
+
+func _expect_step(fails: PackedStringArray, label: String, pts: Array[Vector2], step: Vector2) -> void:
+	for i in range(1, pts.size()):
+		_expect_delta(fails, "%s[%d]" % [label, i], pts[i] - pts[i - 1], step)
+
+
+func _expect_delta(fails: PackedStringArray, label: String, got: Vector2, want: Vector2) -> void:
+	if absf(got.x - want.x) > 0.51 or absf(got.y - want.y) > 0.51:
+		fails.append("%s got %s want %s" % [label, got, want])
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
 	var d := b - a
