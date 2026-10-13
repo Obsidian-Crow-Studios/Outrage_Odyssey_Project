@@ -110,6 +110,7 @@ func run(host: LevelBase) -> void:
 	report["shots"].append("OO_CAPTURE_corner_west")
 	await _shot_zoom("OO_CAPTURE_corner_north", Vector2i(-1, -1), 3.4)
 	report["shots"].append("OO_CAPTURE_corner_north")
+	await _shot_ring_proof(report)
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n is GameNPC:
 			(n as GameNPC).is_frozen = false
@@ -1051,6 +1052,89 @@ func _crop_saved(src: String, dest: String, w: int, h: int, up: int) -> void:
 	var y0 := clampi(cy - h / 2, 0, img.get_height() - h)
 	var cut := img.get_region(Rect2i(x0, y0, w, h))
 	cut.save_png(OUT_DIR + "/" + dest + ".png")
+
+
+func _shot_ring_proof(report: Dictionary) -> void:
+	## Full diner plus a close-up of each corner and each window run.
+	var diner := level as Node
+	var entries: Array = []
+	if diner and diner.has_method("wall_ring_entries"):
+		entries = diner.call("wall_ring_entries")
+	var fails: PackedStringArray = PackedStringArray()
+	if diner and diner.has_method("_wall_join_failures"):
+		fails = diner.call("_wall_join_failures", entries)
+	var fail_list: Array = []
+	for msg in fails:
+		fail_list.append(str(msg))
+	report["ring_sprites"] = entries.size()
+	report["ring_join_ok"] = fail_list.is_empty() and entries.size() > 0
+	report["ring_join_fails"] = fail_list
+	var dump := {"sprites": [], "fails": fail_list, "ok": report["ring_join_ok"]}
+	for e in entries:
+		var tl: Vector2 = e["tl"]
+		var sz: Vector2 = e["size"]
+		dump["sprites"].append({
+			"name": e["name"],
+			"tl": [tl.x, tl.y],
+			"size": [sz.x, sz.y],
+			"scale": [e["scale"].x, e["scale"].y],
+			"centered": e["centered"],
+			"flip_h": e["flip_h"],
+			"rot": e["rot"],
+			"filter": e["filter"],
+		})
+	var wf := FileAccess.open(OUT_DIR + "/wall_ring_measure.json", FileAccess.WRITE)
+	if wf:
+		wf.store_string(JSON.stringify(dump, "\t"))
+		wf.close()
+	await _shot("ring_diner_full")
+	report["shots"].append("ring_diner_full")
+	await _shot_world("ring_corner_north", _ring_aim(entries, ["corner_north"]), 2.4)
+	await _shot_world("ring_corner_east", _ring_aim(entries, ["corner_east"]), 2.4)
+	await _shot_world("ring_corner_south", _ring_aim(entries, ["corner_south"]), 2.4)
+	await _shot_world("ring_corner_west", _ring_aim(entries, ["corner_west"]), 2.4)
+	await _shot_world("ring_windows_ne", _ring_aim(entries, ["ne_solid", "ne_window"]), 1.7)
+	await _shot_world("ring_windows_nw", _ring_aim(entries, ["nw_solid", "nw_window"]), 1.7)
+	report["shots"].append("ring_corner_north")
+	report["shots"].append("ring_corner_east")
+	report["shots"].append("ring_corner_south")
+	report["shots"].append("ring_corner_west")
+	report["shots"].append("ring_windows_ne")
+	report["shots"].append("ring_windows_nw")
+
+
+func _ring_aim(entries: Array, wanted: Array) -> Vector2:
+	var acc := Vector2.ZERO
+	var n := 0
+	for e in entries:
+		if not wanted.has(str(e["name"])):
+			continue
+		var tl: Vector2 = e["tl"]
+		var sz: Vector2 = e["size"]
+		acc += tl + sz * 0.5
+		n += 1
+	if n == 0:
+		return level.venue_camera_center
+	return acc / float(n)
+
+
+func _shot_world(name: String, local: Vector2, zoom: float) -> void:
+	var cam := level._game_camera()
+	if cam == null:
+		await _shot(name)
+		return
+	var saved_center: Vector2 = level.venue_camera_center
+	var saved_zoom := cam.zoom
+	level.venue_camera_center = level.world.to_global(local)
+	cam.zoom = Vector2(zoom, zoom)
+	level._apply_venue_camera()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _shot(name)
+	level.venue_camera_center = saved_center
+	cam.zoom = saved_zoom
+	level._apply_venue_camera()
+	await get_tree().process_frame
 
 
 func _shot_zoom(name: String, cell: Vector2i, zoom: float) -> void:
