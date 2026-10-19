@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/diner/ring/corner_east.png" id="1_tex"]
+
+[node name="corner_east" type="Node2D"]
+z_index = 1
+
+[node name="corner_east" type="Sprite2D" parent="."]
+texture_filter = 1
+centered = false
+position = Vector2(-32, -69)
+texture = ExtResource("1_tex")
