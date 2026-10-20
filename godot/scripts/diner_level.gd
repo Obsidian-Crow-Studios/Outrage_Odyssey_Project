@@ -1136,6 +1136,10 @@ func _place_wall_tilemap() -> void:
 	for child in root.get_children():
 		child.queue_free()
 	var tileset := _make_wall_tileset()
+	## Panels z 0. se_solid / sw_solid scene roots are z 1 so the cream front
+	## wall draws over the back-wall green at the tips. East already did this
+	## by child order (SW added after NE). West did not (NW added after SE),
+	## so the last NW green band painted onto the first SE cream.
 	var panels := _make_wall_layer("Panels", 0, tileset)
 	var corners := _make_wall_layer("Corners", 1, tileset)
 	root.add_child(panels)
