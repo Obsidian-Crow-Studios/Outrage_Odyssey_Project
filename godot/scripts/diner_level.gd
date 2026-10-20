@@ -5,7 +5,7 @@ extends LevelBase
 ## No stretch / flip / rotate / recolor / painted spans / volume hull.
 ## Panels step one iso cell: +gx = (+32,+16) NE/SE slope, +gy = (-32,+16) NW/SW slope.
 ## Ring blockers + hidden QC probes stay. Visible shell is only the approved tiles.
-## Envelope: no HULL_ROOF polygon (grey volume); door/lantern stamps stay.
+## Envelope: no HULL_ROOF polygon (grey volume). South door and lanterns are wall cells.
 ## mac28: env_corner_a/b stamps REMOVED (orphan floaters in grey void).
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
@@ -1172,7 +1172,7 @@ func _make_wall_tileset() -> TileSet:
 	_wall_scene_ids.clear()
 	var names: Array[String] = [
 		"corner_north", "corner_south", "corner_east", "corner_west",
-		"ne_solid", "ne_window", "nw_solid", "nw_window", "se_solid", "sw_solid",
+		"ne_solid", "ne_window", "nw_solid", "nw_window", "se_solid", "se_door", "se_lantern", "sw_solid",
 	]
 	for tile_name in names:
 		var path := "res://scenes/walls/%s.tscn" % tile_name
@@ -1190,7 +1190,7 @@ func _paint_wall_modules(panels: TileMapLayer, corners: TileMapLayer) -> void:
 	## Cells are one iso step apart, so shared scene offsets abut at (+32,+16) / (-32,+16).
 	## corner_north (-1,-1), corner_east (13,-1), corner_west (-1,10), corner_south (12,10).
 	## Lower arms use the opposite slope: east continues with SW, west continues with SE.
-	if _wall_scene_ids.size() < 10:
+	if _wall_scene_ids.size() < 12:
 		push_error("wall ring tileset incomplete")
 		return
 	var src := 0
@@ -1205,8 +1205,13 @@ func _paint_wall_modules(panels: TileMapLayer, corners: TileMapLayer) -> void:
 	for j in RING_NE_COUNT:
 		var ne_id: int = int(_wall_scene_ids["ne_window"] if win.has(j) else _wall_scene_ids["ne_solid"])
 		panels.set_cell(Vector2i(1 + j, -1), src, atlas, ne_id)
-		var se_id: int = int(_wall_scene_ids["se_solid"])
-		panels.set_cell(Vector2i(j, FLOOR_H), src, atlas, se_id)
+		## Door bay is the (6, 10) entrance. Lanterns sit two bays out, where the old stamps landed.
+		var se_name := "se_solid"
+		if j == DOOR_X:
+			se_name = "se_door"
+		elif j == DOOR_X - 2 or j == DOOR_X + 2:
+			se_name = "se_lantern"
+		panels.set_cell(Vector2i(j, FLOOR_H), src, atlas, int(_wall_scene_ids[se_name]))
 	for i in RING_NW_COUNT:
 		var nw_id: int = int(_wall_scene_ids["nw_window"] if win.has(i) else _wall_scene_ids["nw_solid"])
 		panels.set_cell(Vector2i(-1, i), src, atlas, nw_id)
@@ -1310,7 +1315,7 @@ func _wall_join_failures(entries: Array) -> PackedStringArray:
 			fails.append("%s filter %d" % [key, filt])
 	var ne := _sorted_tls(by, ["ne_solid", "ne_window"], true)
 	var nw := _sorted_tls(by, ["nw_solid", "nw_window"], false)
-	var se := _sorted_tls(by, ["se_solid"], true)
+	var se := _sorted_tls(by, ["se_solid", "se_door", "se_lantern"], true)
 	var sw := _sorted_tls(by, ["sw_solid"], false)
 	_expect_step(fails, "ne", ne, Vector2(32, 16))
 	_expect_step(fails, "nw", nw, Vector2(-32, 16))
@@ -1358,6 +1363,16 @@ func _wall_join_failures(entries: Array) -> PackedStringArray:
 		fails.append("ne windows %d" % ne_wins)
 	if nw_wins != 2:
 		fails.append("nw windows %d" % nw_wins)
+	var se_doors := 0
+	var se_lans := 0
+	if by.has("se_door"):
+		se_doors = (by["se_door"] as Array).size()
+	if by.has("se_lantern"):
+		se_lans = (by["se_lantern"] as Array).size()
+	if se_doors != 1:
+		fails.append("se doors %d" % se_doors)
+	if se_lans != 2:
+		fails.append("se lanterns %d" % se_lans)
 	return fails
 
 
@@ -1512,13 +1527,9 @@ func _place_envelope_roof(env: Node2D, outer: Array[Vector2]) -> void:
 	var ne := outer[1] + rise
 
 
-func _place_envelope_south(env: Node2D, outer: Array[Vector2]) -> void:
-	var sw := outer[3]
-	var se := outer[2]
-	var door := sw.lerp(se, 0.50) + Vector2(0.0, -14.0)
-	_stamp_env(env, "env_door_a", door, 0.44)
-	_stamp_env(env, "env_lantern_l", sw.lerp(se, 0.36) + Vector2(0.0, -28.0), 0.42)
-	_stamp_env(env, "env_lantern_r", sw.lerp(se, 0.64) + Vector2(0.0, -28.0), 0.42)
+func _place_envelope_south(_env: Node2D, _outer: Array[Vector2]) -> void:
+	## Door and lanterns are se_door / se_lantern cells on the south run.
+	pass
 
 
 func _place_envelope_corners(_env: Node2D, _outer: Array[Vector2]) -> void:
