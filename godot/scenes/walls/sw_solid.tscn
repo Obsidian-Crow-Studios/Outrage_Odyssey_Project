@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://assets/tiles/diner/ring/sw_solid.png" id="1_tex"]
 
 [node name="sw_solid" type="Node2D"]
-z_index = 0
+z_index = 1
 
 [node name="sw_solid" type="Sprite2D" parent="."]
 texture_filter = 1
