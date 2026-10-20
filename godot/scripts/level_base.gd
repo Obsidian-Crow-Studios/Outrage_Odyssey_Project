@@ -23,9 +23,9 @@ var heat := 0.0:
 		if heat >= HeatTier.MAX and not is_in_outburst:
 			call_deferred("_outburst_mode")
 
-var health := 100.0:
+var health := Ep1DinerCard.HP_START:
 	set(v):
-		health = clampf(v, 0.0, 100.0)
+		health = clampf(v, 0.0, Ep1DinerCard.HP_START)
 		_update_health_ui()
 		if health <= 0.0:
 			_game_over()
@@ -47,21 +47,23 @@ var escalations_done := 0
 var stolen_value := 0
 var outbursts_done := 0
 var recoveries_done := 0
-var goal_escalations := 3
-var goal_steal_value := 100
-var goal_outbursts := 1
-var goal_recoveries := 1
+var goal_escalations := Ep1DinerCard.GOAL_ESCALATIONS
+var goal_steal_value := Ep1DinerCard.GOAL_STEAL_VALUE
+var goal_outbursts := Ep1DinerCard.GOAL_OUTBURSTS
+var goal_recoveries := Ep1DinerCard.GOAL_RECOVERIES
 
 var venue_id := 1
 var venue_name := ""
 var current_npc: GameNPC = null
 var venue_camera_center := Vector2.INF
 var camera_shake := Vector2.ZERO
-## Ep1 shippable drop: rival / thief / security / lawyer stay deferred.
-var spawn_rival := true
-var spawn_thieves := true
-var spawn_security := true
-var spawn_lawyer := true
+## Ep1 diner card: FOCUS STOLEN, Flavor B, rival, thief, security, Call Lawyer stay off.
+var spawn_focus_stolen := Ep1DinerCard.SPAWN_FOCUS_STOLEN
+var spawn_flavor_b := Ep1DinerCard.SPAWN_FLAVOR_B
+var spawn_rival := Ep1DinerCard.SPAWN_RIVAL
+var spawn_thieves := Ep1DinerCard.SPAWN_THIEVES
+var spawn_security := Ep1DinerCard.SPAWN_SECURITY
+var spawn_lawyer := Ep1DinerCard.SPAWN_LAWYER
 
 # HUD refs
 var hp_fill: ColorRect
@@ -301,7 +303,7 @@ func _update_health_ui() -> void:
 	hp_fill.offset_top = 0.0
 	hp_fill.offset_bottom = 0.0
 	hp_fill.offset_right = 0.0
-	hp_fill.anchor_right = health / 100.0
+	hp_fill.anchor_right = health / Ep1DinerCard.HP_START
 	hp_fill.color = Color(0.2, 0.85, 0.35) if health > 50.0 else Color(0.9, 0.2, 0.2)
 
 
@@ -315,7 +317,7 @@ func _refresh_objectives() -> void:
 		recoveries_done, goal_recoveries,
 	]
 	if held_label:
-		held_label.text = "Held: %d/3" % held_items.size()
+		held_label.text = "Held: %d/%d" % [held_items.size(), Ep1DinerCard.HELD_LOOT_MAX]
 	if _objectives_complete() and not level_finished:
 		_win_level()
 
@@ -390,7 +392,7 @@ func _outburst_mode() -> void:
 		return
 	is_in_outburst = true
 	outbursts_done += 1
-	player.is_invincible = true
+	player.is_invincible = Ep1DinerCard.OUTBURST_INVINCIBLE
 	player.sync_pose(heat, true, true)
 	if not is_live:
 		go_live("extreme")
@@ -401,7 +403,7 @@ func _outburst_mode() -> void:
 	_strip_deferred_cast()
 	_refresh_objectives()
 
-	await get_tree().create_timer(15.0).timeout
+	await get_tree().create_timer(Ep1DinerCard.OUTBURST_SECONDS).timeout
 	if not is_instance_valid(self):
 		return
 	is_in_outburst = false
@@ -411,7 +413,7 @@ func _outburst_mode() -> void:
 	if player.sprite:
 		player.sprite.modulate = Color.WHITE
 		player.sprite.self_modulate = Color.WHITE
-	heat = 0.0
+	heat = Ep1DinerCard.OUTBURST_HEAT_RESET
 	player.sync_pose(heat, is_live, false)
 	_refresh_objectives()
 
@@ -446,17 +448,21 @@ func _handle_dialogue(index: int) -> void:
 	npc.interact_count += 1
 	match index:
 		0:
-			heat += 10.0
+			heat += Ep1DinerCard.heat_for_choice(0)
+			if Ep1DinerCard.goes_live(0):
+				go_live("neutral")
 			gain_clout(15, "polite clapback")
 		1:
-			heat += 25.0
+			heat += Ep1DinerCard.heat_for_choice(1)
 			escalations_done += 1
-			go_live("escalate")
+			if Ep1DinerCard.goes_live(1):
+				go_live("escalate")
 			_spawn_loot(npc.global_position, 20, "Fries")
 		2:
-			heat += 40.0
+			heat += Ep1DinerCard.heat_for_choice(2)
 			escalations_done += 1
-			go_live("extreme")
+			if Ep1DinerCard.goes_live(2):
+				go_live("extreme")
 			gain_clout(25, "manager demand")
 			if spawn_security and randf() < 0.35:
 				_apply_security_hit(20.0)
@@ -508,7 +514,18 @@ func _spawn_lawyer(at: Vector2) -> void:
 
 
 func _strip_deferred_cast() -> void:
-	## Venue flags win: diner keeps Law / security / thief / rival out of Outburst.
+	## Venue flags win: diner keeps deferred cast out of Outburst.
+	if not spawn_focus_stolen:
+		for n in get_tree().get_nodes_in_group("focus_stolen"):
+			if n is Node:
+				(n as Node).queue_free()
+	if not spawn_flavor_b:
+		for n in get_tree().get_nodes_in_group("flavor_b"):
+			if n is Node:
+				(n as Node).queue_free()
+		for n in get_tree().get_nodes_in_group("racial_spike"):
+			if n is Node:
+				(n as Node).queue_free()
 	if not spawn_lawyer:
 		for n in get_tree().get_nodes_in_group("powerup"):
 			if n is Node:
@@ -539,7 +556,7 @@ func _try_player_smash() -> void:
 
 
 func _collect(item: LootItem) -> void:
-	if held_items.size() >= 3:
+	if held_items.size() >= Ep1DinerCard.HELD_LOOT_MAX:
 		return
 	held_items.append({"value": item.value, "name": item.item_name})
 	stolen_value += item.value
@@ -587,11 +604,13 @@ func _recover_from_thief(thief: Thief) -> void:
 	if thief.stolen == null:
 		return
 	var item := thief.stolen
+	if held_items.size() >= Ep1DinerCard.HELD_LOOT_MAX:
+		return
 	held_items.append({"value": item.value, "name": item.item_name})
 	stolen_value += item.value
 	recoveries_done += 1
 	var heal := mini(50, 15 + item.value / 2)
-	health = mini(100.0, health + float(heal))
+	health = mini(Ep1DinerCard.HP_START, health + float(heal))
 	gain_clout(item.value * 2, "snatched back on Live")
 	_flash("Recovered! +%d HP" % heal, Color.GREEN)
 	thief.queue_free()
@@ -670,21 +689,15 @@ func _update_thieves() -> void:
 
 func _magnet_steal() -> void:
 	for n in get_tree().get_nodes_in_group("loot"):
-		if held_items.size() >= 3:
+		if held_items.size() >= Ep1DinerCard.HELD_LOOT_MAX:
 			break
 		if n is LootItem and player.global_position.distance_to((n as Node2D).global_position) < 220.0:
 			_collect(n as LootItem)
 
 
 func _destroy_props() -> void:
-	var smashed := false
-	for n in get_tree().get_nodes_in_group("prop"):
-		if n is Node2D and player.global_position.distance_to((n as Node2D).global_position) < 200.0:
-			gain_clout(15, "chaos clip")
-			n.queue_free()
-			smashed = true
-	if smashed:
-		GameAudio.play("outburst_smash")
+	## In-place intact→broken swap lives on the venue. No destroy radius.
+	pass
 
 
 # --- End states ---
@@ -697,7 +710,7 @@ func _win_level() -> void:
 	live_banner.visible = false
 	if rec_dot:
 		rec_dot.visible = false
-	end_title.text = "Venue Dominated"
+	end_title.text = Ep1DinerCard.WIN_TITLE
 	end_subtitle.text = "Clout: %d\nTrend Potential: High" % clout
 	end_panel.visible = true
 	GameAudio.play("win_venue_dominated")
@@ -712,7 +725,7 @@ func _game_over() -> void:
 	live_banner.visible = false
 	if rec_dot:
 		rec_dot.visible = false
-	end_title.text = "Bit Ended"
+	end_title.text = Ep1DinerCard.LOSE_TITLE
 	end_subtitle.text = "Security shut it down.\nClout: %d" % clout
 	end_panel.visible = true
 	GameAudio.play("lose_bit_ended")
