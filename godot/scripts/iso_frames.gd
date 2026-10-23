@@ -3,6 +3,8 @@ extends RefCounted
 
 ## Load Pass 2 character PNGs. Strip iso diamond crop guides in the foot box.
 ## Missing Desktop files stay null so callers can fall back.
+## Walk cycles are the hand-cut cells in assets/jada/walk/ only: numeric order,
+## no bob, no per-frame scale, no dedupe. See WALK_LOCK.md.
 
 const JADA_DIRS := ["res://assets/jada/pass2/", "res://assets/jada/actions/", "res://assets/jada/"]
 ## Smash sheets: Art may drop under actions/ (jada_smash_se_00..04) or pass2/.
@@ -12,8 +14,13 @@ const JADA_SMASH_DIRS := ["res://assets/jada/actions/", "res://assets/jada/pass2
 const NPC_DIRS := ["res://assets/npc/"]
 const NPC_BLOB_DIRS := ["res://assets/npcs/"]
 const SHIP_ROLES := ["waiter", "manager"]
-## 8-dir: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`, `jada_walk_{dir}_f0.png`,
-## smash `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/), waiter/manager.
+## 8-dir idle: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`.
+## Walk cells: `assets/jada/walk/{dir}_N.png` (48×64, feet on row y=61).
+## Smash: `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/).
+## Classic walk cell. Bottom edge of row WALK_FOOT_Y is the floor contact.
+const WALK_CELL_W := 48
+const WALK_CELL_H := 64
+const WALK_FOOT_Y := 61
 
 static var _cache: Dictionary = {}
 static var _actor_mat: Material
@@ -208,37 +215,45 @@ static func load_jada_smash(dir: String) -> Array[Texture2D]:
 	return unique
 
 
+## Centered sprite offset that plants row y=61 on the body origin (the floor point).
+static func walk_foot_offset() -> float:
+	return float(WALK_CELL_H) * 0.5 - float(WALK_FOOT_Y + 1)
+
+
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
-	## Prefer `jada_walk_{dir}_f0` (8-dir). Do not mix in the old 4-dir walk_se_00 cycle.
-	## (jada_walk_*_00 aliases to walk_*_00 via load_jada, which would blend sheets.)
-	var preferred: Array[String] = [
-		"jada_walk_%s_f0.png" % dir,
-		"jada_walk_%s_f1.png" % dir,
-		"jada_walk_%s_f2.png" % dir,
-		"jada_walk_%s_f3.png" % dir,
-	]
-	var loaded := _dedupe(preferred, true)
-	if not loaded.is_empty():
-		return loaded
-	var files: Array[String] = [
-		"jada_walk_%s_00.png" % dir,
-		"jada_walk_%s_01.png" % dir,
-		"jada_walk_%s_02.png" % dir,
-		"jada_walk_%s_03.png" % dir,
-		"walk_%s_f0.png" % dir,
-		"walk_%s_f1.png" % dir,
-		"walk_%s_f2.png" % dir,
-		"walk_%s_f3.png" % dir,
-		"walk_%s_00.png" % dir,
-		"walk_%s_01.png" % dir,
-		"walk_%s_02.png" % dir,
-		"walk_%s_03.png" % dir,
-		"walk_%s_0.png" % dir,
-		"walk_%s_1.png" % dir,
-		"walk_%s_2.png" % dir,
-		"walk_%s_3.png" % dir,
-	]
-	return _dedupe(files, true)
+	## `res://assets/jada/walk/{dir}_N.png` in numeric order, and nothing else.
+	## Do not fit_to_jada_height, do not _dedupe_tex, do not synthesize a bob.
+	## TODO(WALK_LOCK.md): NW frame 2 is pending a hand fix. Leave
+	## `nw_0.png`..`nw_3.png` committed but unwired. Never mirror NE to make NW.
+	if dir == "nw":
+		return []
+	var out: Array[Texture2D] = []
+	for i in 16:
+		var path := "res://assets/jada/walk/%s_%d.png" % [dir, i]
+		if _png_bytes(path).is_empty():
+			break
+		var tex := _load_walk_cell(path)
+		if tex == null:
+			break
+		out.append(tex)
+	return out
+
+
+static func _load_walk_cell(path: String) -> Texture2D:
+	## Exact cell bytes. No height fit, no silhouette stroke, no rescale.
+	if _cache.has(path):
+		return _cache[path] as Texture2D
+	var img := _load_png_image(path)
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	if img.get_width() != WALK_CELL_W or img.get_height() != WALK_CELL_H:
+		push_error("walk cell %s is %dx%d, expected %dx%d" % [path, img.get_width(), img.get_height(), WALK_CELL_W, WALK_CELL_H])
+	var tex := ImageTexture.create_from_image(img)
+	_cache[path] = tex
+	return tex
 
 
 static func load_npc(role: String, pose: String, dir: String) -> Texture2D:
@@ -268,7 +283,8 @@ static func load_npc_cycle(role: String, pose: String, dir: String) -> Array[Tex
 	# assets/npcs/{role}.png blobs (those stay for deferred rival/thief/security).
 	if role not in SHIP_ROLES:
 		files.append("%s.png" % role)
-	var loaded := _dedupe(files, false, role)
+	## Walk frames stay in listed order. _dedupe_tex must not drop or reorder them.
+	var loaded := _dedupe(files, false, role, pose == "walk")
 	if loaded.is_empty() and role == "rival":
 		loaded = load_npc_cycle("waiter", pose, dir)
 	return loaded
@@ -284,34 +300,17 @@ static func unique_count(textures: Array[Texture2D]) -> int:
 
 
 static func make_walk_cycle(walk_tex: Array[Texture2D], idle_tex: Texture2D) -> Array[Texture2D]:
-	var unique := _dedupe_tex(walk_tex)
-	if unique.size() >= 4:
-		return unique
-	if unique.size() >= 2:
-		var beat: Array[Texture2D] = []
-		beat.append(unique[0])
-		beat.append(unique[1])
-		beat.append(unique[0])
-		beat.append(unique[1])
-		return beat
-	var seed: Texture2D = unique[0] if not unique.is_empty() else idle_tex
-	if seed == null:
-		return []
-	return synthesize_walk(seed)
-
-
-static func synthesize_walk(tex: Texture2D) -> Array[Texture2D]:
-	var out: Array[Texture2D] = [tex]
-	var img := tex.get_image()
-	if img == null:
-		return out
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	out.append(_shift_image(img, 0, 3))
-	out.append(tex)
-	out.append(_shift_image(img, 0, -3))
-	return out
+	## Keep every supplied frame, in order. One frame is not a cycle: hold idle.
+	## No ±3px shift and no doubled 2-beat.
+	var frames: Array[Texture2D] = []
+	for tex in walk_tex:
+		if tex != null:
+			frames.append(tex)
+	if frames.size() <= 1:
+		if idle_tex != null:
+			return [idle_tex]
+		return frames
+	return frames
 
 
 static func strip_guides(tex: Texture2D) -> Texture2D:
@@ -411,7 +410,7 @@ static func _aliases(filename: String) -> Array[String]:
 	return names
 
 
-static func _dedupe(files: Array[String], jada: bool, role: String = "") -> Array[Texture2D]:
+static func _dedupe(files: Array[String], jada: bool, role: String = "", keep_all: bool = false) -> Array[Texture2D]:
 	var loaded: Array[Texture2D] = []
 	for filename in files:
 		var tex: Texture2D
@@ -421,6 +420,8 @@ static func _dedupe(files: Array[String], jada: bool, role: String = "") -> Arra
 			tex = _load_npc_file(filename, role)
 		if tex:
 			loaded.append(tex)
+	if keep_all:
+		return loaded
 	return _dedupe_tex(loaded)
 
 
@@ -627,13 +628,3 @@ static func _pixel_key(tex: Texture2D) -> String:
 	# PackedByteArray.hash() is not on Image in 4.7 — use the global hash().
 	return "%s_%dx%d" % [str(hash(img.get_data())), img.get_width(), img.get_height()]
 
-
-static func _shift_image(src: Image, dx: int, dy: int) -> Texture2D:
-	var img := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	img.blit_rect(
-		src,
-		Rect2i(0, 0, src.get_width(), src.get_height()),
-		Vector2i(dx, dy)
-	)
-	return ImageTexture.create_from_image(img)

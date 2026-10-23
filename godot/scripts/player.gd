@@ -3,11 +3,13 @@ class_name Player
 
 const SPEED := 180.0
 const WALK_FPS := 8.0
+## One scale for every Jada frame, idle and walk. Walk cells are not refit.
 const PIXEL_SCALE := 1.0
-const FOOT_OFFSET := -32.0
+## Fitted idle sheets: texture bottom is the foot line.
+const IDLE_FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
 
-## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
+## Pass 2 idle sheets. Walk is the classic cell in assets/jada/walk/ (WALK_LOCK.md).
 const IDLE_FILES := {
 	"n": "jada_idle_n.png",
 	"ne": "jada_idle_ne.png",
@@ -26,7 +28,6 @@ var move_target: Vector2 = Vector2.INF
 var pose := "idle"
 var facing := "se"
 var _was_moving := false
-var _has_sw_walk := false
 var _playing := ""
 var _walk_phase := 0.0
 var _last_facing := "se"
@@ -45,7 +46,7 @@ func _ready() -> void:
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
-	sprite.offset = Vector2(0.0, FOOT_OFFSET)
+	sprite.offset = Vector2(0.0, IDLE_FOOT_OFFSET)
 	sprite.y_sort_enabled = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	IsoFrames.apply_actor_opaque_draw(sprite)
@@ -61,7 +62,7 @@ func _physics_process(delta: float) -> void:
 	if is_smashing:
 		velocity = Vector2.ZERO
 		move_and_slide()
-		sprite.offset.y = FOOT_OFFSET
+		sprite.offset.y = IDLE_FOOT_OFFSET
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
@@ -86,7 +87,9 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	sprite.offset.y = FOOT_OFFSET
+	if not is_smashing:
+		sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+	_apply_foot_offset()
 	move_and_slide()
 
 
@@ -152,30 +155,54 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
-	for dir in IsoHelper.anim_fallbacks(facing):
-		var candidate := ("walk_" if moving else "idle_") + dir
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
-			anim = candidate
-			break
-		if moving:
-			var idle_candidate := "idle_" + dir
-			if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
-				anim = idle_candidate
-				break
-	if anim == "" and moving and facing == "sw" and not _has_sw_walk:
-		anim = "walk_se" if _has_anim("walk_se") else "idle_se"
-		flip = true
-	if anim == "":
-		anim = "idle_se"
-	if anim.ends_with("_se") and facing in ["sw", "w"] and not _has_sw_walk:
-		flip = true
+	if moving:
+		match facing:
+			"ne":
+				anim = "walk_ne" if _has_anim("walk_ne") else _idle_anim("ne")
+			"se":
+				anim = "walk_se" if _has_anim("walk_se") else _idle_anim("se")
+			"sw":
+				## WALK_LOCK: SW is the SE cycle with flip_h. No SW sheet.
+				if _has_anim("walk_se"):
+					anim = "walk_se"
+					flip = true
+				else:
+					anim = _idle_anim("sw")
+			"nw":
+				## TODO(WALK_LOCK.md): NW frame 2 is pending a hand fix.
+				## Idle while moving. Never mirror NE to make NW.
+				anim = _idle_anim("nw")
+			_:
+				## N, E, S, W have no drawn cycle.
+				anim = _idle_anim(facing)
+	else:
+		anim = _idle_anim(facing)
 	sprite.flip_h = flip
+	_apply_foot_offset()
 	# Never restart a playing cycle — that froze Jada on frame 0.
 	if _playing == anim and sprite.is_playing():
 		return
-	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
+	if _has_anim(anim):
 		_playing = anim
 		sprite.play(anim)
+		_apply_foot_offset()
+
+
+func _idle_anim(dir: String) -> String:
+	for d in IsoHelper.anim_fallbacks(dir):
+		var name := "idle_%s" % d
+		if _has_anim(name):
+			return name
+	return "idle_se"
+
+
+func _apply_foot_offset() -> void:
+	if sprite == null:
+		return
+	var y := IDLE_FOOT_OFFSET
+	if String(sprite.animation).begins_with("walk_"):
+		y = IsoFrames.walk_foot_offset()
+	sprite.offset = Vector2(0.0, y)
 
 
 func _has_anim(name: String) -> bool:
@@ -234,7 +261,6 @@ func _apply_pose_modulate() -> void:
 
 func _build_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
-	var idle_tex: Dictionary = {}
 	for dir in IsoHelper.FACINGS_8:
 		var idle_name := "idle_%s" % dir
 		frames.add_animation(idle_name)
@@ -244,16 +270,16 @@ func _build_frames() -> SpriteFrames:
 		if tex == null:
 			tex = IsoFrames.load_jada("idle_%s.png" % dir)
 		if tex:
-			idle_tex[dir] = tex
 			frames.add_frame(idle_name, tex)
 
 	for dir in IsoHelper.FACINGS_8:
-		var walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk(dir), idle_tex.get(dir) as Texture2D)
-		if dir == "sw":
-			## Real 8-dir `jada_walk_sw_f0` counts even as a single frame (cycle is synthesized).
-			_has_sw_walk = not IsoFrames.load_jada_walk("sw").is_empty()
-			if not _has_sw_walk:
-				walk.clear()
+		var walk: Array[Texture2D] = []
+		## NE 0..3 and SE 0..1 are the drawn cycles. A single cell holds idle.
+		## SW mirrors SE. NW stays unwired (WALK_LOCK.md). N/E/S/W idle while moving.
+		if dir == "ne" or dir == "se":
+			var cells := IsoFrames.load_jada_walk(dir)
+			if cells.size() >= 2:
+				walk = cells
 		_add_walk(frames, dir, walk)
 	_add_smash_anims(frames)
 	return frames

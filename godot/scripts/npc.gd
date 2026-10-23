@@ -320,6 +320,8 @@ func _build_frames() -> SpriteFrames:
 		frames.add_animation(walk_name)
 		frames.set_animation_loop(walk_name, true)
 		frames.set_animation_speed(walk_name, 7.0)
+		## No drawn cycle yet: one placeholder frame holds this direction's idle.
+		## Real sheets play in order at 7 fps. make_walk_cycle does not bob.
 		var walk_cycle := IsoFrames.make_walk_cycle(IsoFrames.load_npc_cycle(role, "walk", dir), idle_tex)
 		for tex in walk_cycle:
 			if tex:
