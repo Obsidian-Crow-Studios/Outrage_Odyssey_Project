@@ -67,9 +67,11 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
 	if input_dir != Vector2.ZERO:
-		velocity = input_dir.normalized() * SPEED
-		move_target = Vector2.INF
+		## Keyboard up+right is (1, -1). Snap onto that screen diagonal so
+		## walk_ne cannot play while she drifts along a shallower heading.
 		facing = IsoHelper.facing_from_vector(input_dir)
+		velocity = IsoHelper.travel_vector(facing).normalized() * SPEED
+		move_target = Vector2.INF
 		moving = true
 	elif move_target != Vector2.INF:
 		var to := move_target - global_position
@@ -77,8 +79,11 @@ func _physics_process(delta: float) -> void:
 			move_target = Vector2.INF
 			velocity = Vector2.ZERO
 		else:
-			velocity = to.normalized() * SPEED
 			facing = IsoHelper.facing_from_vector(to)
+			if IsoHelper.is_diagonal_facing(facing):
+				velocity = IsoHelper.travel_vector(facing).normalized() * SPEED
+			else:
+				velocity = to.normalized() * SPEED
 			moving = true
 	else:
 		velocity = Vector2.ZERO

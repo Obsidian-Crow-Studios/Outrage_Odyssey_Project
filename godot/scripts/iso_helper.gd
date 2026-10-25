@@ -10,22 +10,56 @@ const FACINGS := ["sw", "se", "ne", "nw"]
 const FACINGS_8 := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 
+## Screen direction each facing walks. Diagonals are the 45° keyboard
+## diagonals the walk art faces (NE = up+right), not the 2:1 tile edges.
+## A tile step that changes only gx or only gy is Vector2(±2, ±1): about
+## 26.6° off the screen axis, which reads as East/North while the NE/SE
+## sprite faces ~45°. See WALK_LOCK.md.
+const SCREEN_FACING_VECTORS := {
+	"e": Vector2(1, 0),
+	"ne": Vector2(1, -1),
+	"n": Vector2(0, -1),
+	"nw": Vector2(-1, -1),
+	"w": Vector2(-1, 0),
+	"sw": Vector2(-1, 1),
+	"s": Vector2(0, 1),
+	"se": Vector2(1, 1),
+}
+## Drawn diagonals only match the sprite this close to the screen diagonal.
+## The 2:1 tile step sits ~18.4° off that diagonal, so it stays a cardinal.
+const DIAGONAL_HALF_RAD := 0.2617994 # 15 degrees
+
+
 static func facing_from_vector(dir: Vector2) -> String:
 	if dir == Vector2.ZERO:
 		return "se"
-	## Screen-space 8-way. Diagonals are the iso axes (SE/SW/NE/NW);
-	## near-equal components are N/E/S/W. Missing 8-dir sheets fall back in anim play.
-	var se_nw := dir.x + dir.y
-	var sw_ne := dir.y - dir.x
-	var aa := absf(se_nw)
-	var bb := absf(sw_ne)
-	if absf(aa - bb) <= maxf(aa, bb) * 0.414:
-		if absf(dir.x) >= absf(dir.y):
-			return "e" if dir.x >= 0.0 else "w"
-		return "s" if dir.y >= 0.0 else "n"
-	if aa >= bb:
-		return "se" if se_nw >= 0.0 else "nw"
-	return "sw" if sw_ne >= 0.0 else "ne"
+	var ang := dir.angle()
+	var best := "e"
+	var best_d := PI
+	for facing: String in SCREEN_FACING_VECTORS:
+		var vec: Vector2 = SCREEN_FACING_VECTORS[facing]
+		var d := absf(angle_difference(ang, vec.angle()))
+		if d < best_d:
+			best = facing
+			best_d = d
+	if is_diagonal_facing(best) and best_d > DIAGONAL_HALF_RAD:
+		best = "e"
+		best_d = PI
+		for facing: String in ["e", "n", "w", "s"]:
+			var vec: Vector2 = SCREEN_FACING_VECTORS[facing]
+			var d := absf(angle_difference(ang, vec.angle()))
+			if d < best_d:
+				best = facing
+				best_d = d
+	return best
+
+
+static func travel_vector(facing: String) -> Vector2:
+	return SCREEN_FACING_VECTORS.get(facing, Vector2(1, 1))
+
+
+static func is_diagonal_facing(facing: String) -> bool:
+	return facing == "ne" or facing == "nw" or facing == "se" or facing == "sw"
 
 
 static func anim_fallbacks(dir: String) -> PackedStringArray:
