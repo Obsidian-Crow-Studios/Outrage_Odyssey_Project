@@ -1,10 +1,10 @@
 # Jada walk lock (classic iso)
 
 - Cell: 48x64 px, sheets are horizontal strips, frame i at x = i*48.
-- Anchor: feet on row y=61 in every frame; body centre x ~22.5 (±1).
+- Anchor: feet on row y=61 in every frame. The planted shoe sits near x=24 (the cell centre). On the NE stride frames the torso and the forward foot reach up-right of that shoe, so the opaque centroid is not a fixed x.
 - Playback: frame-by-frame, 8 fps, loop. No procedural bob, no shift, no per-frame scaling.
 - Frame order: as in the sheet, 0..N-1.
-  - NE: 0-3 (approved, locked byte-exact).
+  - NE: 0-3. Jeremias bounced the previous pixel lock (the palette-reduced sheet) because the contact frames planted both shoes on one horizontal baseline, so the legs read east / sideways while the torso faced NE. These cells are a uniform nearest recut of the original pass2 sheet `ArtSource/Jada/jada-walk-ne-nw.png` top row (walk NE 0–3), factor 6 on every frame, olive floor-diamond removed, real shoes on row y=61, contact foot near x=24. The older 48×64 pass2 cuts were not dropped in unchanged: each of those was scaled on its own and the diamond tip still sat on y=61.
   - NW: 0-3 re-cut from original walk_nw_0..3 (translate + exact grey guide removal only). Frame 2 is cut smaller in the original (h37 vs 48-50) and needs a hand fix in Piskel; do not scale it.
   - SE: 0-1 (only 2 drawn frames exist).
 - Mirrored: SW = SE flipped horizontally (flip_h). No other mirrors (NW must not be made from NE).
