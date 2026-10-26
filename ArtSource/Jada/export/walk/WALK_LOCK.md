@@ -4,11 +4,11 @@
 - Anchor: feet on row y=61 in every frame. The planted shoe sits near x=24 (the cell centre). On the NE stride frames the torso and the forward foot reach up-right of that shoe, so the opaque centroid is not a fixed x.
 - Playback: frame-by-frame, 8 fps, loop. No procedural bob, no shift, no per-frame scaling.
 - Frame order: as in the sheet, 0..N-1.
-  - NE: 0-3. **Locked PASS by Jeremias on 2026-10-26.** Do not change these pixels. He bounced the palette-reduced sheet (both shoes on one horizontal baseline). The locked cells are a uniform nearest recut of `ArtSource/Jada/jada-walk-ne-nw.png` top row, factor 6 on every frame, olive floor-diamond removed, real shoes on row y=61, contact foot near x=24.
-  - SE: 0-1 only. Same treatment as the NE pass, from the bottom row of `ArtSource/Jada/jada-pass2-4dir.png` (the two drawn front-walk figures). Factor 6, diamond removed, shoes on y=61 near x=24. No third or fourth frame. **Pending Jeremias's eye.**
-  - NW: 0-3. Same treatment, from the bottom row of `ArtSource/Jada/jada-walk-ne-nw.png`. Not a mirror of NE. The old 48×64 frame 2 was shorter because that cut used its own scale; the source figure is the same height as the other three, so this recut places it on the shared cell without scaling it up. **Pending Jeremias's eye.**
-- Mirrored: SW = the new SE cycle flipped horizontally (flip_h). No other mirrors (NW must not be made from NE). SW has no sheet of its own. **Pending Jeremias's eye.**
-- Lacking drawn walk frames: N, E, S, W (single poses only), SE/SW have only 2 frames (no full 4-frame leg-swap).
+  - NE: 0-3. **Locked PASS by Jeremias on 2026-10-26.** Do not change these pixels.
+  - NW: 0-3. **Locked PASS by Jeremias on 2026-10-26.** Do not change these pixels. Not a mirror of NE.
+  - SE: 0-3. Jeremias bounced the two-frame cut: both poses were the same foot-out stride, so she floated with one foot stuck out. These four frames are a nearest cut of the SE walk on `ArtSource/Jada/jada-8dir-idle-walk.png` (bottom row, first four figures: contact, passing, opposite contact, passing). Those figures are about 200px tall, so the cut is factor 4 — one factor for every frame — which lands on the same cell height as the factor-6 NE/NW cuts. Grey floor-diamond removed, planted shoe on y=61 near x=24. **Pending his eye after the float fix.**
+- Mirrored: SW = the SE cycle flipped horizontally (flip_h). No SW sheet. **Pending his eye after the float fix.** No other mirrors.
+- Lacking drawn walk frames: N, E, S, W (single poses only).
 - Colours: NW/SE still carry the original anti-aliased colours; reduce to the 16-colour palette by hand in Piskel.
 
 ## Facing ↔ travel
