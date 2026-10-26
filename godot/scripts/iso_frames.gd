@@ -15,7 +15,9 @@ const NPC_DIRS := ["res://assets/npc/"]
 const NPC_BLOB_DIRS := ["res://assets/npcs/"]
 const SHIP_ROLES := ["waiter", "manager"]
 ## 8-dir idle: `jada_idle_{n,ne,e,se,s,sw,w,nw}.png`.
-## Walk cells: `assets/jada/walk/{dir}_N.png` (48×64, feet on row y=61).
+## Walk cells: `assets/jada/walk/` (48×64, feet on row y=61).
+## Locked LIVE SE phone plants stay `se_0.png` `se_1.png` plus rest `se_2.png`.
+## No-phone walks are `normal/{dir}_N.png`. LIVE NE/NW phone walks are `live/{dir}_N.png`.
 ## Smash: `jada_smash_se_00.png`..`_04.png` (actions/ then pass2/).
 ## Classic walk cell. Bottom edge of row WALK_FOOT_Y is the floor contact.
 const WALK_CELL_W := 48
@@ -220,13 +222,16 @@ static func walk_foot_offset() -> float:
 	return float(WALK_CELL_H) * 0.5 - float(WALK_FOOT_Y + 1)
 
 
-static func load_jada_walk(dir: String) -> Array[Texture2D]:
-	## `res://assets/jada/walk/{dir}_N.png` in numeric order, and nothing else.
+static func load_jada_walk(dir: String, folder: String = "res://assets/jada/walk/") -> Array[Texture2D]:
+	## `{folder}{dir}_N.png` in numeric order until the first missing index.
 	## Do not fit_to_jada_height, do not _dedupe_tex, do not synthesize a bob.
-	## NW is its own four-frame cut. Never mirror NE to make NW.
+	## NW is its own cut. Never mirror NE to make NW.
 	var out: Array[Texture2D] = []
+	var base := folder
+	if not base.ends_with("/"):
+		base += "/"
 	for i in 16:
-		var path := "res://assets/jada/walk/%s_%d.png" % [dir, i]
+		var path := "%s%s_%d.png" % [base, dir, i]
 		if _png_bytes(path).is_empty():
 			break
 		var tex := _load_walk_cell(path)

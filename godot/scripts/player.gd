@@ -26,6 +26,10 @@ const IDLE_FILES := {
 var is_invincible := false
 var move_target: Vector2 = Vector2.INF
 var pose := "idle"
+## True while the diner is Going Live or in Outburst. Locomotion then uses
+## the phone-up walk set. Heat tint stays on sprite.modulate; this flag only
+## picks the walk wardrobe. Set from sync_pose — do not invent a second hook.
+var is_live := false
 var facing := "se"
 var _was_moving := false
 var _playing := ""
@@ -144,17 +148,25 @@ func set_pose(new_pose: String) -> void:
 	_apply_pose_modulate()
 
 
-func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
+func sync_pose(heat: float, is_live_now: bool, is_outburst: bool) -> void:
+	## Escalate and Extreme set is_live on the level. Outburst also forces the
+	## phone-up walks even on the frame before go_live flips the level flag.
+	var live := is_live_now or is_outburst
+	var live_changed := live != is_live
+	is_live = live
 	if is_outburst:
 		set_pose("live")
-	elif is_live and HeatTier.is_viral(heat):
+	elif is_live_now and HeatTier.is_viral(heat):
 		set_pose("live")
-	elif HeatTier.is_viral(heat) or is_live:
+	elif HeatTier.is_viral(heat) or is_live_now:
 		set_pose("angry")
 	elif heat >= 30.0:
 		set_pose("point")
 	else:
 		set_pose("idle")
+	if live_changed and not is_smashing:
+		_playing = ""
+		_play_locomotion(_was_moving)
 
 
 func _play_locomotion(moving: bool) -> void:
@@ -163,19 +175,21 @@ func _play_locomotion(moving: bool) -> void:
 	if moving:
 		match facing:
 			"ne":
-				anim = "walk_ne" if _has_anim("walk_ne") else _idle_anim("ne")
+				anim = _walk_anim("ne")
 			"se":
-				anim = "walk_se" if _has_anim("walk_se") else _idle_anim("se")
+				anim = _walk_anim("se")
 			"sw":
 				## WALK_LOCK: SW is the SE cycle with flip_h. No SW sheet.
-				if _has_anim("walk_se"):
-					anim = "walk_se"
+				## Same wardrobe as SE: no phone unless LIVE.
+				var se_walk := _walk_anim("se")
+				if se_walk.begins_with("walk_"):
+					anim = se_walk
 					flip = true
 				else:
 					anim = _idle_anim("sw")
 			"nw":
 				## Own cycle. Never mirror NE to make NW.
-				anim = "walk_nw" if _has_anim("walk_nw") else _idle_anim("nw")
+				anim = _walk_anim("nw")
 			_:
 				## N, E, S, W have no drawn cycle.
 				anim = _idle_anim(facing)
@@ -190,6 +204,17 @@ func _play_locomotion(moving: bool) -> void:
 		_playing = anim
 		sprite.play(anim)
 		_apply_foot_offset()
+
+
+func _walk_anim(dir: String) -> String:
+	## Default locomotion is the no-phone set. LIVE / Outburst uses phone-up.
+	var live_name := "walk_%s_live" % dir
+	if is_live and _has_anim(live_name):
+		return live_name
+	var normal_name := "walk_%s" % dir
+	if _has_anim(normal_name):
+		return normal_name
+	return _idle_anim(dir)
 
 
 func _idle_anim(dir: String) -> String:
@@ -276,22 +301,33 @@ func _build_frames() -> SpriteFrames:
 		if tex:
 			frames.add_frame(idle_name, tex)
 
+	## Normal (no phone) walks. SW reuses the SE cycle via flip_h.
+	## N/E/S/W have no drawn cycle and stay on idle while moving.
 	for dir in IsoHelper.FACINGS_8:
 		var walk: Array[Texture2D] = []
-		## NE 0..3 and NW 0..3 play in file order. Never mirror NE to make NW.
-		## SE se_0 and se_1 are the locked right-foot / left-foot plants.
-		## se_2 is the feet-together rest. Play plant, rest, plant, rest.
-		## SW mirrors that SE cycle. N/E/S/W idle while moving.
-		if dir == "ne" or dir == "se" or dir == "nw":
-			var cells := IsoFrames.load_jada_walk(dir)
-			if cells.size() >= 2:
-				walk = cells
-		if dir == "se" and walk.size() == 3:
-			var se_cycle: Array[Texture2D] = [walk[0], walk[2], walk[1], walk[2]]
-			walk = se_cycle
-		_add_walk(frames, dir, walk)
+		if dir == "se" or dir == "ne" or dir == "nw":
+			walk = _plant_rest_cycle(IsoFrames.load_jada_walk(dir, "res://assets/jada/walk/normal/"))
+		_add_walk(frames, "walk_%s" % dir, walk)
+	## LIVE phone-up. SE plants are the locked root files se_0 / se_1 / se_2.
+	## NE and NW are their own cuts under walk/live/. Never mirror NE to make NW.
+	_add_walk(frames, "walk_se_live", _plant_rest_cycle(IsoFrames.load_jada_walk("se")))
+	_add_walk(frames, "walk_ne_live", _plant_rest_cycle(IsoFrames.load_jada_walk("ne", "res://assets/jada/walk/live/")))
+	_add_walk(frames, "walk_nw_live", _plant_rest_cycle(IsoFrames.load_jada_walk("nw", "res://assets/jada/walk/live/")))
 	_add_smash_anims(frames)
 	return frames
+
+
+func _plant_rest_cycle(cells: Array[Texture2D]) -> Array[Texture2D]:
+	## Three files are plant A, plant B, rest. Two files are one plant plus rest
+	## (the sheet has no opposite-foot drawing). Play plant, rest, plant, rest.
+	var cycle: Array[Texture2D] = []
+	if cells.size() >= 3:
+		cycle = [cells[0], cells[2], cells[1], cells[2]]
+	elif cells.size() == 2:
+		cycle = [cells[0], cells[1], cells[0], cells[1]]
+	else:
+		cycle = cells
+	return cycle
 
 
 func _add_smash_anims(frames: SpriteFrames) -> void:
@@ -310,8 +346,7 @@ func _add_smash_anims(frames: SpriteFrames) -> void:
 				frames.add_frame(smash_name, tex)
 
 
-func _add_walk(frames: SpriteFrames, dir: String, textures: Array[Texture2D]) -> void:
-	var walk_name := "walk_%s" % dir
+func _add_walk(frames: SpriteFrames, walk_name: String, textures: Array[Texture2D]) -> void:
 	frames.add_animation(walk_name)
 	frames.set_animation_loop(walk_name, true)
 	frames.set_animation_speed(walk_name, WALK_FPS)
