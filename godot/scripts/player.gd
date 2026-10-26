@@ -278,12 +278,17 @@ func _build_frames() -> SpriteFrames:
 
 	for dir in IsoHelper.FACINGS_8:
 		var walk: Array[Texture2D] = []
-		## NE 0..3, NW 0..3, and SE 0..1 are the drawn cycles. A single cell holds idle.
-		## SW mirrors SE. Never mirror NE to make NW. N/E/S/W idle while moving.
+		## NE 0..3 and NW 0..3 play in file order. Never mirror NE to make NW.
+		## SE se_0 and se_1 are the locked right-foot / left-foot plants.
+		## se_2 is the feet-together rest. Play plant, rest, plant, rest.
+		## SW mirrors that SE cycle. N/E/S/W idle while moving.
 		if dir == "ne" or dir == "se" or dir == "nw":
 			var cells := IsoFrames.load_jada_walk(dir)
 			if cells.size() >= 2:
 				walk = cells
+		if dir == "se" and walk.size() == 3:
+			var se_cycle: Array[Texture2D] = [walk[0], walk[2], walk[1], walk[2]]
+			walk = se_cycle
 		_add_walk(frames, dir, walk)
 	_add_smash_anims(frames)
 	return frames

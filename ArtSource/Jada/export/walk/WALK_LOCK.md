@@ -6,9 +6,11 @@
 - Frame order: as in the sheet, 0..N-1.
   - NE: 0-3. **Locked PASS by Jeremias on 2026-10-26.** Do not change these pixels.
   - NW: 0-3. **Locked PASS by Jeremias on 2026-10-26.** Do not change these pixels. Not a mirror of NE.
-  - SE: 0-1. Jeremias bounced the four-frame pass1 column: walk frames 2 and 3 turn from front-¾ toward profile, so the cycle twisted. Frames 0 and 1 stay front-¾ SE. Frame 0 plants the right shoe and reaches the left foot back. Frame 1 swaps: left shoe forward, right foot back. Same nearest factor 3, planted shoe on y=61 near x=24. The pass2 sheet's two SE walks are both the right-foot stride, so they are not this cycle. **Pending his eye after the twist fix.**
-- Mirrored: SW = the SE cycle flipped horizontally (flip_h). No SW sheet. **Pending his eye after the twist fix.** No other mirrors.
-- Do not review `jada_walk_se_motion.gif`, `se_plant_motion.gif`, or their SW twins. Those are the rejected spin and the rejected twist. The recapture is `se_notwist_motion.gif` and `sw_notwist_motion.gif`.
+  - SE plants stay the two front-¾ strides he soft-passed. `se_0.png` is the right-foot plant and `se_1.png` is the left-foot plant. Those two files are byte-identical to head `552e452`. Do not recut them.
+  - SE rest is `se_2.png` only. It is the idle on column 0, row 0 of `ArtSource/Jada/jada-iso-pass1.png`: feet together, same front-¾ facing and wardrobe as the plants. Nearest factor 3, planted shoes on y=61 near x=24. Pass1 walk rows 3 and 4 turn toward profile, so they are not used. The pass2 SE walks are both the right-foot stride, so they are not the rest.
+  - Playback is plant, rest, plant, rest: file order `se_0`, `se_2`, `se_1`, `se_2`. The sheet is that playback order. **Pending his eye after the mid frame.**
+- Mirrored: SW = that full SE cycle flipped horizontally (flip_h), including the rest. No SW sheet. **Pending his eye after the mid frame.** No other mirrors.
+- Do not review `se_notwist_*`, `se_plant_*`, or `jada_walk_se_motion.gif` (or the SW twins). The recapture is `se_midwalk_*` and `sw_midwalk_*`.
 - Lacking drawn walk frames: N, E, S, W (single poses only).
 - Colours: NW/SE still carry the original anti-aliased colours; reduce to the 16-colour palette by hand in Piskel.
 
