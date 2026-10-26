@@ -223,10 +223,7 @@ static func walk_foot_offset() -> float:
 static func load_jada_walk(dir: String) -> Array[Texture2D]:
 	## `res://assets/jada/walk/{dir}_N.png` in numeric order, and nothing else.
 	## Do not fit_to_jada_height, do not _dedupe_tex, do not synthesize a bob.
-	## TODO(WALK_LOCK.md): NW frame 2 is pending a hand fix. Leave
-	## `nw_0.png`..`nw_3.png` committed but unwired. Never mirror NE to make NW.
-	if dir == "nw":
-		return []
+	## NW is its own four-frame cut. Never mirror NE to make NW.
 	var out: Array[Texture2D] = []
 	for i in 16:
 		var path := "res://assets/jada/walk/%s_%d.png" % [dir, i]

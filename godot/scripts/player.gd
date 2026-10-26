@@ -174,9 +174,8 @@ func _play_locomotion(moving: bool) -> void:
 				else:
 					anim = _idle_anim("sw")
 			"nw":
-				## TODO(WALK_LOCK.md): NW frame 2 is pending a hand fix.
-				## Idle while moving. Never mirror NE to make NW.
-				anim = _idle_anim("nw")
+				## Own cycle. Never mirror NE to make NW.
+				anim = "walk_nw" if _has_anim("walk_nw") else _idle_anim("nw")
 			_:
 				## N, E, S, W have no drawn cycle.
 				anim = _idle_anim(facing)
@@ -279,9 +278,9 @@ func _build_frames() -> SpriteFrames:
 
 	for dir in IsoHelper.FACINGS_8:
 		var walk: Array[Texture2D] = []
-		## NE 0..3 and SE 0..1 are the drawn cycles. A single cell holds idle.
-		## SW mirrors SE. NW stays unwired (WALK_LOCK.md). N/E/S/W idle while moving.
-		if dir == "ne" or dir == "se":
+		## NE 0..3, NW 0..3, and SE 0..1 are the drawn cycles. A single cell holds idle.
+		## SW mirrors SE. Never mirror NE to make NW. N/E/S/W idle while moving.
+		if dir == "ne" or dir == "se" or dir == "nw":
 			var cells := IsoFrames.load_jada_walk(dir)
 			if cells.size() >= 2:
 				walk = cells
