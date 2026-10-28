@@ -714,7 +714,11 @@ func _win_level() -> void:
 	end_subtitle.text = "Clout: %d\nTrend Potential: High" % clout
 	end_panel.visible = true
 	GameAudio.play("win_venue_dominated")
-	GameAudio.play_ending()
+	# Let the 1s win sting read before the ending bed takes the music player.
+	get_tree().create_timer(1.05).timeout.connect(func() -> void:
+		if is_instance_valid(self):
+			GameAudio.play_ending()
+	)
 
 
 func _game_over() -> void:
