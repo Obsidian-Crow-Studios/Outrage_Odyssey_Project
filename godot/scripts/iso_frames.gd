@@ -241,6 +241,11 @@ static func load_jada_walk(dir: String, folder: String = "res://assets/jada/walk
 	return out
 
 
+static func load_walk_file(path: String) -> Texture2D:
+	## One derived 48×64 cell. No height fit. Same loader the walk sets use.
+	return _load_walk_cell(path)
+
+
 static func _load_walk_cell(path: String) -> Texture2D:
 	## Exact cell bytes. No height fit, no silhouette stroke, no rescale.
 	if _cache.has(path):

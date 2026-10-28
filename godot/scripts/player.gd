@@ -9,7 +9,8 @@ const PIXEL_SCALE := 1.0
 const IDLE_FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
 
-## Pass 2 idle sheets. Walk is the classic cell in assets/jada/walk/ (WALK_LOCK.md).
+## Normal standing: Pass 2 arms-down idles. See ArtSource/_delivery/walk-classic/WARDROBE.md.
+## LIVE standing reuses the phone-up rest cells. Do not refit them.
 const IDLE_FILES := {
 	"n": "jada_idle_n.png",
 	"ne": "jada_idle_ne.png",
@@ -21,14 +22,22 @@ const IDLE_FILES := {
 	"nw": "jada_idle_nw.png",
 }
 
+## Phone-up standing cells. SE is the locked se_2 rest. NE and NW are their own
+## pass1 idles (walk/live/*_2.png). SW is flip_h of SE. N/E/S/W have no pass1
+## phone idle; _idle_anim borrows the nearest of these.
+const LIVE_IDLE_FILES := {
+	"se": "res://assets/jada/walk/se_2.png",
+	"ne": "res://assets/jada/walk/live/ne_2.png",
+	"nw": "res://assets/jada/walk/live/nw_2.png",
+}
+
 @onready var sprite: AnimatedSprite2D = $Anim
 
 var is_invincible := false
 var move_target: Vector2 = Vector2.INF
 var pose := "idle"
-## True while the diner is Going Live or in Outburst. Locomotion then uses
-## the phone-up walk set. Heat tint stays on sprite.modulate; this flag only
-## picks the walk wardrobe. Set from sync_pose — do not invent a second hook.
+## Phone-up wardrobe: Going Live, viral heat, or Outburst. Idle and walks both
+## switch. Heat tint stays on sprite.modulate. Set from sync_pose.
 var is_live := false
 var facing := "se"
 var _was_moving := false
@@ -149,11 +158,12 @@ func set_pose(new_pose: String) -> void:
 
 
 func sync_pose(heat: float, is_live_now: bool, is_outburst: bool) -> void:
-	## Escalate and Extreme set is_live on the level. Outburst also forces the
-	## phone-up walks even on the frame before go_live flips the level flag.
-	var live := is_live_now or is_outburst
-	var live_changed := live != is_live
-	is_live = live
+	## Escalate and Extreme set is_live on the level. Viral heat and Outburst
+	## use the same phone-up idle and walks. Outburst also covers the frame
+	## before go_live flips the level flag.
+	var phone_up := is_live_now or is_outburst or HeatTier.is_viral(heat)
+	var live_changed := phone_up != is_live
+	is_live = phone_up
 	if is_outburst:
 		set_pose("live")
 	elif is_live_now and HeatTier.is_viral(heat):
@@ -191,10 +201,12 @@ func _play_locomotion(moving: bool) -> void:
 				## Own cycle. Never mirror NE to make NW.
 				anim = _walk_anim("nw")
 			_:
-				## N, E, S, W have no drawn cycle.
+				## N, E, S, W have no drawn cycle. LIVE borrows the nearest phone idle.
 				anim = _idle_anim(facing)
 	else:
 		anim = _idle_anim(facing)
+	if is_live and (facing == "sw" or facing == "w") and anim == "idle_se_live":
+		flip = true
 	sprite.flip_h = flip
 	_apply_foot_offset()
 	# Never restart a playing cycle — that froze Jada on frame 0.
@@ -218,6 +230,20 @@ func _walk_anim(dir: String) -> String:
 
 
 func _idle_anim(dir: String) -> String:
+	if is_live:
+		## SW and W use the SE phone idle mirrored. No separate SW phone sheet.
+		if dir == "sw" or dir == "w":
+			if _has_anim("idle_se_live"):
+				return "idle_se_live"
+		var live_name := "idle_%s_live" % dir
+		if _has_anim(live_name):
+			return live_name
+		## Pass1 has no phone-up idle for N, E, or S. Nearest real cells:
+		## N borrows NE (back), E and S borrow SE (front).
+		if dir == "n" and _has_anim("idle_ne_live"):
+			return "idle_ne_live"
+		if _has_anim("idle_se_live"):
+			return "idle_se_live"
 	for d in IsoHelper.anim_fallbacks(dir):
 		var name := "idle_%s" % d
 		if _has_anim(name):
@@ -229,7 +255,10 @@ func _apply_foot_offset() -> void:
 	if sprite == null:
 		return
 	var y := IDLE_FOOT_OFFSET
-	if String(sprite.animation).begins_with("walk_"):
+	var anim_name := String(sprite.animation)
+	## Walk cells and LIVE idles are 48×64 with the shoe on y=61.
+	## Normal idles are the fitted Pass 2 sheets and keep the idle offset.
+	if anim_name.begins_with("walk_") or anim_name.ends_with("_live"):
 		y = IsoFrames.walk_foot_offset()
 	sprite.offset = Vector2(0.0, y)
 
@@ -300,6 +329,16 @@ func _build_frames() -> SpriteFrames:
 			tex = IsoFrames.load_jada("idle_%s.png" % dir)
 		if tex:
 			frames.add_frame(idle_name, tex)
+
+	var live_idle_dirs: Array[String] = ["se", "ne", "nw"]
+	for dir in live_idle_dirs:
+		var live_idle := "idle_%s_live" % dir
+		frames.add_animation(live_idle)
+		frames.set_animation_loop(live_idle, true)
+		frames.set_animation_speed(live_idle, 1.0)
+		var live_tex := IsoFrames.load_walk_file(str(LIVE_IDLE_FILES[dir]))
+		if live_tex:
+			frames.add_frame(live_idle, live_tex)
 
 	## Normal (no phone) walks. SW reuses the SE cycle via flip_h.
 	## N/E/S/W have no drawn cycle and stay on idle while moving.
