@@ -22,13 +22,15 @@ const IDLE_FILES := {
 	"nw": "jada_idle_nw.png",
 }
 
-## Phone-up standing cells. SE is the locked se_2 rest. NE and NW are their own
-## pass1 idles (walk/live/*_2.png). SW is flip_h of SE. N/E/S/W have no pass1
-## phone idle; _idle_anim borrows the nearest of these.
+## Phone-up standing. Pass1 row-0 idles (se_2, live/ne_2, live/nw_2) are feet
+## together with arms down, so they are not used here. There is no feet-together
+## phone-up cell on that sheet. Standing LIVE uses the phone-up plant of the
+## same facing: locked se_0, live/ne_0, live/nw_0. SW is flip_h of SE.
+## N borrows NE. E and S borrow SE. W mirrors SE.
 const LIVE_IDLE_FILES := {
-	"se": "res://assets/jada/walk/se_2.png",
-	"ne": "res://assets/jada/walk/live/ne_2.png",
-	"nw": "res://assets/jada/walk/live/nw_2.png",
+	"se": "res://assets/jada/walk/se_0.png",
+	"ne": "res://assets/jada/walk/live/ne_0.png",
+	"nw": "res://assets/jada/walk/live/nw_0.png",
 }
 
 @onready var sprite: AnimatedSprite2D = $Anim
