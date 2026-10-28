@@ -349,13 +349,25 @@ func _build_frames() -> SpriteFrames:
 		if dir == "se" or dir == "ne" or dir == "nw":
 			walk = _plant_rest_cycle(IsoFrames.load_jada_walk(dir, "res://assets/jada/walk/normal/"))
 		_add_walk(frames, "walk_%s" % dir, walk)
-	## LIVE phone-up. SE plants are the locked root files se_0 / se_1 / se_2.
-	## NE and NW are their own cuts under walk/live/. Never mirror NE to make NW.
-	_add_walk(frames, "walk_se_live", _plant_rest_cycle(IsoFrames.load_jada_walk("se")))
-	_add_walk(frames, "walk_ne_live", _plant_rest_cycle(IsoFrames.load_jada_walk("ne", "res://assets/jada/walk/live/")))
-	_add_walk(frames, "walk_nw_live", _plant_rest_cycle(IsoFrames.load_jada_walk("nw", "res://assets/jada/walk/live/")))
+	## LIVE phone-up walks. Only the two phone plants. The feet-together rest
+	## (se_2, live/ne_2, live/nw_2) has the phone down, so it is not a movement frame.
+	## Each plant is held twice so the step rate matches the normal plant/rest cycle.
+	## NE and NW are their own cuts. Never mirror NE to make NW.
+	_add_walk(frames, "walk_se_live", _phone_plant_cycle(IsoFrames.load_jada_walk("se")))
+	_add_walk(frames, "walk_ne_live", _phone_plant_cycle(IsoFrames.load_jada_walk("ne", "res://assets/jada/walk/live/")))
+	_add_walk(frames, "walk_nw_live", _phone_plant_cycle(IsoFrames.load_jada_walk("nw", "res://assets/jada/walk/live/")))
 	_add_smash_anims(frames)
 	return frames
+
+
+func _phone_plant_cycle(cells: Array[Texture2D]) -> Array[Texture2D]:
+	## cells[0] and cells[1] are the opposite phone-up plants. Hold each twice.
+	var cycle: Array[Texture2D] = []
+	if cells.size() >= 2:
+		cycle = [cells[0], cells[0], cells[1], cells[1]]
+	else:
+		cycle = cells
+	return cycle
 
 
 func _plant_rest_cycle(cells: Array[Texture2D]) -> Array[Texture2D]:

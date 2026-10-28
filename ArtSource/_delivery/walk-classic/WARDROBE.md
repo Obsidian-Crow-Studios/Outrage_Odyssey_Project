@@ -35,13 +35,13 @@ Used for idle and for walks while Going Live, viral heat, or Outburst.
 | Use | Path |
 |-----|------|
 | SE walk plants (locked) | `godot/assets/jada/walk/se_0.png`, `se_1.png` |
-| SE walk rest (arms down, feet together) | `godot/assets/jada/walk/se_2.png` |
+| SE walk playback | `se_0`, `se_0`, `se_1`, `se_1` in `player.gd`. `se_2` is not a LIVE movement frame (phone down). |
 | SE standing (phone up) | `godot/assets/jada/walk/se_0.png` — the right-foot phone plant. Pass1 has no feet-together phone-up idle. |
 | NE walk plants | `godot/assets/jada/walk/live/ne_0.png`, `ne_1.png` |
-| NE walk rest (arms down) | `godot/assets/jada/walk/live/ne_2.png` |
+| NE walk playback | plant A twice, plant B twice. `ne_2.png` is stored and not played while moving. |
 | NE standing (phone up) | `godot/assets/jada/walk/live/ne_0.png` |
 | NW walk plants | `godot/assets/jada/walk/live/nw_0.png`, `nw_1.png` |
-| NW walk rest (arms down) | `godot/assets/jada/walk/live/nw_2.png` |
+| NW walk playback | plant A twice, plant B twice. `nw_2.png` is stored and not played while moving. |
 | NW standing (phone up) | `godot/assets/jada/walk/live/nw_0.png` |
 
 SW walk and SW standing mirror the SE phone set. N standing borrows the NE phone plant. E and S standing borrow `se_0`. W standing mirrors `se_0`. Pass1 row 0 is feet together with the phone down, so it is not the LIVE standing pose.
