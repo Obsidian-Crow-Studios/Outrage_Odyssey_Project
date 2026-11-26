@@ -6,6 +6,23 @@ const WALK_FPS := 8.0
 const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
+## Hand-drawn NW cycle for the normal walk only. 100 ms/frame.
+## Bob is in the pixels — no code bounce. LIVE keeps walk_nw from main.
+const NW_NORMAL_WALK_FPS := 10.0
+const NW_NORMAL_WALK_ANIM := "walk_normal_nw"
+## Other Jada walks plant the sole on the last row of a 64px sheet.
+## These frames plant on row 61, so drop the sprite 2px. Not a per-frame bob.
+const NW_NORMAL_FOOT_DROP := 2.0
+const NW_NORMAL_WALK_FILES: Array[String] = [
+	"res://assets/jada/normal/jada_normal_walk_nw_01.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_02.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_03.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_04.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_05.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_06.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_07.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_08.png",
+]
 
 ## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
 const IDLE_FILES := {
@@ -45,7 +62,7 @@ func _ready() -> void:
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
-	sprite.offset = Vector2(0.0, FOOT_OFFSET)
+	sprite.offset = Vector2(0.0, _foot_offset_y())
 	sprite.y_sort_enabled = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	IsoFrames.apply_actor_opaque_draw(sprite)
@@ -61,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	if is_smashing:
 		velocity = Vector2.ZERO
 		move_and_slide()
-		sprite.offset.y = FOOT_OFFSET
+		sprite.offset.y = _foot_offset_y()
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
@@ -86,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	sprite.offset.y = FOOT_OFFSET
+	sprite.offset.y = _foot_offset_y()
 	move_and_slide()
 
 
@@ -132,8 +149,12 @@ func _end_smash() -> void:
 
 
 func set_pose(new_pose: String) -> void:
+	var changed := pose != new_pose
 	pose = new_pose
 	_apply_pose_modulate()
+	## Going Live mid-stride must leave the hand-drawn NW cycle and return to walk_nw.
+	if changed and not is_smashing and sprite and sprite.sprite_frames:
+		_play_locomotion(_was_moving)
 
 
 func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
@@ -152,16 +173,20 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
-	for dir in IsoHelper.anim_fallbacks(facing):
-		var candidate := ("walk_" if moving else "idle_") + dir
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
-			anim = candidate
-			break
-		if moving:
-			var idle_candidate := "idle_" + dir
-			if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
-				anim = idle_candidate
+	## NW + not LIVE only. LIVE, and every other facing, stay on the sheets from main.
+	if moving and facing == "nw" and pose != "live" and _has_anim(NW_NORMAL_WALK_ANIM):
+		anim = NW_NORMAL_WALK_ANIM
+	else:
+		for dir in IsoHelper.anim_fallbacks(facing):
+			var candidate := ("walk_" if moving else "idle_") + dir
+			if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
+				anim = candidate
 				break
+			if moving:
+				var idle_candidate := "idle_" + dir
+				if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
+					anim = idle_candidate
+					break
 	if anim == "" and moving and facing == "sw" and not _has_sw_walk:
 		anim = "walk_se" if _has_anim("walk_se") else "idle_se"
 		flip = true
@@ -176,10 +201,17 @@ func _play_locomotion(moving: bool) -> void:
 	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
 		_playing = anim
 		sprite.play(anim)
+		sprite.offset.y = _foot_offset_y()
 
 
 func _has_anim(name: String) -> bool:
 	return sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name) and sprite.sprite_frames.get_frame_count(name) > 0
+
+
+func _foot_offset_y() -> float:
+	if sprite and sprite.animation == NW_NORMAL_WALK_ANIM:
+		return FOOT_OFFSET + NW_NORMAL_FOOT_DROP
+	return FOOT_OFFSET
 
 
 func force_opaque() -> void:
@@ -255,8 +287,35 @@ func _build_frames() -> SpriteFrames:
 			if not _has_sw_walk:
 				walk.clear()
 		_add_walk(frames, dir, walk)
+	_add_normal_nw_walk(frames)
 	_add_smash_anims(frames)
 	return frames
+
+
+func _add_normal_nw_walk(frames: SpriteFrames) -> void:
+	frames.add_animation(NW_NORMAL_WALK_ANIM)
+	frames.set_animation_loop(NW_NORMAL_WALK_ANIM, true)
+	frames.set_animation_speed(NW_NORMAL_WALK_ANIM, NW_NORMAL_WALK_FPS)
+	for path in NW_NORMAL_WALK_FILES:
+		var tex := _load_normal_png(path)
+		if tex:
+			frames.add_frame(NW_NORMAL_WALK_ANIM, tex)
+
+
+## Committed PNG bytes, decoded as-is. Not the actor harden/resize path.
+func _load_normal_png(path: String) -> Texture2D:
+	var bytes := PackedByteArray()
+	var abs_path := ProjectSettings.globalize_path(path)
+	if abs_path != "" and FileAccess.file_exists(abs_path):
+		bytes = FileAccess.get_file_as_bytes(abs_path)
+	elif FileAccess.file_exists(path):
+		bytes = FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		return null
+	var img := Image.new()
+	if img.load_png_from_buffer(bytes) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _add_smash_anims(frames: SpriteFrames) -> void:
