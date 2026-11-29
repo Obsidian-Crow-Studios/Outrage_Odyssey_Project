@@ -6,6 +6,22 @@ const WALK_FPS := 8.0
 const PIXEL_SCALE := 1.0
 const FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
+## Locked NW normal cycle. Same rate as walk_ne. Bob is in the pixels — no code bounce.
+const NW_NORMAL_WALK_ANIM := "walk_nw"
+## walk_ne and the other walks are drawn with FOOT_OFFSET so a 64px sheet's
+## last row sits on the iso standing point. These frames plant the sole on
+## row 61, so this cycle alone is dropped 2px. Not a per-frame bob.
+const NW_NORMAL_FOOT_DROP := 2.0
+const NW_NORMAL_WALK_FILES: Array[String] = [
+	"res://assets/jada/normal/jada_normal_walk_nw_01.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_02.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_03.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_04.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_05.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_06.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_07.png",
+	"res://assets/jada/normal/jada_normal_walk_nw_08.png",
+]
 
 ## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
 const IDLE_FILES := {
@@ -61,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	if is_smashing:
 		velocity = Vector2.ZERO
 		move_and_slide()
-		sprite.offset.y = FOOT_OFFSET
+		sprite.offset.y = _foot_offset_y()
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
@@ -86,7 +102,7 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	sprite.offset.y = FOOT_OFFSET
+	sprite.offset.y = _foot_offset_y()
 	move_and_slide()
 
 
@@ -182,6 +198,12 @@ func _has_anim(name: String) -> bool:
 	return sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name) and sprite.sprite_frames.get_frame_count(name) > 0
 
 
+func _foot_offset_y() -> float:
+	if sprite and sprite.animation == NW_NORMAL_WALK_ANIM:
+		return FOOT_OFFSET + NW_NORMAL_FOOT_DROP
+	return FOOT_OFFSET
+
+
 func force_opaque() -> void:
 	## Walk the CanvasItem chain. Parent modulate.a < 1 still multiplies after
 	## the opaque-cut shader, so World/Actors must stay a=1.
@@ -254,6 +276,11 @@ func _build_frames() -> SpriteFrames:
 			_has_sw_walk = not IsoFrames.load_jada_walk("sw").is_empty()
 			if not _has_sw_walk:
 				walk.clear()
+		if dir == "nw":
+			## Locked frames replace the old NW normal cycle. Other facings stay.
+			var locked := _load_nw_normal_walk()
+			if not locked.is_empty():
+				walk = locked
 		_add_walk(frames, dir, walk)
 	_add_smash_anims(frames)
 	return frames
@@ -273,6 +300,31 @@ func _add_smash_anims(frames: SpriteFrames) -> void:
 		for tex in texs:
 			if tex:
 				frames.add_frame(smash_name, tex)
+
+
+func _load_nw_normal_walk() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for path in NW_NORMAL_WALK_FILES:
+		var tex := _load_locked_png(path)
+		if tex:
+			out.append(tex)
+	return out
+
+
+## Committed PNG bytes, decoded as-is. Not the actor harden/resize/stroke path.
+func _load_locked_png(path: String) -> Texture2D:
+	var bytes := PackedByteArray()
+	var abs_path := ProjectSettings.globalize_path(path)
+	if abs_path != "" and FileAccess.file_exists(abs_path):
+		bytes = FileAccess.get_file_as_bytes(abs_path)
+	elif FileAccess.file_exists(path):
+		bytes = FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		return null
+	var img := Image.new()
+	if img.load_png_from_buffer(bytes) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _add_walk(frames: SpriteFrames, dir: String, textures: Array[Texture2D]) -> void:
