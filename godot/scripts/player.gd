@@ -8,7 +8,7 @@ const FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
 ## Locked NW normal cycle. Same rate as walk_ne. Bob is in the pixels — no code bounce.
 const NW_NORMAL_WALK_ANIM := "walk_nw"
-## walk_ne and the other walks are drawn with FOOT_OFFSET so a 64px sheet's
+## Idle and the other walks are drawn with FOOT_OFFSET so a 64px sheet's
 ## last row sits on the iso standing point. These frames plant the sole on
 ## row 61, so this cycle alone is dropped 2px. Not a per-frame bob.
 const NW_NORMAL_FOOT_DROP := 2.0
@@ -21,6 +21,22 @@ const NW_NORMAL_WALK_FILES: Array[String] = [
 	"res://assets/jada/normal/jada_normal_walk_nw_06.png",
 	"res://assets/jada/normal/jada_normal_walk_nw_07.png",
 	"res://assets/jada/normal/jada_normal_walk_nw_08.png",
+]
+## Locked NE normal cycle. Same rate as walk_nw. Bob is in the pixels — no code bounce.
+const NE_NORMAL_WALK_ANIM := "walk_ne"
+## These frames plant the sole on the same rows as the locked NW cycle
+## (contact on row 61), so this cycle alone is dropped 2px while it plays.
+## Idle and every other animation stay at FOOT_OFFSET. Not a per-frame bob.
+const NE_NORMAL_FOOT_DROP := 2.0
+const NE_NORMAL_WALK_FILES: Array[String] = [
+	"res://assets/jada/normal/jada_normal_walk_ne_01.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_02.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_03.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_04.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_05.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_06.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_07.png",
+	"res://assets/jada/normal/jada_normal_walk_ne_08.png",
 ]
 
 ## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
@@ -201,6 +217,8 @@ func _has_anim(name: String) -> bool:
 func _foot_offset_y() -> float:
 	if sprite and sprite.animation == NW_NORMAL_WALK_ANIM:
 		return FOOT_OFFSET + NW_NORMAL_FOOT_DROP
+	if sprite and sprite.animation == NE_NORMAL_WALK_ANIM:
+		return FOOT_OFFSET + NE_NORMAL_FOOT_DROP
 	return FOOT_OFFSET
 
 
@@ -281,6 +299,11 @@ func _build_frames() -> SpriteFrames:
 			var locked := _load_nw_normal_walk()
 			if not locked.is_empty():
 				walk = locked
+		if dir == "ne":
+			## Locked frames replace the old NE normal cycle. Other facings stay.
+			var locked_ne := _load_ne_normal_walk()
+			if not locked_ne.is_empty():
+				walk = locked_ne
 		_add_walk(frames, dir, walk)
 	_add_smash_anims(frames)
 	return frames
@@ -305,6 +328,15 @@ func _add_smash_anims(frames: SpriteFrames) -> void:
 func _load_nw_normal_walk() -> Array[Texture2D]:
 	var out: Array[Texture2D] = []
 	for path in NW_NORMAL_WALK_FILES:
+		var tex := _load_locked_png(path)
+		if tex:
+			out.append(tex)
+	return out
+
+
+func _load_ne_normal_walk() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for path in NE_NORMAL_WALK_FILES:
 		var tex := _load_locked_png(path)
 		if tex:
 			out.append(tex)
