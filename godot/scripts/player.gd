@@ -55,6 +55,32 @@ const LIVE_NE_WALK_FILES: Array[String] = [
 	"res://assets/jada/live/jada_live_walk_ne_07.png",
 	"res://assets/jada/live/jada_live_walk_ne_08.png",
 ]
+## Locked SE normal cycle. Same rate as walk_ne / walk_nw. Bob is in the pixels — no code bounce.
+## SW is these frames with flip_h. No SW file. LIVE SE/SW keep the previous cycles.
+const SE_NORMAL_WALK_ANIM := "walk_se"
+const SW_NORMAL_WALK_ANIM := "walk_sw"
+## Contact frames (01, 02, 06) plant the sole on row 61, the same row as the
+## locked idle, so y is -30 (FOOT_OFFSET plants row 63). Passing frames sit on
+## rows 59 and 60. The 48px idle's head matches this 64px cell when the idle
+## is drawn at x+4, not the centered x+8: the walk body sits 4px left of that
+## paste. SE idle offset is +2, so this cycle is +6. SW mirrors that 4px gap
+## (idle SW is -1), so flip_h uses -5. Not a per-frame bob.
+const SE_NORMAL_WALK_OFFSET := Vector2(6.0, -30.0)
+const SW_NORMAL_WALK_OFFSET := Vector2(-5.0, -30.0)
+const SE_NORMAL_WALK_FILES: Array[String] = [
+	"res://assets/jada/normal/jada_normal_walk_se_01.png",
+	"res://assets/jada/normal/jada_normal_walk_se_02.png",
+	"res://assets/jada/normal/jada_normal_walk_se_03.png",
+	"res://assets/jada/normal/jada_normal_walk_se_04.png",
+	"res://assets/jada/normal/jada_normal_walk_se_05.png",
+	"res://assets/jada/normal/jada_normal_walk_se_06.png",
+	"res://assets/jada/normal/jada_normal_walk_se_07.png",
+	"res://assets/jada/normal/jada_normal_walk_se_08.png",
+]
+## Previous SE/SW movement, kept for the LIVE pose only. Built from whatever
+## load_jada_walk returned before the locked cycle replaced it.
+const LIVE_SE_WALK_ANIM := "walk_live_se"
+const LIVE_SW_WALK_ANIM := "walk_live_sw"
 
 ## Locked 48x64 standing idles. Unscaled PNG bytes, same loader as the
 ## locked walks. Cardinals (n/e/s/w) stay on pass2. No SW file: standing
@@ -94,6 +120,7 @@ var pose := "idle"
 var facing := "se"
 var _was_moving := false
 var _has_sw_walk := false
+var _locked_se_walk := false
 var _playing := ""
 var _walk_phase := 0.0
 var _last_facing := "se"
@@ -226,8 +253,15 @@ func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
 	## NE + LIVE + moving only. Standing stays on idle_*. Other walks stay.
+	## LIVE SE/SW stay on the pre-lock cycles (walk_live_se / walk_live_sw).
 	if moving and pose == "live" and facing == "ne" and _has_anim(LIVE_NE_WALK_ANIM):
 		anim = LIVE_NE_WALK_ANIM
+		flip = false
+	elif moving and pose == "live" and facing == "se" and _has_anim(LIVE_SE_WALK_ANIM):
+		anim = LIVE_SE_WALK_ANIM
+		flip = false
+	elif moving and pose == "live" and facing == "sw" and _has_anim(LIVE_SW_WALK_ANIM):
+		anim = LIVE_SW_WALK_ANIM
 		flip = false
 	else:
 		for dir in IsoHelper.anim_fallbacks(facing):
@@ -249,6 +283,9 @@ func _play_locomotion(moving: bool) -> void:
 		flip = true
 	## Standing SW is the locked SE sheet mirrored. No SW file.
 	if anim == "idle_sw":
+		flip = true
+	## Normal SW walk is the locked SE cycle mirrored. No SW file.
+	if _locked_se_walk and anim == SW_NORMAL_WALK_ANIM:
 		flip = true
 	sprite.flip_h = flip
 	# Never restart a playing cycle — that froze Jada on frame 0.
@@ -277,6 +314,10 @@ func _foot_offset() -> Vector2:
 		return Vector2(0.0, FOOT_OFFSET + NE_NORMAL_FOOT_DROP)
 	if anim == LIVE_NE_WALK_ANIM:
 		return Vector2(0.0, FOOT_OFFSET + LIVE_NE_FOOT_DROP)
+	if _locked_se_walk and anim == SE_NORMAL_WALK_ANIM:
+		return SE_NORMAL_WALK_OFFSET
+	if _locked_se_walk and anim == SW_NORMAL_WALK_ANIM:
+		return SW_NORMAL_WALK_OFFSET
 	return Vector2(0.0, FOOT_OFFSET)
 
 
@@ -355,12 +396,27 @@ func _build_frames() -> SpriteFrames:
 			idle_tex[dir] = tex
 			frames.add_frame(idle_name, tex)
 
+	var legacy_se: Array[Texture2D] = []
+	var legacy_sw: Array[Texture2D] = []
+	var locked_se: Array[Texture2D] = []
 	for dir in IsoHelper.FACINGS_8:
 		var walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk(dir), idle_tex.get(dir) as Texture2D)
+		if dir == "se":
+			## Keep the pass2 cycle for LIVE. Normal SE plays the locked 8 frames.
+			legacy_se.assign(walk)
+			locked_se = _load_se_normal_walk()
+			if locked_se.size() == SE_NORMAL_WALK_FILES.size():
+				walk = locked_se
+				_locked_se_walk = true
 		if dir == "sw":
 			## Real 8-dir `jada_walk_sw_f0` counts even as a single frame (cycle is synthesized).
+			legacy_sw.assign(walk)
 			_has_sw_walk = not IsoFrames.load_jada_walk("sw").is_empty()
-			if not _has_sw_walk:
+			if _locked_se_walk:
+				## Normal SW is the locked SE frames. flip_h is applied when it plays.
+				walk = locked_se
+				_has_sw_walk = true
+			elif not _has_sw_walk:
 				walk.clear()
 		if dir == "nw":
 			## Locked frames replace the old NW normal cycle. Other facings stay.
@@ -374,6 +430,8 @@ func _build_frames() -> SpriteFrames:
 				walk = locked_ne
 		_add_walk(frames, dir, walk)
 	_add_live_ne_walk(frames)
+	_add_named_walk(frames, LIVE_SE_WALK_ANIM, legacy_se)
+	_add_named_walk(frames, LIVE_SW_WALK_ANIM, legacy_sw)
 	_add_smash_anims(frames)
 	return frames
 
@@ -428,6 +486,24 @@ func _load_ne_normal_walk() -> Array[Texture2D]:
 		if tex:
 			out.append(tex)
 	return out
+
+
+func _load_se_normal_walk() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for path in SE_NORMAL_WALK_FILES:
+		var tex := _load_locked_png(path)
+		if tex:
+			out.append(tex)
+	return out
+
+
+func _add_named_walk(frames: SpriteFrames, anim_name: String, textures: Array[Texture2D]) -> void:
+	frames.add_animation(anim_name)
+	frames.set_animation_loop(anim_name, true)
+	frames.set_animation_speed(anim_name, WALK_FPS)
+	for tex in textures:
+		if tex:
+			frames.add_frame(anim_name, tex)
 
 
 ## Committed PNG bytes, decoded as-is. Not the actor harden/resize/stroke path.
