@@ -38,6 +38,23 @@ const NE_NORMAL_WALK_FILES: Array[String] = [
 	"res://assets/jada/normal/jada_normal_walk_ne_07.png",
 	"res://assets/jada/normal/jada_normal_walk_ne_08.png",
 ]
+## Locked LIVE NE cycle. Same rate as walk_ne / walk_nw. Bob is in the pixels — no code bounce.
+## Selected only while moving, pose is live, and facing is ne. walk_ne stays the normal cycle.
+const LIVE_NE_WALK_ANIM := "walk_live_ne"
+## These frames plant the sole on the same rows as the locked NW/NE cycles
+## (contact on row 61), so this cycle alone is dropped 2px while it plays.
+## Idle and every other animation stay at FOOT_OFFSET. Not a per-frame bob.
+const LIVE_NE_FOOT_DROP := 2.0
+const LIVE_NE_WALK_FILES: Array[String] = [
+	"res://assets/jada/live/jada_live_walk_ne_01.png",
+	"res://assets/jada/live/jada_live_walk_ne_02.png",
+	"res://assets/jada/live/jada_live_walk_ne_03.png",
+	"res://assets/jada/live/jada_live_walk_ne_04.png",
+	"res://assets/jada/live/jada_live_walk_ne_05.png",
+	"res://assets/jada/live/jada_live_walk_ne_06.png",
+	"res://assets/jada/live/jada_live_walk_ne_07.png",
+	"res://assets/jada/live/jada_live_walk_ne_08.png",
+]
 
 ## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
 const IDLE_FILES := {
@@ -164,8 +181,14 @@ func _end_smash() -> void:
 
 
 func set_pose(new_pose: String) -> void:
+	var changed := pose != new_pose
 	pose = new_pose
 	_apply_pose_modulate()
+	## Going Live mid-stride swaps the NE phone-up cycle in immediately.
+	## Smash keeps the kick it already started.
+	if changed and not is_smashing and sprite and sprite.sprite_frames:
+		_play_locomotion(_was_moving)
+		sprite.offset.y = _foot_offset_y()
 
 
 func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
@@ -184,16 +207,21 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
-	for dir in IsoHelper.anim_fallbacks(facing):
-		var candidate := ("walk_" if moving else "idle_") + dir
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
-			anim = candidate
-			break
-		if moving:
-			var idle_candidate := "idle_" + dir
-			if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
-				anim = idle_candidate
+	## NE + LIVE + moving only. Idle NE stays the pass2 idle. Other facings stay.
+	if moving and pose == "live" and facing == "ne" and _has_anim(LIVE_NE_WALK_ANIM):
+		anim = LIVE_NE_WALK_ANIM
+		flip = false
+	else:
+		for dir in IsoHelper.anim_fallbacks(facing):
+			var candidate := ("walk_" if moving else "idle_") + dir
+			if sprite.sprite_frames and sprite.sprite_frames.has_animation(candidate) and sprite.sprite_frames.get_frame_count(candidate) > 0:
+				anim = candidate
 				break
+			if moving:
+				var idle_candidate := "idle_" + dir
+				if sprite.sprite_frames and sprite.sprite_frames.has_animation(idle_candidate) and sprite.sprite_frames.get_frame_count(idle_candidate) > 0:
+					anim = idle_candidate
+					break
 	if anim == "" and moving and facing == "sw" and not _has_sw_walk:
 		anim = "walk_se" if _has_anim("walk_se") else "idle_se"
 		flip = true
@@ -208,6 +236,7 @@ func _play_locomotion(moving: bool) -> void:
 	if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim) and sprite.sprite_frames.get_frame_count(anim) > 0:
 		_playing = anim
 		sprite.play(anim)
+		_apply_pose_modulate()
 
 
 func _has_anim(name: String) -> bool:
@@ -219,6 +248,8 @@ func _foot_offset_y() -> float:
 		return FOOT_OFFSET + NW_NORMAL_FOOT_DROP
 	if sprite and sprite.animation == NE_NORMAL_WALK_ANIM:
 		return FOOT_OFFSET + NE_NORMAL_FOOT_DROP
+	if sprite and sprite.animation == LIVE_NE_WALK_ANIM:
+		return FOOT_OFFSET + LIVE_NE_FOOT_DROP
 	return FOOT_OFFSET
 
 
@@ -253,7 +284,11 @@ func _apply_pose_modulate() -> void:
 		return
 	match pose:
 		"live":
-			sprite.modulate = Color(1.15, 0.72, 0.95, 1.0)
+			## Phone-up NE frames already carry the approved LIVE tint.
+			if sprite.animation == LIVE_NE_WALK_ANIM:
+				sprite.modulate = Color.WHITE
+			else:
+				sprite.modulate = Color(1.15, 0.72, 0.95, 1.0)
 		"angry":
 			sprite.modulate = Color(1.12, 0.82, 0.82, 1.0)
 		"point":
@@ -305,8 +340,27 @@ func _build_frames() -> SpriteFrames:
 			if not locked_ne.is_empty():
 				walk = locked_ne
 		_add_walk(frames, dir, walk)
+	_add_live_ne_walk(frames)
 	_add_smash_anims(frames)
 	return frames
+
+
+func _load_live_ne_walk() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for path in LIVE_NE_WALK_FILES:
+		var tex := _load_locked_png(path)
+		if tex:
+			out.append(tex)
+	return out
+
+
+func _add_live_ne_walk(frames: SpriteFrames) -> void:
+	frames.add_animation(LIVE_NE_WALK_ANIM)
+	frames.set_animation_loop(LIVE_NE_WALK_ANIM, true)
+	frames.set_animation_speed(LIVE_NE_WALK_ANIM, WALK_FPS)
+	for tex in _load_live_ne_walk():
+		if tex:
+			frames.add_frame(LIVE_NE_WALK_ANIM, tex)
 
 
 func _add_smash_anims(frames: SpriteFrames) -> void:
