@@ -8,9 +8,9 @@ const FOOT_OFFSET := -32.0
 const SMASH_FPS := 10.0
 ## Locked NW normal cycle. Same rate as walk_ne. Bob is in the pixels — no code bounce.
 const NW_NORMAL_WALK_ANIM := "walk_nw"
-## Idle and the other walks are drawn with FOOT_OFFSET so a 64px sheet's
-## last row sits on the iso standing point. These frames plant the sole on
-## row 61, so this cycle alone is dropped 2px. Not a per-frame bob.
+## A 64px sheet at FOOT_OFFSET plants its last row on the iso standing
+## point. These frames plant the sole on row 61, so this cycle is dropped
+## 2px. Not a per-frame bob.
 const NW_NORMAL_FOOT_DROP := 2.0
 const NW_NORMAL_WALK_FILES: Array[String] = [
 	"res://assets/jada/normal/jada_normal_walk_nw_01.png",
@@ -25,8 +25,8 @@ const NW_NORMAL_WALK_FILES: Array[String] = [
 ## Locked NE normal cycle. Same rate as walk_nw. Bob is in the pixels — no code bounce.
 const NE_NORMAL_WALK_ANIM := "walk_ne"
 ## These frames plant the sole on the same rows as the locked NW cycle
-## (contact on row 61), so this cycle alone is dropped 2px while it plays.
-## Idle and every other animation stay at FOOT_OFFSET. Not a per-frame bob.
+## (contact on row 61), so this cycle is dropped 2px while it plays.
+## Not a per-frame bob.
 const NE_NORMAL_FOOT_DROP := 2.0
 const NE_NORMAL_WALK_FILES: Array[String] = [
 	"res://assets/jada/normal/jada_normal_walk_ne_01.png",
@@ -42,8 +42,8 @@ const NE_NORMAL_WALK_FILES: Array[String] = [
 ## Selected only while moving, pose is live, and facing is ne. walk_ne stays the normal cycle.
 const LIVE_NE_WALK_ANIM := "walk_live_ne"
 ## These frames plant the sole on the same rows as the locked NW/NE cycles
-## (contact on row 61), so this cycle alone is dropped 2px while it plays.
-## Idle and every other animation stay at FOOT_OFFSET. Not a per-frame bob.
+## (contact on row 61), so this cycle is dropped 2px while it plays.
+## Not a per-frame bob.
 const LIVE_NE_FOOT_DROP := 2.0
 const LIVE_NE_WALK_FILES: Array[String] = [
 	"res://assets/jada/live/jada_live_walk_ne_01.png",
@@ -55,6 +55,24 @@ const LIVE_NE_WALK_FILES: Array[String] = [
 	"res://assets/jada/live/jada_live_walk_ne_07.png",
 	"res://assets/jada/live/jada_live_walk_ne_08.png",
 ]
+
+## Locked 48x64 standing idles. Unscaled PNG bytes, same loader as the
+## locked walks. Cardinals (n/e/s/w) stay on pass2. No SW file: standing
+## SW is flip_h of the SE sheet.
+const LOCKED_IDLE_FILES := {
+	"se": "res://assets/jada/normal/jada_normal_idle_se.png",
+	"ne": "res://assets/jada/normal/jada_normal_idle_ne.png",
+	"nw": "res://assets/jada/normal/jada_normal_idle_nw.png",
+}
+## Sole is row 61, so these drop 2px from FOOT_OFFSET (that plants row 63).
+## The x nudge is the sideways gap between this cell and the matching
+## walk's planted foot: SE +2, SW (flipped SE) -1, NE 0, NW +2.
+const LOCKED_IDLE_OFFSET := {
+	"idle_se": Vector2(2.0, -30.0),
+	"idle_sw": Vector2(-1.0, -30.0),
+	"idle_ne": Vector2(0.0, -30.0),
+	"idle_nw": Vector2(2.0, -30.0),
+}
 
 ## Pass 2 Jada — 8-dir when `jada_idle_*` / `jada_walk_*_f0` land; 4-dir still works.
 const IDLE_FILES := {
@@ -94,12 +112,12 @@ func _ready() -> void:
 	sprite.centered = true
 	sprite.sprite_frames = _build_frames()
 	sprite.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
-	sprite.offset = Vector2(0.0, FOOT_OFFSET)
 	sprite.y_sort_enabled = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	IsoFrames.apply_actor_opaque_draw(sprite)
 	sprite.play("idle_se")
 	_playing = "idle_se"
+	sprite.offset = _foot_offset()
 	force_opaque()
 	_apply_pose_modulate()
 
@@ -110,7 +128,7 @@ func _physics_process(delta: float) -> void:
 	if is_smashing:
 		velocity = Vector2.ZERO
 		move_and_slide()
-		sprite.offset.y = _foot_offset_y()
+		sprite.offset = _foot_offset()
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := false
@@ -135,7 +153,7 @@ func _physics_process(delta: float) -> void:
 		_play_locomotion(moving)
 	_was_moving = moving
 	_last_facing = facing
-	sprite.offset.y = _foot_offset_y()
+	sprite.offset = _foot_offset()
 	move_and_slide()
 
 
@@ -188,7 +206,7 @@ func set_pose(new_pose: String) -> void:
 	## Smash keeps the kick it already started.
 	if changed and not is_smashing and sprite and sprite.sprite_frames:
 		_play_locomotion(_was_moving)
-		sprite.offset.y = _foot_offset_y()
+		sprite.offset = _foot_offset()
 
 
 func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
@@ -207,7 +225,7 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
-	## NE + LIVE + moving only. Idle NE stays the pass2 idle. Other facings stay.
+	## NE + LIVE + moving only. Standing stays on idle_*. Other walks stay.
 	if moving and pose == "live" and facing == "ne" and _has_anim(LIVE_NE_WALK_ANIM):
 		anim = LIVE_NE_WALK_ANIM
 		flip = false
@@ -229,6 +247,9 @@ func _play_locomotion(moving: bool) -> void:
 		anim = "idle_se"
 	if anim.ends_with("_se") and facing in ["sw", "w"] and not _has_sw_walk:
 		flip = true
+	## Standing SW is the locked SE sheet mirrored. No SW file.
+	if anim == "idle_sw":
+		flip = true
 	sprite.flip_h = flip
 	# Never restart a playing cycle — that froze Jada on frame 0.
 	if _playing == anim and sprite.is_playing():
@@ -243,14 +264,20 @@ func _has_anim(name: String) -> bool:
 	return sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name) and sprite.sprite_frames.get_frame_count(name) > 0
 
 
-func _foot_offset_y() -> float:
-	if sprite and sprite.animation == NW_NORMAL_WALK_ANIM:
-		return FOOT_OFFSET + NW_NORMAL_FOOT_DROP
-	if sprite and sprite.animation == NE_NORMAL_WALK_ANIM:
-		return FOOT_OFFSET + NE_NORMAL_FOOT_DROP
-	if sprite and sprite.animation == LIVE_NE_WALK_ANIM:
-		return FOOT_OFFSET + LIVE_NE_FOOT_DROP
-	return FOOT_OFFSET
+func _foot_offset() -> Vector2:
+	var anim := ""
+	if sprite:
+		anim = String(sprite.animation)
+	if LOCKED_IDLE_OFFSET.has(anim):
+		var off: Vector2 = LOCKED_IDLE_OFFSET[anim]
+		return off
+	if anim == NW_NORMAL_WALK_ANIM:
+		return Vector2(0.0, FOOT_OFFSET + NW_NORMAL_FOOT_DROP)
+	if anim == NE_NORMAL_WALK_ANIM:
+		return Vector2(0.0, FOOT_OFFSET + NE_NORMAL_FOOT_DROP)
+	if anim == LIVE_NE_WALK_ANIM:
+		return Vector2(0.0, FOOT_OFFSET + LIVE_NE_FOOT_DROP)
+	return Vector2(0.0, FOOT_OFFSET)
 
 
 func force_opaque() -> void:
@@ -315,7 +342,13 @@ func _build_frames() -> SpriteFrames:
 		frames.add_animation(idle_name)
 		frames.set_animation_loop(idle_name, true)
 		frames.set_animation_speed(idle_name, 1.0)
-		var tex := IsoFrames.load_jada(str(IDLE_FILES.get(dir, "jada_idle_%s.png" % dir)))
+		var tex: Texture2D = null
+		if dir == "sw" or LOCKED_IDLE_FILES.has(dir):
+			## SW reuses the SE sheet. flip_h is applied when idle_sw plays.
+			var key := "se" if dir == "sw" else str(dir)
+			tex = _load_locked_png(str(LOCKED_IDLE_FILES[key]))
+		if tex == null:
+			tex = IsoFrames.load_jada(str(IDLE_FILES.get(dir, "jada_idle_%s.png" % dir)))
 		if tex == null:
 			tex = IsoFrames.load_jada("idle_%s.png" % dir)
 		if tex:
