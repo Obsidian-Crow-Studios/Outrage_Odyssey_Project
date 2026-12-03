@@ -48,9 +48,16 @@ var _optional_bed_stems: PackedStringArray = PackedStringArray()
 func _initialize() -> void:
 	OS.add_logger(_log)
 	var code := await _run()
-	_print_log()
+	# Drop AudioStreamPlaybackWAV before the audio server shuts down.
+	var audio = root.get_node_or_null("GameAudio")
+	if audio and audio.has_method("finish_shutdown"):
+		await audio.finish_shutdown()
+	elif audio and audio.has_method("shutdown"):
+		audio.shutdown()
 	if current_scene:
 		current_scene.free()
+	await process_frame
+	_print_log()
 	print("RESULTS pass=%d fail=%d" % [_passed.size(), _failed.size()])
 	for name in _passed:
 		print("PASS %s" % name)
@@ -117,6 +124,7 @@ func _run() -> int:
 	await rules.run(self, level)
 	_passed.append_array(rules.passed)
 	_failed.append_array(rules.failed)
+	await _check_audio_shutdown()
 	return OK if _failed.is_empty() else ERR_BUG
 
 
@@ -218,6 +226,8 @@ func _check_audio() -> void:
 			print("AUDIO OPTIONAL ok %s" % path)
 	print("AUDIO OPTIONAL missing count %d (allowed)" % missing_optional.size())
 	_pass("test_audio_optional")
+	_check_audio_playback(audio, required_ids, diner_bed, title_bed)
+	_check_audio_warn_once(audio, diner_bed)
 	_self_check_wav_filter()
 
 
@@ -254,6 +264,132 @@ func _unexpected_wav_log() -> Array[String]:
 	return out
 
 
+func _check_audio_playback(audio, required_ids: Array, diner_bed: String, title_bed: String) -> void:
+	var bad: PackedStringArray = PackedStringArray()
+	for id in required_ids:
+		var player: AudioStreamPlayer = audio._sfx.get(id) as AudioStreamPlayer
+		if not _cue_ready(player, false):
+			bad.append("sfx %s not loaded" % id)
+			continue
+		if str(id) == "heat_tick":
+			audio.heat_tick()
+		else:
+			audio.play(str(id))
+		if not player.playing:
+			bad.append("sfx %s not playing" % id)
+	# Title, then back to the diner bed so the rest of the suite keeps the venue loop.
+	audio.play_bgm(title_bed)
+	if not _bed_playing(audio, title_bed):
+		bad.append("title bed not playing")
+	audio.play_bgm(diner_bed)
+	if not _bed_playing(audio, diner_bed):
+		bad.append("diner bed not playing")
+	if bad.is_empty():
+		_pass("test_audio_playback")
+	else:
+		_fail("test_audio_playback", ", ".join(bad))
+
+
+func _cue_ready(player: AudioStreamPlayer, looped: bool) -> bool:
+	if player == null or player.stream == null or player.bus != "Master":
+		return false
+	var wav := player.stream as AudioStreamWAV
+	if wav == null or wav.data.is_empty() or wav.mix_rate != 44100:
+		return false
+	if wav.format != AudioStreamWAV.FORMAT_16_BITS:
+		return false
+	if not is_equal_approx(wav.get_length(), _pcm_seconds(wav)):
+		return false
+	if looped:
+		return wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and wav.loop_end > wav.loop_begin
+	return wav.loop_mode == AudioStreamWAV.LOOP_DISABLED
+
+
+func _bed_playing(audio, stem: String) -> bool:
+	var music: AudioStreamPlayer = audio.music
+	if music == null or not music.playing or str(audio._music_stem) != stem:
+		return false
+	if not _cue_ready(music, true):
+		return false
+	if stem == "bgm_venue_01_diner":
+		return music.stream is AudioStreamWAV and (music.stream as AudioStreamWAV).stereo
+	if stem == "bgm_title":
+		return music.stream is AudioStreamWAV and not (music.stream as AudioStreamWAV).stereo
+	return true
+
+
+func _pcm_seconds(wav: AudioStreamWAV) -> float:
+	var bytes_per_frame := 2
+	if wav.format == AudioStreamWAV.FORMAT_16_BITS:
+		bytes_per_frame = 4 if wav.stereo else 2
+	elif wav.format == AudioStreamWAV.FORMAT_8_BITS:
+		bytes_per_frame = 2 if wav.stereo else 1
+	var frames := wav.data.size() / maxi(bytes_per_frame, 1)
+	if wav.mix_rate <= 0:
+		return 0.0
+	return float(frames) / float(wav.mix_rate)
+
+
+func _check_audio_warn_once(audio, diner_bed: String) -> void:
+	var music: AudioStreamPlayer = audio.music
+	var stream_before: AudioStream = music.stream if music else null
+	var stem_before := str(audio._music_stem)
+	var playing_before := music != null and music.playing
+	var before := _unique_mentions("bgm_venue_02_hotel")
+	audio.play_venue(2)
+	audio.play_venue(2)
+	var after := _unique_mentions("bgm_venue_02_hotel")
+	var held := (
+		playing_before
+		and music.playing
+		and music.stream == stream_before
+		and str(audio._music_stem) == stem_before
+		and stem_before == diner_bed
+	)
+	if after == before + 1 and held:
+		_pass("test_audio_warn_once")
+	else:
+		var playing_now := false
+		if music:
+			playing_now = music.playing
+		_fail("test_audio_warn_once", "notices %s -> %s stem %s playing %s" % [before, after, audio._music_stem, playing_now])
+
+
+func _check_audio_shutdown() -> void:
+	var audio = root.get_node_or_null("GameAudio")
+	if audio == null or not audio.has_method("shutdown"):
+		_fail("test_audio_shutdown", "shutdown missing")
+		return
+	var was_playing: bool = audio.music != null and audio.music.playing and audio.music.stream != null
+	await audio.finish_shutdown()
+	await audio.finish_shutdown()
+	audio.play("heat_tick")
+	audio.play_bgm("bgm_title")
+	var music_cleared: bool = audio.music != null and audio.music.stream == null and not audio.music.playing
+	var sfx_cleared := true
+	for id in audio._sfx.keys():
+		var player: AudioStreamPlayer = audio._sfx[id]
+		if player == null or player.stream != null or player.playing:
+			sfx_cleared = false
+	var caches: bool = audio._stream_cache.is_empty() and audio._loop_cache.is_empty()
+	if was_playing and music_cleared and sfx_cleared and caches:
+		_pass("test_audio_shutdown")
+	else:
+		_fail("test_audio_shutdown", "was_playing %s music %s sfx %s caches %s" % [was_playing, music_cleared, sfx_cleared, caches])
+
+
+func _unique_mentions(fragment: String) -> int:
+	var seen := {}
+	var count := 0
+	for rec in _log.records:
+		var text := ("%s %s" % [rec["code"], rec["rationale"]]).strip_edges()
+		if not text.contains(fragment) or seen.has(text):
+			continue
+		seen[text] = true
+		count += 1
+	return count
+
+
 func _self_check_wav_filter() -> void:
 	var saved: Array[Dictionary] = _log.records.duplicate()
 	_log.records = [{
@@ -267,6 +403,12 @@ func _self_check_wav_filter() -> void:
 	_log.records = [{
 		"type": 1,
 		"code": "missing optional bed res://assets/music/bgm_venue_02_hotel.wav",
+		"rationale": "",
+		"file": "",
+		"line": 0,
+	}, {
+		"type": 1,
+		"code": "GameAudio: missing res://assets/music/bgm_venue_02_hotel.wav (no file; staying silent)",
 		"rationale": "",
 		"file": "",
 		"line": 0,

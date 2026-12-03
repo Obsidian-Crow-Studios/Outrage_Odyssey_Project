@@ -101,26 +101,40 @@ These fire in code and have no `SOUND_CUES` row and no `GameAudio` call. They ar
 
 `bgm_ending` is the one Episode 1 moment that is supposed to make a sound and cannot yet: Venue Dominated plays `sfx_win_venue_dominated`, waits 1.05s, then asks for `bgm_ending`. Until that wav is committed, the diner bed keeps playing.
 
+## Shutdown
+
+`GameAudio.shutdown()` stops every voice and leaves the WAV in memory for one mix. `release_streams()` / `finish_shutdown()` then clear the player streams and the caches. `finish_shutdown()` waits 0.2s so AudioServer can finish its fade-out; quitting in the same call as `stop()` leaks `AudioStreamPlaybackWAV`. Players use stream playback, not the sample pool, because `stop()` does not free a sample voice.
+
+That cleanup runs on `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_PREDELETE`, `tree_exiting`, and `_exit_tree`. The window close and the Quit button go through `request_quit()`, which waits out the mix and then quits. Scene changes do not remove the autoload, so gameplay audio is not stopped. After shutdown, `play` / `play_bgm` do nothing. The 1.05s win-sting delay is unchanged.
+
+`godot/tests/run_all.gd` calls `finish_shutdown()` before `quit()`.
+
 ## Headless
+
+Godot 4.7.1. Cold probe (no `godot/.godot/imported` samples, no `--import`):
 
 ```
 OO_AUDIO_PROBE=1 godot --headless --path godot --audio-driver Dummy
 ```
 
-Godot 4.7.1. The env flag is idle during a normal F5. It runs the menu, changes to the diner, adds 12 Heat (plays `heat_tick`), sets Heat to 100 (Viral + Going Live + Outburst smash), then calls `play_venue(2)` twice.
+Suite, same commands as CI:
 
-Import samples under `godot/.godot/imported/` were removed for the cold run, which is the case that used to error. A second run with those samples restored produced the same zero-error result.
+```
+godot --headless --path godot --import --quit
+godot --headless --path godot -s res://tests/run_all.gd
+```
 
-| | Audio `ERROR` lines | Audio `WARNING` lines |
-|--|---------------------|------------------------|
-| Before | **57** | 0 |
-| After (menu → diner → heat → Outburst) | **0** | 0 |
-| After, then `play_venue(2)` twice | **0** | **1** (hotel bed, once) |
+The env probe is idle during a normal F5. It runs the menu, enters the diner, adds 12 Heat, sets Heat to 100, then calls `play_venue(2)` twice.
 
-The 57 before lines are all audio: 39 `Cannot open file` / `Failed loading resource` on the gitignored `.sample` remaps, and 18 `GameAudio:` `push_error` lines (diner masters, a second diner-bed play, `heat_tick` twice, viral, Going Live, steal twice, outburst smash). Menu and diner beds were not playing. All 9 SFX streams were unloaded.
+| | Audio `ERROR` lines | Notes |
+|--|---------------------|--------|
+| Before the guarded loader | **57** | missing `.sample` files plus `push_error` |
+| Cold probe, through Outburst | **0** | title and diner beds playing; 9/9 SFX loaded; `heat_tick`, then viral / Going Live / smash |
+| Cold probe, `play_venue(2)` twice | **0** errors, **1** warning | hotel bed, once; diner bed keeps playing |
+| Suite after `--import` | **0** errors | `RESULTS pass=33 fail=0` |
 
-After, with zero `.sample` files present: title bed playing on the menu (2.4s, loop, Master, 0 dB, 9/9 SFX loaded); diner bed playing in the venue (56.9s, loop, Master, 0 dB); `heat_tick` playing on the +12; Outburst in progress with `viral_threshold`, `going_live`, and `outburst_smash` playing and the bed ducked to −6 dB. The hotel warning fired once. The diner bed was still the stem afterward.
+`test_audio_playback` plays all 9 SFX and both beds and checks a non-null 16-bit 44.1 kHz stream, length matching the PCM, loop off for SFX and loop forward for beds, `playing == true`, and Master. `test_audio_warn_once` requires exactly one hotel notice and the same diner stream still playing. `test_audio_shutdown` requires the bed to be playing, then cleared, and a later `play` must not start it again.
 
-One non-audio warning is unchanged from before: `window_se.png` loaded as an image inside `diner_level.gd` `_load_png`. That is tile import, not a cue. Quitting the probe while the duck tween is alive also prints an ObjectDB leak warning at process exit. That is not a missing-file error.
+The suite log's only audio warnings are that one hotel notice and one `bgm_ending` notice when the 1.05s win delay calls `play_ending`. Both are optional later-episode beds. No `resources still in use` line and no `ObjectDB` / `AudioStreamPlaybackWAV` leak after `finish_shutdown()`.
 
 `godot/assets/sfx/README.md` still says a missing diner cue errors. That sentence is stale. This pass does not edit that README. `SOUND_CUES.md` matches the loader.

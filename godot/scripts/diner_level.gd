@@ -259,13 +259,7 @@ func _audio_probe() -> void:
 	GameAudio.play_venue(2)
 	GameAudio.log_probe("missing_bed")
 	print("AUDIO_PROBE_END")
-	if GameAudio.music:
-		GameAudio.music.stop()
-	for id in GameAudio._sfx:
-		var player := GameAudio._sfx[id] as AudioStreamPlayer
-		if player:
-			player.stop()
-	await get_tree().process_frame
+	await GameAudio.finish_shutdown()
 	get_tree().quit()
 
 

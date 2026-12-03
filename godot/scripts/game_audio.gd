@@ -15,6 +15,9 @@ const MUSIC_DIR := "res://assets/music/"
 const LIVE_DUCK_DB := -6.0
 const LIVE_DUCK_HOLD := 2.4
 const BUS := "Master"
+## AudioServer fades a stopped voice out on the mix thread. Quit before that
+## finishes leaks AudioStreamPlaybackWAV. This is long enough for one mix.
+const SHUTDOWN_MIX_SEC := 0.2
 
 const BGM_TITLE := "bgm_title"
 const BGM_VENUE_DINER := "bgm_venue_01_diner"
@@ -64,6 +67,9 @@ var _music_stem := ""
 var venue_stem := ""
 var _venue_under_rival := ""
 var _duck_tween: Tween
+var _shut_down := false
+var _streams_released := false
+var _close_quit_armed := false
 
 
 func _ready() -> void:
@@ -80,6 +86,87 @@ func _ready() -> void:
 		_remember_bed(str(stem))
 	for stem in EXTRA_BEDS:
 		_remember_bed(stem)
+	# Exit only. Scene changes do not remove this autoload, so gameplay audio keeps running.
+	# Window close must not quit in the same frame as stop(); the playback RID leaks otherwise.
+	get_tree().set_auto_accept_quit(false)
+	tree_exiting.connect(shutdown)
+	if not get_tree().root.close_requested.is_connected(request_quit):
+		get_tree().root.close_requested.connect(request_quit)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		shutdown()
+
+
+func _exit_tree() -> void:
+	shutdown()
+	release_streams()
+
+
+func request_quit() -> void:
+	if _close_quit_armed:
+		return
+	_close_quit_armed = true
+	await finish_shutdown()
+	if is_inside_tree():
+		get_tree().quit()
+
+
+func finish_shutdown() -> void:
+	shutdown()
+	if _streams_released:
+		return
+	if is_inside_tree():
+		await get_tree().create_timer(SHUTDOWN_MIX_SEC).timeout
+	release_streams()
+
+
+func shutdown() -> void:
+	## Stop voices but keep the WAV alive for one frame. Dropping the stream in
+	## the same call orphans AudioStreamPlaybackWAV (refcount 1 at exit).
+	if _shut_down:
+		return
+	_shut_down = true
+	if _duck_tween and is_instance_valid(_duck_tween):
+		_duck_tween.kill()
+	_duck_tween = null
+	_stop_player(music)
+	for id in _sfx.keys():
+		_stop_player(_sfx[id] as AudioStreamPlayer)
+
+
+func release_streams() -> void:
+	if _streams_released:
+		return
+	_streams_released = true
+	_clear_player_stream(music)
+	for id in _sfx.keys():
+		_clear_player_stream(_sfx[id] as AudioStreamPlayer)
+	_stream_cache.clear()
+	_loop_cache.clear()
+	_music_stem = ""
+	venue_stem = ""
+	_venue_under_rival = ""
+
+
+func _stop_player(player: AudioStreamPlayer) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if player.has_stream_playback():
+		var playback: AudioStreamPlayback = player.get_stream_playback()
+		if playback and playback.has_method("get_sample_playback"):
+			var sample: Variant = playback.call("get_sample_playback")
+			if sample and AudioServer.has_method("stop_sample_playback"):
+				AudioServer.call("stop_sample_playback", sample)
+	player.stop()
+
+
+func _clear_player_stream(player: AudioStreamPlayer) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	player.stop()
+	player.stream = null
 
 
 func _make_player(node_name: String) -> AudioStreamPlayer:
@@ -87,6 +174,9 @@ func _make_player(node_name: String) -> AudioStreamPlayer:
 	player.name = node_name
 	player.bus = BUS
 	player.volume_db = 0.0
+	# Stream playback, not the sample pool. Sample voices are not stopped by
+	# AudioStreamPlayer.stop() and leak AudioStreamPlaybackWAV at exit.
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	return player
 
 
@@ -156,6 +246,8 @@ func _apply_loop(stream: AudioStream, loop: bool) -> void:
 
 
 func play(id: String) -> void:
+	if _shut_down:
+		return
 	if not SFX.has(id):
 		_warn_once("cue:" + id, "GameAudio: unknown cue '%s' (staying silent)" % id)
 		return
@@ -166,6 +258,8 @@ func play(id: String) -> void:
 
 
 func heat_tick() -> void:
+	if _shut_down:
+		return
 	var player := _sfx.get("heat_tick") as AudioStreamPlayer
 	if player == null or player.stream == null:
 		return
@@ -175,6 +269,8 @@ func heat_tick() -> void:
 
 
 func play_bgm(stem: String) -> void:
+	if _shut_down:
+		return
 	var id := _stem_id(stem)
 	if _music_stem == id and music and music.playing:
 		return
