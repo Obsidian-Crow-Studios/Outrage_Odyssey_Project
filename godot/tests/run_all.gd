@@ -40,6 +40,9 @@ class ErrorLog extends Logger:
 var _log := ErrorLog.new()
 var _passed: Array[String] = []
 var _failed: Array[String] = []
+## Later-episode beds. A missing-file notice that names only one of these is
+## allowed. Every other .wav / GameAudio line fails the suite.
+var _optional_bed_stems: PackedStringArray = PackedStringArray()
 
 
 func _initialize() -> void:
@@ -92,7 +95,8 @@ func _run() -> int:
 		_pass("test_player_moves")
 	var script_errors := _script_errors()
 	var export_warnings := _matching("will not work on export")
-	if script_errors.is_empty() and export_warnings.is_empty():
+	var wav_problems := _unexpected_wav_log()
+	if script_errors.is_empty() and export_warnings.is_empty() and wav_problems.is_empty():
 		_pass("test_scenes_load")
 	else:
 		var bits: PackedStringArray = PackedStringArray()
@@ -100,6 +104,8 @@ func _run() -> int:
 			bits.append("script errors: %s" % script_errors)
 		if not export_warnings.is_empty():
 			bits.append("export warnings: %s" % export_warnings.size())
+		if not wav_problems.is_empty():
+			bits.append("wav errors: %s" % wav_problems)
 		_fail("test_scenes_load", " ".join(bits))
 
 	var packed = load("res://tests/ep1_rules.gd")
@@ -143,8 +149,8 @@ func _simulate_input(level) -> float:
 
 
 func _check_audio() -> void:
-	# GameAudio push_error text stays out of test_scenes_load (see _script_errors).
 	# Required vs optional is decided here from the cue lists on this branch.
+	# Log lines are not blanket-skipped; see _is_optional_bed_missing_notice.
 	var audio = root.get_node_or_null("GameAudio")
 	if audio == null:
 		_fail("test_audio_required", "GameAudio autoload missing")
@@ -158,6 +164,15 @@ func _check_audio() -> void:
 	var title_bed := str(constants["BGM_TITLE"])
 	var venue_beds: Dictionary = constants["VENUE_BEDS"]
 	var extra_beds: Array = constants["EXTRA_BEDS"]
+	_optional_bed_stems = PackedStringArray()
+	for episode in venue_beds.keys():
+		var bed := str(venue_beds[episode])
+		if bed != diner_bed and bed != title_bed:
+			_optional_bed_stems.append(bed)
+	for extra in extra_beds:
+		var bed := str(extra)
+		if bed != diner_bed and bed != title_bed and not _optional_bed_stems.has(bed):
+			_optional_bed_stems.append(bed)
 	var players: Dictionary = audio._sfx
 	var loops: Dictionary = audio._loop_cache
 	var missing_required: PackedStringArray = PackedStringArray()
@@ -203,6 +218,7 @@ func _check_audio() -> void:
 			print("AUDIO OPTIONAL ok %s" % path)
 	print("AUDIO OPTIONAL missing count %d (allowed)" % missing_optional.size())
 	_pass("test_audio_optional")
+	_self_check_wav_filter()
 
 
 func _script_errors() -> Array[String]:
@@ -216,13 +232,86 @@ func _script_errors() -> Array[String]:
 		is_script = is_script or text.contains("Invalid call") or text.contains("Nonexistent function")
 		if not is_script:
 			continue
-		# GameAudio push_error lines name a cue and a .wav path. Those are
-		# classified by test_audio_required / AUDIO OPTIONAL, not as script crashes.
-		# A missing required master still fails the suite in _check_audio.
-		if text.contains("GameAudio:") or text.contains(".wav"):
-			continue
 		out.append("%s:%s %s" % [rec["file"], rec["line"], text.strip_edges()])
 	return out
+
+
+func _unexpected_wav_log() -> Array[String]:
+	# Anything that names a .wav or GameAudio fails, except a missing-file
+	# notice for a known optional later-episode bed.
+	var out: Array[String] = []
+	var seen := {}
+	for rec in _log.records:
+		var text := ("%s %s" % [rec["code"], rec["rationale"]]).strip_edges()
+		if not text.contains(".wav") and not text.contains("GameAudio:"):
+			continue
+		if _is_optional_bed_missing_notice(rec):
+			continue
+		if seen.has(text):
+			continue
+		seen[text] = true
+		out.append(text)
+	return out
+
+
+func _self_check_wav_filter() -> void:
+	var saved: Array[Dictionary] = _log.records.duplicate()
+	_log.records = [{
+		"type": 0,
+		"code": "GameAudio: diner BGM master did not load: res://assets/music/bgm_venue_01_diner.wav. Silent no-op is not allowed.",
+		"rationale": "",
+		"file": "",
+		"line": 0,
+	}]
+	var required_fails: bool = not _unexpected_wav_log().is_empty()
+	_log.records = [{
+		"type": 1,
+		"code": "missing optional bed res://assets/music/bgm_venue_02_hotel.wav",
+		"rationale": "",
+		"file": "",
+		"line": 0,
+	}]
+	var optional_ignored: bool = _unexpected_wav_log().is_empty()
+	_log.records = [{
+		"type": 2,
+		"code": "SCRIPT ERROR parser failed on res://assets/music/bgm_venue_02_hotel.wav",
+		"rationale": "",
+		"file": "res://tests/run_all.gd",
+		"line": 1,
+	}]
+	var script_not_ignored: bool = not _script_errors().is_empty() and not _unexpected_wav_log().is_empty()
+	_log.records = [{
+		"type": 0,
+		"code": "Failed loading resource: res://assets/sfx/sfx_heat_tick.wav.",
+		"rationale": "",
+		"file": "",
+		"line": 0,
+	}]
+	var other_wav_fails: bool = not _unexpected_wav_log().is_empty()
+	_log.records = saved
+	var ok := required_fails and optional_ignored and script_not_ignored and other_wav_fails
+	if ok:
+		_pass("test_wav_filter")
+	else:
+		_fail("test_wav_filter", "required %s optional %s script %s other %s" % [required_fails, optional_ignored, script_not_ignored, other_wav_fails])
+
+
+func _is_optional_bed_missing_notice(rec: Dictionary) -> bool:
+	# Script errors are never optional, even if they mention a later-episode bed.
+	if int(rec["type"]) == 2:
+		return false
+	var text := ("%s %s" % [rec["code"], rec["rationale"]]).strip_edges()
+	if not text.to_lower().contains("missing"):
+		return false
+	# Required-master failures from this branch. They must still fail the suite.
+	if text.contains("Silent no-op") or text.contains("refusing") or text.contains("sfx_"):
+		return false
+	if text.contains("bgm_venue_01_diner") or text.contains("bgm_title"):
+		return false
+	for stem in _optional_bed_stems:
+		if not stem.is_empty() and text.contains(stem):
+			return true
+	return false
 
 
 func _matching(fragment: String) -> Array[String]:
