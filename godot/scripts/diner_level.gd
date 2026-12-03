@@ -235,6 +235,38 @@ func _ready() -> void:
 		var cap := QcCapture.new()
 		add_child(cap)
 		cap.run(self)
+	if OS.get_environment("OO_AUDIO_PROBE") == "1":
+		_audio_probe()
+
+
+func _audio_probe() -> void:
+	## Headless hook: diner bed, a heat gain, then Outburst. Idle unless OO_AUDIO_PROBE=1.
+	await get_tree().process_frame
+	await get_tree().create_timer(0.45).timeout
+	GameAudio.log_probe("diner")
+	var heat_before := heat
+	heat = heat_before + 12.0
+	GameAudio.log_probe("heat")
+	print("AUDIO_PROBE heat ", heat_before, " -> ", heat, " live=", is_live)
+	heat = HeatTier.MAX
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	GameAudio.log_probe("outburst")
+	print("AUDIO_PROBE outburst=", is_in_outburst, " heat=", heat, " live=", is_live, " done=", outbursts_done)
+	## Missing later-episode bed must warn once, not twice, and must not cut the diner bed.
+	GameAudio.play_venue(2)
+	GameAudio.play_venue(2)
+	GameAudio.log_probe("missing_bed")
+	print("AUDIO_PROBE_END")
+	if GameAudio.music:
+		GameAudio.music.stop()
+	for id in GameAudio._sfx:
+		var player := GameAudio._sfx[id] as AudioStreamPlayer
+		if player:
+			player.stop()
+	await get_tree().process_frame
+	get_tree().quit()
 
 
 func _apply_interaction_card() -> void:

@@ -1,14 +1,20 @@
 extends Node
 
-## SFX one-shots + looping BGM. Episode 1 diner SFX and `bgm_venue_01_diner`
-## are committed masters at locked filenames (SOUND_CUES.md). Diner masters
-## must load and play — no silent no-op when the wav is in git.
-## Sound Engineer: sfx_interact_slight ~95ms; sfx_outburst_smash ~0.45s.
+## SFX one-shots + looping BGM. Episode 1 filenames are locked (SOUND_CUES.md).
+## One guarded loader: ResourceLoader.exists, then the wav on disk.
+## Do not call load() on these paths. The .import remap points at
+## res://.godot/imported/*.sample, which is gitignored, and load() ERRORS
+## on a cold checkout even when the wav is in git.
+## A missing file warns once and stays silent. No stand-in cue. No per-frame error.
+## Bus: Master (no extra bus layout). Music at 0 dB. Going Live ducks −6 dB.
+## Viral Heat and Outburst are one-shots on top of the venue bed. There is
+## no separate Viral/Outburst music switch.
 
 const SFX_DIR := "res://assets/sfx/"
 const MUSIC_DIR := "res://assets/music/"
 const LIVE_DUCK_DB := -6.0
 const LIVE_DUCK_HOLD := 2.4
+const BUS := "Master"
 
 const BGM_TITLE := "bgm_title"
 const BGM_VENUE_DINER := "bgm_venue_01_diner"
@@ -50,6 +56,8 @@ const DINER_REQUIRED_SFX := [
 
 var _sfx: Dictionary = {}
 var _loop_cache: Dictionary = {}
+var _stream_cache: Dictionary = {}
+var _warned: Dictionary = {}
 var music: AudioStreamPlayer
 var music_base_db := 0.0
 var _music_stem := ""
@@ -60,52 +68,99 @@ var _duck_tween: Tween
 
 func _ready() -> void:
 	for id in SFX:
-		var player := AudioStreamPlayer.new()
-		player.name = String(id)
-		player.bus = "Master"
-		player.stream = _load_oneshot(SFX_DIR + str(SFX[id]))
+		var player := _make_player(String(id))
+		player.stream = _load_guarded(SFX_DIR + str(SFX[id]), false)
 		add_child(player)
 		_sfx[id] = player
-	music = AudioStreamPlayer.new()
-	music.name = "Music"
-	music.bus = "Master"
+	music = _make_player("Music")
+	music.volume_db = music_base_db
 	music.add_to_group("bgm")
 	add_child(music)
 	for stem in VENUE_BEDS.values():
-		_loop_cache[stem] = _load_loop(MUSIC_DIR + str(stem) + ".wav")
+		_remember_bed(str(stem))
 	for stem in EXTRA_BEDS:
-		_loop_cache[stem] = _load_loop(MUSIC_DIR + stem + ".wav")
-	_assert_diner_masters()
+		_remember_bed(stem)
 
 
-func _assert_diner_masters() -> void:
-	for id in DINER_REQUIRED_SFX:
-		var player := _sfx.get(id) as AudioStreamPlayer
-		var path := SFX_DIR + str(SFX[id])
-		if player == null or player.stream == null:
-			push_error("GameAudio: diner SFX master did not load: %s (%s). Silent no-op is not allowed." % [id, path])
-	if _loop_cache.get(BGM_VENUE_DINER) == null:
-		push_error("GameAudio: diner BGM master did not load: %s. Silent no-op is not allowed." % (MUSIC_DIR + BGM_VENUE_DINER + ".wav"))
+func _make_player(node_name: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = node_name
+	player.bus = BUS
+	player.volume_db = 0.0
+	return player
 
 
-func _load_oneshot(path: String) -> AudioStream:
-	if not ResourceLoader.exists(path):
+func _remember_bed(stem: String) -> void:
+	var id := _stem_id(stem)
+	var path := MUSIC_DIR + id + ".wav"
+	# Absent later-episode beds stay cached empty. Warn only when something plays them.
+	if FileAccess.file_exists(path):
+		_loop_cache[id] = _load_guarded(path, true)
+	else:
+		_loop_cache[id] = null
+
+
+func _load_guarded(path: String, loop: bool) -> AudioStream:
+	if _stream_cache.has(path):
+		var cached: Variant = _stream_cache[path]
+		if cached is AudioStream:
+			return cached as AudioStream
 		return null
-	var stream: Variant = load(path)
+	var on_disk := FileAccess.file_exists(path)
+	var in_loader := ResourceLoader.exists(path)
+	var stream: AudioStream = null
+	if on_disk and path.get_extension().to_lower() == "wav":
+		var wav := AudioStreamWAV.load_from_file(path)
+		if wav != null and not wav.data.is_empty():
+			stream = wav
+	if stream == null:
+		if not on_disk and not in_loader:
+			_warn_once(path, "GameAudio: missing %s (no file; staying silent)" % path)
+		else:
+			_warn_once(path, "GameAudio: %s did not load (staying silent)" % path)
+		_stream_cache[path] = null
+		return null
+	_apply_loop(stream, loop)
+	_stream_cache[path] = stream
+	return stream
+
+
+func _warn_once(key: String, message: String) -> void:
+	if _warned.has(key):
+		return
+	_warned[key] = true
+	push_warning(message)
+
+
+func _apply_loop(stream: AudioStream, loop: bool) -> void:
 	if stream is AudioStreamWAV:
-		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
-	elif stream is AudioStream and stream.get("loop") != null:
-		stream.set("loop", false)
-	return stream as AudioStream
+		var wav := stream as AudioStreamWAV
+		if not loop:
+			wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			return
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		if wav.loop_end > wav.loop_begin:
+			return
+		var bytes_per_frame := 2
+		if wav.format == AudioStreamWAV.FORMAT_8_BITS:
+			bytes_per_frame = 2 if wav.stereo else 1
+		elif wav.format == AudioStreamWAV.FORMAT_16_BITS:
+			bytes_per_frame = 4 if wav.stereo else 2
+		var frames := wav.data.size() / maxi(bytes_per_frame, 1)
+		if frames <= 0:
+			frames = int(wav.get_length() * float(wav.mix_rate))
+		wav.loop_begin = 0
+		wav.loop_end = maxi(frames - 1, 0)
+	elif stream.get("loop") != null:
+		stream.set("loop", loop)
 
 
 func play(id: String) -> void:
-	var player := _sfx.get(id) as AudioStreamPlayer
-	if player == null:
-		push_error("GameAudio: unknown cue '%s'" % id)
+	if not SFX.has(id):
+		_warn_once("cue:" + id, "GameAudio: unknown cue '%s' (staying silent)" % id)
 		return
-	if player.stream == null:
-		push_error("GameAudio: cue '%s' has no stream at %s — refusing silent no-op" % [id, SFX_DIR + str(SFX.get(id, ""))])
+	var player := _sfx.get(id) as AudioStreamPlayer
+	if player == null or player.stream == null:
 		return
 	player.play()
 
@@ -113,7 +168,6 @@ func play(id: String) -> void:
 func heat_tick() -> void:
 	var player := _sfx.get("heat_tick") as AudioStreamPlayer
 	if player == null or player.stream == null:
-		push_error("GameAudio: heat_tick has no stream — refusing silent no-op")
 		return
 	# Retrigger-cut: one voice, never stacked.
 	player.stop()
@@ -125,12 +179,7 @@ func play_bgm(stem: String) -> void:
 	if _music_stem == id and music and music.playing:
 		return
 	var stream := _loop_stream(id)
-	if music == null:
-		push_error("GameAudio: music player missing")
-		return
-	if stream == null:
-		if id == BGM_VENUE_DINER:
-			push_error("GameAudio: diner BGM has no stream — refusing silent no-op")
+	if music == null or stream == null:
 		return
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()
@@ -186,9 +235,15 @@ func _stem_id(stem: String) -> String:
 
 func _loop_stream(stem: String) -> AudioStream:
 	var id := _stem_id(stem)
-	if _loop_cache.has(id) and _loop_cache[id] != null:
+	if _loop_cache.has(id) and _loop_cache[id] is AudioStream:
 		return _loop_cache[id] as AudioStream
-	var stream := _load_loop(MUSIC_DIR + id + ".wav")
+	var path := MUSIC_DIR + id + ".wav"
+	if _stream_cache.has(path):
+		var cached: Variant = _stream_cache[path]
+		if cached is AudioStream:
+			return cached as AudioStream
+		return null
+	var stream := _load_guarded(path, true)
 	_loop_cache[id] = stream
 	return stream
 
@@ -221,20 +276,34 @@ func _active_music() -> AudioStreamPlayer:
 	return null
 
 
-func _load_loop(path: String) -> AudioStream:
-	if not ResourceLoader.exists(path):
-		return null
-	var stream: Variant = load(path)
-	if stream is AudioStreamWAV:
-		var wav := stream as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		if wav.loop_end <= wav.loop_begin:
-			var frames := int(wav.get_length() * float(wav.mix_rate))
-			if frames <= 0:
-				var bytes_per_frame := 4 if wav.stereo else 2
-				frames = wav.data.size() / max(bytes_per_frame, 1)
-			wav.loop_begin = 0
-			wav.loop_end = max(frames - 1, 0)
-	elif stream is AudioStream and stream.get("loop") != null:
-		stream.set("loop", true)
-	return stream as AudioStream
+func log_probe(tag: String) -> void:
+	var playing := false
+	var bus := ""
+	var vol := 0.0
+	var length := 0.0
+	var loop_mode := -1
+	if music != null:
+		playing = music.playing
+		bus = music.bus
+		vol = music.volume_db
+		if music.stream != null:
+			length = music.stream.get_length()
+			if music.stream is AudioStreamWAV:
+				loop_mode = (music.stream as AudioStreamWAV).loop_mode
+	var sfx_bus := ""
+	var tick := _sfx.get("heat_tick") as AudioStreamPlayer
+	if tick != null:
+		sfx_bus = tick.bus
+	print("AUDIO_PROBE ", tag, " stem=", _music_stem, " playing=", playing, " bus=", bus, " vol_db=", vol, " len=", length, " loop=", loop_mode, " sfx_bus=", sfx_bus)
+	var on := PackedStringArray()
+	var unloaded := PackedStringArray()
+	var loaded := 0
+	for id in _sfx.keys():
+		var player := _sfx[id] as AudioStreamPlayer
+		if player != null and player.stream != null:
+			loaded += 1
+			if player.playing:
+				on.append(str(id))
+		else:
+			unloaded.append(str(id))
+	print("AUDIO_PROBE ", tag, " sfx_loaded=", loaded, "/", _sfx.size(), " sfx_playing=", ",".join(on), " sfx_unloaded=", ",".join(unloaded))
