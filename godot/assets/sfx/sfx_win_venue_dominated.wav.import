@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/sfx_win_venue_dominated.wav-4333f7b4b81319244
 [params]
 
 force/8_bit=false
-force/mono=true
+force/mono=false
 force/max_rate=false
 force/max_rate_hz=44100
 edit/trim=false

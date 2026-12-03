@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/sfx_going_live.wav-986df142b6146c3cccb652a12d
 [params]
 
 force/8_bit=false
-force/mono=true
+force/mono=false
 force/max_rate=false
 force/max_rate_hz=44100
 edit/trim=false

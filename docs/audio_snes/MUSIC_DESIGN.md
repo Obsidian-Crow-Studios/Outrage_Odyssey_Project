@@ -15,6 +15,12 @@ A minor (Diner):   A4  C5  E5. D5 | (16th rest) G5. E5        rhythm: 8  8  8.  
 
 ## Adaptive plan for Episode 1
 
+The table below is the original composition plan (48 kHz draft). **The game does not follow two of those rows.** Authoritative behavior, as implemented:
+
+- **Live layer** starts when `is_live` becomes true (`go_live` / `GameAudio.going_live`), including Escalate and Extreme below Heat 60. It is not gated on Heat ≥ 60. Clearing `is_live` while the level is still running crossfades back to the diner bed. Win and lose set `is_live` false and stop the bed instead of crossfading.
+- **Outburst** switches on the **next bar** (4 beats, 132 BPM, about 1.818 s), not the next beat. When the 15 s mode ends, music returns on the next bar to the live layer if `is_live` is still set (Outburst forces Live, and Heat resetting to 0 does not clear it). Otherwise it returns to the diner bed.
+- **Pause** is not played. Episode 1 has no pause menu.
+
 | Game state | Cue | How to switch |
 |---|---|---|
 | Main menu | `bgm_title` | loop from 8.000 s (sample 384000) |
