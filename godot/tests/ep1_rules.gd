@@ -20,6 +20,7 @@ func run(host: SceneTree, level: LevelBase) -> void:
 	_test_loot_collect_once(level)
 	_test_win_conditions(level)
 	_test_recovery_rule(level)
+	_test_recovery_ceiling(level)
 	_test_hp_lose(level)
 	await _test_outburst(host, level)
 
@@ -281,6 +282,47 @@ func _test_recovery_rule(level: LevelBase) -> void:
 		"cast %s goal %s win0 %s blocked %s once rec=%s held=%s" % [no_cast, goal_ok, win_at_zero, blocked_ok, level.recoveries_done, level.held_items.size()]
 	)
 	_clear_loot_state(level)
+	level.recoveries_done = 0
+	_quiet(level)
+
+
+func _test_recovery_ceiling(level: LevelBase) -> void:
+	var saved_goal := level.goal_recoveries
+	level.goal_recoveries = 0
+	_arm(level, 3, 100, 1, 0)
+	var zero_wins := level.level_finished and level.end_title.text == Ep1DinerCard.WIN_TITLE
+	_expect("test_recovery_zero_wins", zero_wins, "title %s finished %s" % [level.end_title.text, level.level_finished])
+
+	_arm(level, 3, 100, 1, 1)
+	var one_blocks := not level.level_finished and level.end_title.text != Ep1DinerCard.WIN_TITLE
+	_expect("test_recovery_one_blocks", one_blocks, "finished %s title %s" % [level.level_finished, level.end_title.text])
+
+	_arm(level, 2, 100, 1, 0)
+	var missing_esc := not level.level_finished
+	_arm(level, 3, 99, 1, 0)
+	var missing_steal := not level.level_finished
+	_arm(level, 3, 100, 0, 0)
+	var missing_outburst := not level.level_finished
+	_expect(
+		"test_incomplete_objectives_block",
+		missing_esc and missing_steal and missing_outburst,
+		"esc %s steal %s outburst %s" % [missing_esc, missing_steal, missing_outburst]
+	)
+
+	level.goal_recoveries = 2
+	_arm(level, 3, 100, 1, 1)
+	var below := not level.level_finished
+	_arm(level, 3, 100, 1, 2)
+	var met := level.level_finished and level.end_title.text == Ep1DinerCard.WIN_TITLE
+	_arm(level, 3, 100, 1, 3)
+	var over := level.level_finished and level.end_title.text == Ep1DinerCard.WIN_TITLE
+	_expect(
+		"test_recovery_positive_goal_is_minimum",
+		below and met and over,
+		"below %s met %s over %s" % [below, met, over]
+	)
+
+	level.goal_recoveries = saved_goal
 	level.recoveries_done = 0
 	_quiet(level)
 

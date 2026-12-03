@@ -5,7 +5,11 @@ extends SceneTree
 ## Exit code is 0 when every check passes, 1 otherwise.
 
 const MENU := "res://scenes/main_menu.tscn"
-const INPUT_SECONDS := 2.0
+## Open floor cell (gx 3, gy 7): no prop, wall, or cast station on that row.
+const MOVE_CELL := Vector2i(3, 7)
+## Jada walks at 180 px/s. 48px is a real step, not a one-frame nudge.
+const MOVE_MIN_PX := 48.0
+const MOVE_BUDGET_MS := 1000
 
 
 class ErrorLog extends Logger:
@@ -79,8 +83,13 @@ func _run() -> int:
 	if level == null:
 		_fail("test_scenes_load", "diner did not load from the main menu")
 		return ERR_CANT_CREATE
+	_check_audio()
 	var moved := await _simulate_input(level)
-	print("SMOKE input moved %.1f px over %.1f s" % [moved, INPUT_SECONDS])
+	print("SMOKE input moved %.1f px (minimum %.1f) from cell %s" % [moved, MOVE_MIN_PX, MOVE_CELL])
+	if level.player == null or moved < MOVE_MIN_PX:
+		_fail("test_player_moves", "player moved %.1f px from %s; need >= %.1f along an open path" % [moved, MOVE_CELL, MOVE_MIN_PX])
+	else:
+		_pass("test_player_moves")
 	var script_errors := _script_errors()
 	var export_warnings := _matching("will not work on export")
 	if script_errors.is_empty() and export_warnings.is_empty():
@@ -106,34 +115,94 @@ func _run() -> int:
 
 
 func _simulate_input(level) -> float:
-	var start: Vector2 = level.player.global_position
-	var actions: Array[String] = ["move_right", "move_down", "move_left", "move_up"]
+	var player = level.get("player")
+	if player == null or not level.has_method("_cell_world"):
+		return 0.0
+	var home: Vector2 = player.global_position
+	var cell: Vector2 = level._cell_world(MOVE_CELL.x, MOVE_CELL.y)
+	player.global_position = level.world.to_global(cell)
+	player.velocity = Vector2.ZERO
+	player.move_target = Vector2.INF
+	await process_frame
+	var start: Vector2 = player.global_position
 	var t0 := Time.get_ticks_msec()
-	var step := 0
-	while Time.get_ticks_msec() - t0 < int(INPUT_SECONDS * 1000.0):
-		var action := actions[step % actions.size()]
-		Input.action_press(action)
-		if step % 15 == 0:
-			Input.action_press("interact")
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_W if step % 2 == 0 else KEY_D
-		key.pressed = true
-		key.echo = false
-		Input.parse_input_event(key)
+	while Time.get_ticks_msec() - t0 < MOVE_BUDGET_MS:
+		Input.action_press("move_right")
 		await process_frame
-		Input.action_release("interact")
-		Input.action_release(action)
-		key.pressed = false
-		Input.parse_input_event(key)
-		step += 1
-	for action in actions:
-		Input.action_release(action)
-	if level.current_npc:
-		level.current_npc.is_frozen = false
-		level.current_npc = null
-	if level.dialogue_panel:
-		level.dialogue_panel.visible = false
-	return level.player.global_position.distance_to(start)
+		if player.global_position.distance_to(start) >= MOVE_MIN_PX:
+			break
+	Input.action_release("move_right")
+	Input.action_release("move_left")
+	Input.action_release("move_up")
+	Input.action_release("move_down")
+	var moved: float = player.global_position.distance_to(start)
+	player.global_position = home
+	player.velocity = Vector2.ZERO
+	player.move_target = Vector2.INF
+	return moved
+
+
+func _check_audio() -> void:
+	# GameAudio push_error text stays out of test_scenes_load (see _script_errors).
+	# Required vs optional is decided here from the cue lists on this branch.
+	var audio = root.get_node_or_null("GameAudio")
+	if audio == null:
+		_fail("test_audio_required", "GameAudio autoload missing")
+		return
+	var constants: Dictionary = audio.get_script().get_script_constant_map()
+	var required_ids: Array = constants["DINER_REQUIRED_SFX"]
+	var sfx_files: Dictionary = constants["SFX"]
+	var sfx_dir := str(constants["SFX_DIR"])
+	var music_dir := str(constants["MUSIC_DIR"])
+	var diner_bed := str(constants["BGM_VENUE_DINER"])
+	var title_bed := str(constants["BGM_TITLE"])
+	var venue_beds: Dictionary = constants["VENUE_BEDS"]
+	var extra_beds: Array = constants["EXTRA_BEDS"]
+	var players: Dictionary = audio._sfx
+	var loops: Dictionary = audio._loop_cache
+	var missing_required: PackedStringArray = PackedStringArray()
+	for id in required_ids:
+		var path: String = sfx_dir + str(sfx_files[id])
+		var player = players.get(id)
+		if player == null or player.stream == null:
+			missing_required.append(path)
+			print("AUDIO REQUIRED missing %s" % path)
+		else:
+			print("AUDIO REQUIRED ok %s" % path)
+	for stem in [diner_bed, title_bed]:
+		var path: String = music_dir + stem + ".wav"
+		if loops.get(stem) == null:
+			missing_required.append(path)
+			print("AUDIO REQUIRED missing %s" % path)
+		else:
+			print("AUDIO REQUIRED ok %s" % path)
+	if missing_required.is_empty():
+		_pass("test_audio_required")
+	else:
+		_fail("test_audio_required", "missing required: %s" % ", ".join(missing_required))
+	var missing_optional: PackedStringArray = PackedStringArray()
+	for episode in venue_beds.keys():
+		var stem := str(venue_beds[episode])
+		if stem == diner_bed:
+			continue
+		var path: String = music_dir + stem + ".wav"
+		if loops.get(stem) == null:
+			missing_optional.append(path)
+			print("AUDIO OPTIONAL missing %s" % path)
+		else:
+			print("AUDIO OPTIONAL ok %s" % path)
+	for stem in extra_beds:
+		var id := str(stem)
+		if id == title_bed or id == diner_bed:
+			continue
+		var path: String = music_dir + id + ".wav"
+		if loops.get(id) == null:
+			missing_optional.append(path)
+			print("AUDIO OPTIONAL missing %s" % path)
+		else:
+			print("AUDIO OPTIONAL ok %s" % path)
+	print("AUDIO OPTIONAL missing count %d (allowed)" % missing_optional.size())
+	_pass("test_audio_optional")
 
 
 func _script_errors() -> Array[String]:
@@ -147,7 +216,9 @@ func _script_errors() -> Array[String]:
 		is_script = is_script or text.contains("Invalid call") or text.contains("Nonexistent function")
 		if not is_script:
 			continue
-		# Missing diner masters are tracked separately from script crashes.
+		# GameAudio push_error lines name a cue and a .wav path. Those are
+		# classified by test_audio_required / AUDIO OPTIONAL, not as script crashes.
+		# A missing required master still fails the suite in _check_audio.
 		if text.contains("GameAudio:") or text.contains(".wav"):
 			continue
 		out.append("%s:%s %s" % [rec["file"], rec["line"], text.strip_edges()])

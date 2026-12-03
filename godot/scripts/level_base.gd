@@ -323,11 +323,17 @@ func _refresh_objectives() -> void:
 
 
 func _objectives_complete() -> bool:
+	# Ep1's recovery goal is a ceiling of 0. A positive goal is a minimum.
+	var recoveries_ok := false
+	if goal_recoveries == 0:
+		recoveries_ok = recoveries_done == 0
+	else:
+		recoveries_ok = recoveries_done >= goal_recoveries
 	return (
 		escalations_done >= goal_escalations
 		and stolen_value >= goal_steal_value
 		and outbursts_done >= goal_outbursts
-		and recoveries_done >= goal_recoveries
+		and recoveries_ok
 	)
 
 
