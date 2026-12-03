@@ -396,7 +396,8 @@ func _tex(tile_id: String) -> Texture2D:
 
 func _load_png(path: String, prefer_raw := false) -> Texture2D:
 	## PR #13 slices may land without .import; ResourceLoader.exists is false
-	## until the editor imports them. Image.load still reads the PNG.
+	## until the editor imports them. Decode file bytes — Image.load(res://)
+	## warns and does not survive export.
 	## Art's city plate landed as JPEG bytes with a .png name — decode that too.
 	## Walls: imported ctex with fix_alpha_border historically ate opaque face
 	## (45→40 on old gutters). Prefer ResourceLoader when healthy; else raw PNG.
@@ -405,25 +406,30 @@ func _load_png(path: String, prefer_raw := false) -> Texture2D:
 		var tex := load(path) as Texture2D
 		if tex:
 			if prefer_raw and _wall_opaque_width(tex) < 60:
-				var raw2 := Image.new()
-				if FileAccess.file_exists(path) and raw2.load(path) == OK:
-					return ImageTexture.create_from_image(raw2)
+				var raw2 := _decode_image_file(path)
+				if raw2:
+					return raw2
 			return tex
-	if not FileAccess.file_exists(path):
+	return _decode_image_file(path)
+
+
+func _decode_image_file(path: String) -> Texture2D:
+	var bytes := PackedByteArray()
+	var abs_path := ProjectSettings.globalize_path(path)
+	if abs_path != "" and FileAccess.file_exists(abs_path):
+		bytes = FileAccess.get_file_as_bytes(abs_path)
+	elif FileAccess.file_exists(path):
+		bytes = FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
 		return null
 	var img := Image.new()
-	if img.load(path) == OK:
-		return ImageTexture.create_from_image(img)
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return null
-	var buf := f.get_buffer(f.get_length())
-	f.close()
-	if buf.size() >= 3 and buf[0] == 0xFF and buf[1] == 0xD8:
-		if img.load_jpg_from_buffer(buf) != OK:
+	if bytes.size() >= 3 and bytes[0] == 0xFF and bytes[1] == 0xD8:
+		if img.load_jpg_from_buffer(bytes) != OK:
 			return null
 		return ImageTexture.create_from_image(img)
-	return null
+	if img.load_png_from_buffer(bytes) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _broken_max_width(tile_id: String) -> float:

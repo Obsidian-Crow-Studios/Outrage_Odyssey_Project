@@ -1,0 +1,79 @@
+# Episode 1 headless suite. Godot is pinned to the 4.7.1-stable linux x86_64
+# editor binary from the official godotengine/godot release, not a floating tag.
+name: Godot tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  godot-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.7.1
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot-4.7.1
+          key: godot-4.7.1-stable-linux.x86_64-4ccdab7a48eeccbe
+
+      - name: Download and verify Godot 4.7.1
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="4.7.1-stable"
+          zip_name="Godot_v${version}_linux.x86_64.zip"
+          url="https://github.com/godotengine/godot/releases/download/${version}/${zip_name}"
+          # SHA-512 of that exact zip, from the release SHA512-SUMS.txt.
+          expected="4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9"
+          dest="${RUNNER_TEMP}/godot-4.7.1"
+          mkdir -p "${dest}"
+          curl -fsSL -o "${dest}/${zip_name}" "${url}"
+          echo "${expected}  ${dest}/${zip_name}" | sha512sum -c -
+          unzip -q "${dest}/${zip_name}" -d "${dest}"
+          chmod +x "${dest}/Godot_v${version}_linux.x86_64"
+          ln -sfn "Godot_v${version}_linux.x86_64" "${dest}/godot"
+          rm -f "${dest}/${zip_name}"
+
+      - name: Put Godot on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="${RUNNER_TEMP}/godot-4.7.1"
+          if [ ! -x "${dest}/godot" ]; then
+            ln -sfn "Godot_v4.7.1-stable_linux.x86_64" "${dest}/godot"
+          fi
+          echo "${dest}" >> "${GITHUB_PATH}"
+          echo "::group::Godot version"
+          "${dest}/godot" --version
+          echo "::endgroup::"
+
+      - name: Import project
+        shell: bash
+        # .godot/ is gitignored, so a cold checkout has no imported wav/png
+        # samples. ResourceLoader cannot see them until this editor import.
+        run: |
+          set -euo pipefail
+          echo "::group::Godot import"
+          godot --headless --path godot --import --quit
+          echo "::endgroup::"
+
+      - name: Run headless suite
+        shell: bash
+        # The suite command is exactly: godot --headless --path godot -s res://tests/run_all.gd
+        # pipefail so tee cannot hide a nonzero Godot exit.
+        run: |
+          set -euo pipefail
+          echo "::group::Episode 1 headless suite"
+          godot --headless --path godot -s res://tests/run_all.gd | tee "${RUNNER_TEMP}/godot-tests.log"
+          echo "::endgroup::"
+          echo "::group::Test summary"
+          grep -E '^RESULTS ' "${RUNNER_TEMP}/godot-tests.log"
+          echo "::endgroup::"

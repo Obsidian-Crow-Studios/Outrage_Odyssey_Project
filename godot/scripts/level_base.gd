@@ -323,11 +323,17 @@ func _refresh_objectives() -> void:
 
 
 func _objectives_complete() -> bool:
+	# Ep1's recovery goal is a ceiling of 0. A positive goal is a minimum.
+	var recoveries_ok := false
+	if goal_recoveries == 0:
+		recoveries_ok = recoveries_done == 0
+	else:
+		recoveries_ok = recoveries_done >= goal_recoveries
 	return (
 		escalations_done >= goal_escalations
 		and stolen_value >= goal_steal_value
 		and outbursts_done >= goal_outbursts
-		and recoveries_done >= goal_recoveries
+		and recoveries_ok
 	)
 
 
@@ -556,8 +562,15 @@ func _try_player_smash() -> void:
 
 
 func _collect(item: LootItem) -> void:
+	if item == null or not is_instance_valid(item):
+		return
+	# queue_free is deferred, so a second click or the outburst magnet in the
+	# same frame would otherwise count one pickup twice.
+	if bool(item.get_meta("collected", false)) or item.is_queued_for_deletion():
+		return
 	if held_items.size() >= Ep1DinerCard.HELD_LOOT_MAX:
 		return
+	item.set_meta("collected", true)
 	held_items.append({"value": item.value, "name": item.item_name})
 	stolen_value += item.value
 	var bonus := int(item.value * 1.5) if (HeatTier.is_viral(heat) and is_live) else item.value
@@ -601,11 +614,18 @@ func _spawn_thieves(items: Array) -> void:
 
 
 func _recover_from_thief(thief: Thief) -> void:
+	if thief == null or not is_instance_valid(thief):
+		return
+	# Click and the proximity scan can both land in one frame. Count it once.
+	if bool(thief.get_meta("recovered", false)) or thief.is_queued_for_deletion():
+		return
 	if thief.stolen == null:
 		return
 	var item := thief.stolen
 	if held_items.size() >= Ep1DinerCard.HELD_LOOT_MAX:
 		return
+	thief.set_meta("recovered", true)
+	thief.stolen = null
 	held_items.append({"value": item.value, "name": item.item_name})
 	stolen_value += item.value
 	recoveries_done += 1
