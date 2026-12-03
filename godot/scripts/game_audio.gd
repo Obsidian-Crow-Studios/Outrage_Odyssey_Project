@@ -268,21 +268,22 @@ func heat_tick() -> void:
 	player.play()
 
 
-func play_bgm(stem: String) -> void:
+func play_bgm(stem: String) -> bool:
 	if _shut_down:
-		return
+		return false
 	var id := _stem_id(stem)
-	if _music_stem == id and music and music.playing:
-		return
+	if _music_stem == id and music and music.playing and music.stream != null:
+		return true
 	var stream := _loop_stream(id)
 	if music == null or stream == null:
-		return
+		return false
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()
 	_music_stem = id
 	music.stream = stream
 	music.volume_db = music_base_db
 	music.play()
+	return music.playing and music.stream == stream
 
 
 func play_venue(episode_id: int) -> void:
@@ -294,8 +295,11 @@ func play_venue(episode_id: int) -> void:
 
 
 func play_venue_bed(stem: String) -> void:
-	venue_stem = _stem_id(stem)
-	play_bgm(venue_stem)
+	## Remember the venue only after that bed is actually loaded and playing.
+	## A missing file must not replace bgm_venue_01_diner with a silent name.
+	var id := _stem_id(stem)
+	if play_bgm(id):
+		venue_stem = id
 
 
 func enter_rival() -> void:
@@ -390,16 +394,18 @@ func log_probe(tag: String) -> void:
 	var tick := _sfx.get("heat_tick") as AudioStreamPlayer
 	if tick != null:
 		sfx_bus = tick.bus
-	print("AUDIO_PROBE ", tag, " stem=", _music_stem, " playing=", playing, " bus=", bus, " vol_db=", vol, " len=", length, " loop=", loop_mode, " sfx_bus=", sfx_bus)
+	print("AUDIO_PROBE ", tag, " stem=", _music_stem, " playing=", playing, " bus=", bus, " vol_db=", vol, " len=", length, " loop=", loop_mode, " sfx_bus=", sfx_bus, " venue_stem=", venue_stem)
 	var on := PackedStringArray()
+	var loaded_ids := PackedStringArray()
 	var unloaded := PackedStringArray()
 	var loaded := 0
 	for id in _sfx.keys():
 		var player := _sfx[id] as AudioStreamPlayer
 		if player != null and player.stream != null:
 			loaded += 1
+			loaded_ids.append(str(id))
 			if player.playing:
 				on.append(str(id))
 		else:
 			unloaded.append(str(id))
-	print("AUDIO_PROBE ", tag, " sfx_loaded=", loaded, "/", _sfx.size(), " sfx_playing=", ",".join(on), " sfx_unloaded=", ",".join(unloaded))
+	print("AUDIO_PROBE ", tag, " sfx_loaded=", loaded, "/", _sfx.size(), " sfx_ids=", ",".join(loaded_ids), " sfx_playing=", ",".join(on), " sfx_unloaded=", ",".join(unloaded))

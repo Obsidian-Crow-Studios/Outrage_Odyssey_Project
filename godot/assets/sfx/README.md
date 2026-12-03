@@ -1,9 +1,10 @@
 # Diner SFX
 
-Exact filenames on the **default bus** (no extra buses). `GameAudio` loads `res://assets/sfx/<file>`.
-Episode 1 diner masters are **in git**. `GameAudio` errors if a diner cue fails to load — no silent no-op.
+Exact filenames. `GameAudio` loads `res://assets/sfx/<file>` with one guarded loader: it checks `ResourceLoader.exists`, then reads the wav with `AudioStreamWAV.load_from_file`. It does not call `load()` on these paths.
 
-Sound Engineer diner audit — **16-bit 44.1 kHz** (SFX mono; diner BGM may be stereo):
+A missing cue warns **once** and stays silent. Playing it again does not warn again and does not error.
+
+Bus: **Master** (no extra buses). **16-bit 44.1 kHz**. SFX are mono. The diner bed may be stereo.
 
 - `sfx_interact_slight.wav` — ~95ms, more body, still sour slight
 - `sfx_heat_tick.wav` — heat up (retrigger-cut, do not stack)

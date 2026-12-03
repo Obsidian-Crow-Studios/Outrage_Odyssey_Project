@@ -334,6 +334,7 @@ func _check_audio_warn_once(audio, diner_bed: String) -> void:
 	var music: AudioStreamPlayer = audio.music
 	var stream_before: AudioStream = music.stream if music else null
 	var stem_before := str(audio._music_stem)
+	var venue_before := str(audio.venue_stem)
 	var playing_before := music != null and music.playing
 	var before := _unique_mentions("bgm_venue_02_hotel")
 	audio.play_venue(2)
@@ -353,6 +354,20 @@ func _check_audio_warn_once(audio, diner_bed: String) -> void:
 		if music:
 			playing_now = music.playing
 		_fail("test_audio_warn_once", "notices %s -> %s stem %s playing %s" % [before, after, audio._music_stem, playing_now])
+	# Old play_venue_bed assigned venue_stem before play_bgm returned, so a
+	# missing hotel bed replaced bgm_venue_01_diner even though nothing played.
+	var venue_held := (
+		venue_before == diner_bed
+		and str(audio.venue_stem) == diner_bed
+		and music != null
+		and music.playing
+		and music.stream == stream_before
+		and str(audio._music_stem) == diner_bed
+	)
+	if venue_held:
+		_pass("test_audio_venue_stem")
+	else:
+		_fail("test_audio_venue_stem", "venue_stem %s -> %s music_stem %s" % [venue_before, audio.venue_stem, audio._music_stem])
 
 
 func _check_audio_shutdown() -> void:

@@ -40,7 +40,7 @@ Bus layout: none. `project.godot` has no audio-bus section, so every player uses
 
 Paths are declared in `godot/scripts/game_audio.gd` (`SFX`, `VENUE_BEDS`, `EXTRA_BEDS`). Callers use cue ids and `play_venue` / `play_bgm`, not their own filenames.
 
-When a missing bed is requested, the loader returns without changing the player. The diner bed keeps playing. `play_venue(2)` twice warns once.
+When a missing bed is requested, the loader returns without changing the player or `venue_stem`. `venue_stem` is updated only after that bed is loaded and playing. The diner bed keeps playing. `play_venue(2)` twice warns once.
 
 ## Files on disk
 
@@ -131,7 +131,7 @@ The env probe is idle during a normal F5. It runs the menu, enters the diner, ad
 | Before the guarded loader | **57** | missing `.sample` files plus `push_error` |
 | Cold probe, through Outburst | **0** | title and diner beds playing; 9/9 SFX loaded; `heat_tick`, then viral / Going Live / smash |
 | Cold probe, `play_venue(2)` twice | **0** errors, **1** warning | hotel bed, once; diner bed keeps playing |
-| Suite after `--import` | **0** errors | `RESULTS pass=33 fail=0` |
+| Suite after `--import` | **0** errors | `RESULTS pass=34 fail=0` |
 
 `test_audio_playback` plays all 9 SFX and both beds and checks a non-null 16-bit 44.1 kHz stream, length matching the PCM, loop off for SFX and loop forward for beds, `playing == true`, and Master. `test_audio_warn_once` requires exactly one hotel notice and the same diner stream still playing. `test_audio_shutdown` requires the bed to be playing, then cleared, and a later `play` must not start it again.
 

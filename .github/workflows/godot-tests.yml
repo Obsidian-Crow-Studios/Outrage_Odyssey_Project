@@ -55,6 +55,41 @@ jobs:
           "${dest}/godot" --version
           echo "::endgroup::"
 
+      - name: Cold-checkout audio probe
+        shell: bash
+        # Runs before the project import. A brand-new checkout has no
+        # .godot/global_script_class_cache.cfg, and Godot 4.7 will not parse
+        # class_name scripts (LevelBase and the rest) until that file exists.
+        # The diner scene then never loads and the process does not quit.
+        # When the cache is missing, scan once, then delete imported binaries
+        # so the probe itself still has no godot/.godot/imported files.
+        run: |
+          set -euo pipefail
+          if [ ! -f godot/.godot/global_script_class_cache.cfg ]; then
+            echo "Class cache missing; scanning, then deleting imported files"
+            godot --headless --path godot --import --quit
+            rm -rf godot/.godot/imported
+          fi
+          rm -rf godot/.godot/imported
+          if [ -e godot/.godot/imported ]; then
+            echo "cold probe found godot/.godot/imported; refusing to run"
+            exit 1
+          fi
+          log="${RUNNER_TEMP}/audio-probe-cold.log"
+          OO_AUDIO_PROBE=1 godot --headless --path godot --audio-driver Dummy >"${log}" 2>&1
+          grep -E 'AUDIO_PROBE menu stem=bgm_title playing=true' "${log}"
+          grep -E 'AUDIO_PROBE diner stem=bgm_venue_01_diner playing=true' "${log}"
+          grep -E 'sfx_loaded=9/9 .*sfx_unloaded=$' "${log}"
+          for id in interact_slight heat_tick viral_threshold going_live outburst_smash steal_loot thief win_venue_dominated lose_bit_ended; do
+            grep -E "sfx_ids=.*${id}" "${log}" >/dev/null
+          done
+          test "$(grep -c 'GameAudio: missing res://assets/music/bgm_venue_02_hotel.wav' "${log}")" -eq 1
+          grep -E 'AUDIO_PROBE missing_bed stem=bgm_venue_01_diner playing=true .*venue_stem=bgm_venue_01_diner$' "${log}"
+          grep -q 'AUDIO_PROBE_END' "${log}"
+          echo "::group::Cold audio probe"
+          cat "${log}"
+          echo "::endgroup::"
+
       - name: Import project
         shell: bash
         # .godot/ is gitignored, so a cold checkout has no imported wav/png
