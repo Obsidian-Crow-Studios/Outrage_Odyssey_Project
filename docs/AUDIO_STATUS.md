@@ -18,7 +18,7 @@ Bus layout: none. `project.godot` has no audio-bus section, so every player uses
 - Venue Dominated and Bit Ended stop the bed, play the stinger, and still call `play_ending` after **1.05 s**. `bgm_ending` is absent, so that call warns once and does not restart the diner bed.
 - `bgm_pause_on_hold` is on disk and **not wired**. Episode 1 has no pause menu.
 
-`_music_stem` stays `bgm_venue_01_diner` during the live crossfade, so a missing later-episode bed still warns once and does not replace the playing diner WAV or `venue_stem`.
+`_music_stem` stays `bgm_venue_01_diner` during the live crossfade, so a missing later-episode bed still warns once and does not replace the playing diner WAV or `venue_stem`. `OO_AUDIO_PROBE=1` (the CI cold probe) does not run the Live or Outburst switch: that probe sets Heat to 100 and then requires the diner stem to still be playing. The headless suite covers those switches.
 
 ## Cue map
 

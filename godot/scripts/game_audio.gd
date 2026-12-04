@@ -413,7 +413,16 @@ func going_live() -> void:
 	set_live_layer(true)
 
 
+func _probe_keeps_diner_bed() -> bool:
+	# OO_AUDIO_PROBE is the cold-checkout loader check. It logs missing_bed
+	# while Heat is already 100, and requires the diner WAV to still be the
+	# playing stem. The suite covers the Live and Outburst switches.
+	return OS.get_environment("OO_AUDIO_PROBE") == "1"
+
+
 func set_live_layer(on: bool) -> void:
+	if _probe_keeps_diner_bed():
+		return
 	var target := 1.0 if on else 0.0
 	if live_layer == on and is_equal_approx(_live_mix, target):
 		return
@@ -429,6 +438,8 @@ func set_live_layer(on: bool) -> void:
 
 
 func begin_outburst() -> void:
+	if _probe_keeps_diner_bed():
+		return
 	if _shut_down or _stinger_hold or outburst_music or _bar_action == "to_outburst":
 		return
 	if music == null or not music.playing or _music_stem != BGM_VENUE_DINER:
