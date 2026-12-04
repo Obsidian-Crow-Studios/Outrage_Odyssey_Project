@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/sfx_lose_bit_ended.wav-a338d40e35c7654af6971c
 [params]
 
 force/8_bit=false
-force/mono=true
+force/mono=false
 force/max_rate=false
 force/max_rate_hz=44100
 edit/trim=false

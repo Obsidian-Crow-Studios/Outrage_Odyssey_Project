@@ -254,7 +254,7 @@ func _audio_probe() -> void:
 	await get_tree().create_timer(0.4).timeout
 	GameAudio.log_probe("outburst")
 	print("AUDIO_PROBE outburst=", is_in_outburst, " heat=", heat, " live=", is_live, " done=", outbursts_done)
-	## Missing later-episode bed must warn once, not twice, and must not cut the diner bed.
+	## Missing later-episode bed must warn once, not twice, and must not replace the playing stem.
 	GameAudio.play_venue(2)
 	GameAudio.play_venue(2)
 	GameAudio.log_probe("missing_bed")

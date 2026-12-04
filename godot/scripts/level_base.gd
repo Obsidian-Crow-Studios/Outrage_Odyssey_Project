@@ -37,7 +37,16 @@ var clout := 0:
 			clout_label.text = "Clout: %d" % clout
 
 var held_items: Array = []  # Dictionaries {value, name}
-var is_live := false
+var is_live := false:
+	set(value):
+		if is_live == value:
+			return
+		is_live = value
+		# Win/lose stop the bed instead of crossfading. A live toggle during play
+		# crossfades the diner WAV and the live player, which share one clock.
+		if level_finished or not is_inside_tree():
+			return
+		GameAudio.set_live_layer(value)
 var is_in_outburst := false
 var level_finished := false
 var security_frozen_until := 0.0
@@ -400,6 +409,8 @@ func _outburst_mode() -> void:
 	outbursts_done += 1
 	player.is_invincible = Ep1DinerCard.OUTBURST_INVINCIBLE
 	player.sync_pose(heat, true, true)
+	# Quantize onto the 132 BPM bar, then Going Live if she was not already.
+	GameAudio.begin_outburst()
 	if not is_live:
 		go_live("extreme")
 	gain_clout(220 if HeatTier.is_viral(heat) else 120, "Outburst peak Live")
@@ -421,6 +432,8 @@ func _outburst_mode() -> void:
 		player.sprite.self_modulate = Color.WHITE
 	heat = Ep1DinerCard.OUTBURST_HEAT_RESET
 	player.sync_pose(heat, is_live, false)
+	# Back to the diner bed, or the live layer if she is still Live, on a bar line.
+	GameAudio.end_outburst()
 	_refresh_objectives()
 
 
@@ -733,8 +746,10 @@ func _win_level() -> void:
 	end_title.text = Ep1DinerCard.WIN_TITLE
 	end_subtitle.text = "Clout: %d\nTrend Potential: High" % clout
 	end_panel.visible = true
+	# Venue Dominated sting plays with the bed stopped. bgm_ending is still
+	# absent; the delayed request is unchanged and stays silent until that wav exists.
+	GameAudio.stop_for_stinger()
 	GameAudio.play("win_venue_dominated")
-	# Let the 1s win sting read before the ending bed takes the music player.
 	get_tree().create_timer(1.05).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			GameAudio.play_ending()
@@ -752,6 +767,8 @@ func _game_over() -> void:
 	end_title.text = Ep1DinerCard.LOSE_TITLE
 	end_subtitle.text = "Security shut it down.\nClout: %d" % clout
 	end_panel.visible = true
+	# Bit Ended sting plays with the bed stopped.
+	GameAudio.stop_for_stinger()
 	GameAudio.play("lose_bit_ended")
 
 

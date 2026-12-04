@@ -124,8 +124,26 @@ func _run() -> int:
 	await rules.run(self, level)
 	_passed.append_array(rules.passed)
 	_failed.append_array(rules.failed)
+	await _run_snes_checks()
 	await _check_audio_shutdown()
 	return OK if _failed.is_empty() else ERR_BUG
+
+
+func _run_snes_checks() -> void:
+	var packed = load("res://tests/audio_snes_check.gd")
+	if packed == null or not (packed is GDScript) or not (packed as GDScript).can_instantiate():
+		_fail("test_snes_script", "audio_snes_check.gd failed to compile")
+		return
+	var check = (packed as GDScript).new()
+	root.add_child(check)
+	await check.run(self)
+	_passed.append_array(check.passed)
+	_failed.append_array(check.failed)
+	check.queue_free()
+	# Shutdown requires a bed that is still playing. Win/lose stop it on purpose.
+	var audio = root.get_node_or_null("GameAudio")
+	if audio and audio.has_method("play_bgm") and (audio.music == null or not audio.music.playing):
+		audio.play_bgm("bgm_venue_01_diner")
 
 
 func _simulate_input(level) -> float:
@@ -314,7 +332,9 @@ func _bed_playing(audio, stem: String) -> bool:
 	if stem == "bgm_venue_01_diner":
 		return music.stream is AudioStreamWAV and (music.stream as AudioStreamWAV).stereo
 	if stem == "bgm_title":
-		return music.stream is AudioStreamWAV and not (music.stream as AudioStreamWAV).stereo
+		# The SNES title master is stereo. The placeholder chirp this check
+		# was written against was mono.
+		return music.stream is AudioStreamWAV and (music.stream as AudioStreamWAV).stereo
 	return true
 
 
