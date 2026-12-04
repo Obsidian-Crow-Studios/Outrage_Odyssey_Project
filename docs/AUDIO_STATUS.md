@@ -111,7 +111,9 @@ That cleanup runs on `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_PREDELETE`, 
 
 ## Headless
 
-Godot 4.7.1. Cold probe (no `godot/.godot/imported` samples, no `--import`):
+Godot 4.7.1. The CI cold probe is a **WAV sample-cache** test. It deletes only `godot/.godot/imported/*.sample` (`find … -name '*.sample' -delete`). Imported textures (`.ctex`) and the rest of that directory stay. The step fails if any `*.sample` file remains, if no `.ctex` file is left, or if the probe log contains any line matching `ERROR:`.
+
+A checkout with no `.godot` directory cannot load the diner: Godot 4.7.1 will not parse `class_name` scripts until `godot/.godot/global_script_class_cache.cfg` exists, and the probe then never quits. CI runs `godot --headless --path godot --import --quit` once when that file is missing, then deletes only the `*.sample` files and runs:
 
 ```
 OO_AUDIO_PROBE=1 godot --headless --path godot --audio-driver Dummy
@@ -129,12 +131,11 @@ The env probe is idle during a normal F5. It runs the menu, enters the diner, ad
 | | Audio `ERROR` lines | Notes |
 |--|---------------------|--------|
 | Before the guarded loader | **57** | missing `.sample` files plus `push_error` |
-| Cold probe, through Outburst | **0** | title and diner beds playing; 9/9 SFX loaded; `heat_tick`, then viral / Going Live / smash |
-| Cold probe, `play_venue(2)` twice | **0** errors, **1** warning | hotel bed, once; diner bed keeps playing |
+| Cold probe, `*.sample` removed, `.ctex` kept | **0** `ERROR:` lines | title and diner beds playing; 9/9 SFX loaded; one hotel warning; `venue_stem` stays `bgm_venue_01_diner` |
 | Suite after `--import` | **0** errors | `RESULTS pass=34 fail=0` |
 
 `test_audio_playback` plays all 9 SFX and both beds and checks a non-null 16-bit 44.1 kHz stream, length matching the PCM, loop off for SFX and loop forward for beds, `playing == true`, and Master. `test_audio_warn_once` requires exactly one hotel notice and the same diner stream still playing. `test_audio_shutdown` requires the bed to be playing, then cleared, and a later `play` must not start it again.
 
 The suite log's only audio warnings are that one hotel notice and one `bgm_ending` notice when the 1.05s win delay calls `play_ending`. Both are optional later-episode beds. No `resources still in use` line and no `ObjectDB` / `AudioStreamPlaybackWAV` leak after `finish_shutdown()`.
 
-`godot/assets/sfx/README.md` still says a missing diner cue errors. That sentence is stale. This pass does not edit that README. `SOUND_CUES.md` matches the loader.
+`godot/assets/sfx/README.md` and `SOUND_CUES.md` match the loader: a missing cue warns once and stays silent.

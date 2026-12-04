@@ -57,26 +57,41 @@ jobs:
 
       - name: Cold-checkout audio probe
         shell: bash
-        # Runs before the project import. A brand-new checkout has no
-        # .godot/global_script_class_cache.cfg, and Godot 4.7 will not parse
-        # class_name scripts (LevelBase and the rest) until that file exists.
-        # The diner scene then never loads and the process does not quit.
-        # When the cache is missing, scan once, then delete imported binaries
-        # so the probe itself still has no godot/.godot/imported files.
+        # A brand-new checkout has no global_script_class_cache.cfg. Godot 4.7.1
+        # will not parse class_name scripts until that file exists, and the
+        # diner scene then never quits. Scan once when it is missing.
+        # This probe is a cold WAV-sample test only: delete imported *.sample
+        # files and leave textures (.ctex) and the rest of .godot/imported.
+        # Any ERROR: line fails the step.
         run: |
           set -euo pipefail
           if [ ! -f godot/.godot/global_script_class_cache.cfg ]; then
-            echo "Class cache missing; scanning, then deleting imported files"
+            echo "Class cache missing; running godot --import --quit once"
             godot --headless --path godot --import --quit
-            rm -rf godot/.godot/imported
           fi
-          rm -rf godot/.godot/imported
-          if [ -e godot/.godot/imported ]; then
-            echo "cold probe found godot/.godot/imported; refusing to run"
+          if [ ! -d godot/.godot/imported ]; then
+            echo "godot/.godot/imported is missing after class-cache preparation"
             exit 1
           fi
+          find godot/.godot/imported -name '*.sample' -delete
+          sample_count="$(find godot/.godot/imported -name '*.sample' | wc -l | tr -d ' ')"
+          if [ "${sample_count}" -ne 0 ]; then
+            echo "expected 0 imported WAV samples, found ${sample_count}"
+            find godot/.godot/imported -name '*.sample'
+            exit 1
+          fi
+          ctex_count="$(find godot/.godot/imported -name '*.ctex' | wc -l | tr -d ' ')"
+          if [ "${ctex_count}" -eq 0 ]; then
+            echo "no .ctex files left in godot/.godot/imported; textures were not preserved"
+            exit 1
+          fi
+          echo "cold probe: 0 *.sample files, ${ctex_count} .ctex files kept"
           log="${RUNNER_TEMP}/audio-probe-cold.log"
           OO_AUDIO_PROBE=1 godot --headless --path godot --audio-driver Dummy >"${log}" 2>&1
+          if grep -n 'ERROR:' "${log}"; then
+            echo "cold probe log contains ERROR: lines (printed above)"
+            exit 1
+          fi
           grep -E 'AUDIO_PROBE menu stem=bgm_title playing=true' "${log}"
           grep -E 'AUDIO_PROBE diner stem=bgm_venue_01_diner playing=true' "${log}"
           grep -E 'sfx_loaded=9/9 .*sfx_unloaded=$' "${log}"
