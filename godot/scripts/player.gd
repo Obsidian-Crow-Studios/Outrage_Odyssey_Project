@@ -56,7 +56,7 @@ const LIVE_NE_WALK_FILES: Array[String] = [
 	"res://assets/jada/live/jada_live_walk_ne_08.png",
 ]
 ## Locked SE normal cycle. Same rate as walk_ne / walk_nw. Bob is in the pixels — no code bounce.
-## SW is these frames with flip_h. No SW file. LIVE SE/SW keep the previous cycles.
+## SW is these frames with flip_h. No SW file.
 const SE_NORMAL_WALK_ANIM := "walk_se"
 const SW_NORMAL_WALK_ANIM := "walk_sw"
 ## Contact frames (01, 02, 06) plant the sole on row 61, the same row as the
@@ -77,10 +77,25 @@ const SE_NORMAL_WALK_FILES: Array[String] = [
 	"res://assets/jada/normal/jada_normal_walk_se_07.png",
 	"res://assets/jada/normal/jada_normal_walk_se_08.png",
 ]
-## Previous SE/SW movement, kept for the LIVE pose only. Built from whatever
-## load_jada_walk returned before the locked cycle replaced it.
+## Locked LIVE SE cycle. Same rate as walk_se. Bob is in the pixels — no code bounce.
+## Selected only while moving, pose is live, and facing is se. walk_se stays the normal cycle.
+## SW is these frames with flip_h. No SW file. The LIVE tint is already in the pixels.
+## Frame 1 plants the sole on row 61 in the same columns as normal SE frame 1,
+## so this cycle uses that walk's offsets. Not a per-frame bob.
 const LIVE_SE_WALK_ANIM := "walk_live_se"
 const LIVE_SW_WALK_ANIM := "walk_live_sw"
+const LIVE_SE_WALK_OFFSET := Vector2(6.0, -30.0)
+const LIVE_SW_WALK_OFFSET := Vector2(-5.0, -30.0)
+const LIVE_SE_WALK_FILES: Array[String] = [
+	"res://assets/jada/live/jada_live_walk_se_01.png",
+	"res://assets/jada/live/jada_live_walk_se_02.png",
+	"res://assets/jada/live/jada_live_walk_se_03.png",
+	"res://assets/jada/live/jada_live_walk_se_04.png",
+	"res://assets/jada/live/jada_live_walk_se_05.png",
+	"res://assets/jada/live/jada_live_walk_se_06.png",
+	"res://assets/jada/live/jada_live_walk_se_07.png",
+	"res://assets/jada/live/jada_live_walk_se_08.png",
+]
 
 ## Locked 48x64 standing idles. Unscaled PNG bytes, same loader as the
 ## locked walks. Cardinals (n/e/s/w) stay on pass2. No SW file: standing
@@ -252,8 +267,7 @@ func sync_pose(heat: float, is_live: bool, is_outburst: bool) -> void:
 func _play_locomotion(moving: bool) -> void:
 	var flip := false
 	var anim := ""
-	## NE + LIVE + moving only. Standing stays on idle_*. Other walks stay.
-	## LIVE SE/SW stay on the pre-lock cycles (walk_live_se / walk_live_sw).
+	## LIVE + moving on ne/se/sw only. Standing stays on idle_*. Other walks stay.
 	if moving and pose == "live" and facing == "ne" and _has_anim(LIVE_NE_WALK_ANIM):
 		anim = LIVE_NE_WALK_ANIM
 		flip = false
@@ -262,7 +276,7 @@ func _play_locomotion(moving: bool) -> void:
 		flip = false
 	elif moving and pose == "live" and facing == "sw" and _has_anim(LIVE_SW_WALK_ANIM):
 		anim = LIVE_SW_WALK_ANIM
-		flip = false
+		flip = true
 	else:
 		for dir in IsoHelper.anim_fallbacks(facing):
 			var candidate := ("walk_" if moving else "idle_") + dir
@@ -286,6 +300,9 @@ func _play_locomotion(moving: bool) -> void:
 		flip = true
 	## Normal SW walk is the locked SE cycle mirrored. No SW file.
 	if _locked_se_walk and anim == SW_NORMAL_WALK_ANIM:
+		flip = true
+	## LIVE SW walk is the locked SE LIVE cycle mirrored. No SW file.
+	if anim == LIVE_SW_WALK_ANIM:
 		flip = true
 	sprite.flip_h = flip
 	# Never restart a playing cycle — that froze Jada on frame 0.
@@ -318,6 +335,10 @@ func _foot_offset() -> Vector2:
 		return SE_NORMAL_WALK_OFFSET
 	if _locked_se_walk and anim == SW_NORMAL_WALK_ANIM:
 		return SW_NORMAL_WALK_OFFSET
+	if anim == LIVE_SE_WALK_ANIM:
+		return LIVE_SE_WALK_OFFSET
+	if anim == LIVE_SW_WALK_ANIM:
+		return LIVE_SW_WALK_OFFSET
 	return Vector2(0.0, FOOT_OFFSET)
 
 
@@ -352,8 +373,9 @@ func _apply_pose_modulate() -> void:
 		return
 	match pose:
 		"live":
-			## Phone-up NE frames already carry the approved LIVE tint.
-			if sprite.animation == LIVE_NE_WALK_ANIM:
+			## Phone-up frames already carry the approved LIVE tint.
+			## SE/SW tint v4 is in the pixels. Every other LIVE anim keeps the code tint.
+			if sprite.animation == LIVE_NE_WALK_ANIM or sprite.animation == LIVE_SE_WALK_ANIM or sprite.animation == LIVE_SW_WALK_ANIM:
 				sprite.modulate = Color.WHITE
 			else:
 				sprite.modulate = Color(1.15, 0.72, 0.95, 1.0)
@@ -396,21 +418,17 @@ func _build_frames() -> SpriteFrames:
 			idle_tex[dir] = tex
 			frames.add_frame(idle_name, tex)
 
-	var legacy_se: Array[Texture2D] = []
-	var legacy_sw: Array[Texture2D] = []
 	var locked_se: Array[Texture2D] = []
 	for dir in IsoHelper.FACINGS_8:
 		var walk := IsoFrames.make_walk_cycle(IsoFrames.load_jada_walk(dir), idle_tex.get(dir) as Texture2D)
 		if dir == "se":
-			## Keep the pass2 cycle for LIVE. Normal SE plays the locked 8 frames.
-			legacy_se.assign(walk)
+			## Normal SE plays the locked 8 frames. LIVE SE is a separate cycle.
 			locked_se = _load_se_normal_walk()
 			if locked_se.size() == SE_NORMAL_WALK_FILES.size():
 				walk = locked_se
 				_locked_se_walk = true
 		if dir == "sw":
 			## Real 8-dir `jada_walk_sw_f0` counts even as a single frame (cycle is synthesized).
-			legacy_sw.assign(walk)
 			_has_sw_walk = not IsoFrames.load_jada_walk("sw").is_empty()
 			if _locked_se_walk:
 				## Normal SW is the locked SE frames. flip_h is applied when it plays.
@@ -430,8 +448,7 @@ func _build_frames() -> SpriteFrames:
 				walk = locked_ne
 		_add_walk(frames, dir, walk)
 	_add_live_ne_walk(frames)
-	_add_named_walk(frames, LIVE_SE_WALK_ANIM, legacy_se)
-	_add_named_walk(frames, LIVE_SW_WALK_ANIM, legacy_sw)
+	_add_live_se_walk(frames)
 	_add_smash_anims(frames)
 	return frames
 
@@ -452,6 +469,22 @@ func _add_live_ne_walk(frames: SpriteFrames) -> void:
 	for tex in _load_live_ne_walk():
 		if tex:
 			frames.add_frame(LIVE_NE_WALK_ANIM, tex)
+
+
+func _load_live_se_walk() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for path in LIVE_SE_WALK_FILES:
+		var tex := _load_locked_png(path)
+		if tex:
+			out.append(tex)
+	return out
+
+
+func _add_live_se_walk(frames: SpriteFrames) -> void:
+	## One decode. SW reuses these frames; flip_h is applied when it plays.
+	var textures := _load_live_se_walk()
+	_add_named_walk(frames, LIVE_SE_WALK_ANIM, textures)
+	_add_named_walk(frames, LIVE_SW_WALK_ANIM, textures)
 
 
 func _add_smash_anims(frames: SpriteFrames) -> void:
