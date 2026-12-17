@@ -1,10 +1,12 @@
 extends LevelBase
 
 ## Episode 1 diner — studio plate-match (layout lock wins).
-## Bounce: native 64×80 wall modules on a real Godot TileSet. No span painter.
-## Jeremias lock 2026-09-18: wall_se / wall_sw / door / window / corners only.
-## Scale 1, nearest, no stretch / seal / densify / painted spans. Ring is blockers + QC probes.
-## Envelope: no HULL_ROOF polygon (grey volume); door/lanterns/HVAC stamps stay.
+## Bounce: native wall_se / wall_sw TileSet modules (visibly tiled panels). No span painter.
+## Jeremias 2026-09-28: continuous hull REJECTED (mac15). Lock = tiled wall_se/wall_sw exterior shell;
+## door / window / corners stay separate. Continuous PNGs unused. Scale 1, nearest.
+## No stretch / seal / densify / painted spans / volume hull. Ring is blockers + QC probes.
+## Envelope: no HULL_ROOF polygon (grey volume); door/lantern stamps stay.
+## mac28: env_corner_a/b stamps REMOVED (orphan floaters in grey void).
 ## PR #16 lock: bartender TOP-LEFT staff side; never the right-half drink step-up.
 ## Cast: Jada + bartender (gx 1..3, gy=0 behind bar) + register + manager + kitchen.
 ## Kitchen is a recessed L (window wall + SW half-wall) register-right.
@@ -34,7 +36,7 @@ const SIDEWALK_PAD := 2
 ## STREET_PAD 1 made the diner float over city/trees.
 const STREET_PAD := 4
 ## One native 64×80 FULL-FACE panel family. Art mid-face opaque 0–63 = 64px.
-## VISIBLE hull = TileMapLayer of native module cells (not one span sprite per side).
+## VISIBLE hull = TileMapLayer: wall_se/wall_sw modules + separate door/window/corners.
 ## Hidden ring stamps stay off-camera for QC kitchen_l + collision only.
 ## Volume-paint `_place_wall_fill` is parked (Jeremias HARD LOCK).
 ## Do not seal, densify, or WALL_FIT these modules on the live TileSet.
@@ -114,6 +116,10 @@ const WALL_IDS := {
 	"wall_sw": true,
 	"wall_corner_in": true,
 	"wall_corner_out": true,
+	"wall_corner_south": true,
+	"wall_corner_east": true,
+	"wall_corner_west": true,
+	"wall_corner_north": true,
 	"window_se": true,
 	"door_se": true,
 }
@@ -135,6 +141,10 @@ const FOOTPRINTS := {
 	"wall_sw": Vector2(64, 32),
 	"wall_corner_in": Vector2(64, 32),
 	"wall_corner_out": Vector2(64, 32),
+	"wall_corner_south": Vector2(64, 32),
+	"wall_corner_east": Vector2(64, 32),
+	"wall_corner_west": Vector2(64, 32),
+	"wall_corner_north": Vector2(64, 32),
 	"window_se": Vector2(64, 32),
 	"door_se": Vector2(64, 32),
 	"floor_sidewalk": Vector2(64, 32),
@@ -634,6 +644,8 @@ func _place_enclosure() -> void:
 	_place_kitchen_l(props)
 	_hide_envelope_wall_sprites()
 	_place_envelope_kit()
+	## mac28: re-hide after envelope so no leftover group("wall") Sprite2D draws.
+	_hide_envelope_wall_sprites()
 	_place_exterior_slices()
 	_block_leaving()
 
@@ -653,10 +665,10 @@ func _place_wall_ring(props: Node2D, x0: int, x1: int, y0: int, y1: int) -> void
 		_add_blocker(x0, gy, "wall_sw")
 		_add_blocker(x1, gy, "wall_sw")
 		gy += 1
-	_add_blocker(x0, y0, "wall_corner_in")
-	_add_blocker(x1, y0, "wall_corner_in")
-	_add_blocker(x0, y1, "wall_corner_out")
-	_add_blocker(x1, y1, "wall_corner_out")
+	_add_blocker(x0, y0, "wall_corner_north")  ## (-1,-1) north tip
+	_add_blocker(x1, y0, "wall_corner_east")   ## (FLOOR_W,-1) east tip
+	_add_blocker(x0, y1, "wall_corner_west")   ## (-1,FLOOR_H) west tip
+	_add_blocker(x1, y1, "wall_corner_south")  ## (FLOOR_W,FLOOR_H) south tip
 	## One hidden QC window probe at kitchen hatch wall (layout.kitchen_l).
 	_place_qc_wall_probe(props, "window_se", float(KITCHEN_WINDOW.x), float(KITCHEN_WINDOW.y), false)
 
@@ -682,7 +694,7 @@ func _place_qc_wall_probe(parent: Node2D, tile_id: String, gx: float, gy: float,
 
 func _place_kitchen_l(props: Node2D) -> void:
 	## Recessed L stem blockers + hidden QC probes (no live picket sprites).
-	## Visible kitchen stem is wall_sw TileMap cells (native module).
+	## Kitchen L stem = interior blockers only (not exterior continuous hull).
 	_add_blocker(KITCHEN_L.x, KITCHEN_L.y, "wall_sw")
 	_add_blocker(KITCHEN_L2.x, KITCHEN_L2.y, "wall_sw")
 	_place_qc_wall_probe(props, "wall_sw", float(KITCHEN_L.x), float(KITCHEN_L.y), false)
@@ -1081,7 +1093,7 @@ func _place_wall_fill() -> void:
 
 
 func _place_wall_tilemap() -> void:
-	## Native modules on one isometric TileSet. Not span PNGs, not volume paint.
+	## Native 64x80 wall_se/wall_sw tiled modules on one isometric TileSet. Not span PNGs.
 	var root := world.get_node_or_null("Walls") as Node2D
 	if root == null:
 		root = Node2D.new()
@@ -1107,7 +1119,8 @@ func _make_wall_tileset() -> TileSet:
 	tileset.tile_offset_axis = TileSet.TILE_OFFSET_AXIS_HORIZONTAL
 	tileset.tile_size = Vector2i(IsoHelper.TILE_W, IsoHelper.TILE_H)
 	var order: Array[String] = [
-		"wall_se", "wall_sw", "door_se", "window_se", "wall_corner_in", "wall_corner_out",
+		"wall_se", "wall_sw", "door_se", "window_se",
+		"wall_corner_south", "wall_corner_east", "wall_corner_west", "wall_corner_north",
 	]
 	for i in order.size():
 		var tex := _load_native_wall(order[i])
@@ -1120,21 +1133,24 @@ func _make_wall_tileset() -> TileSet:
 		src.create_tile(Vector2i(0, 0))
 		var data := src.get_tile_data(Vector2i(0, 0), 0)
 		if data:
-			## Same sit as _apply_footprint_offset: bottom of the 64x80 PNG on the diamond tip.
-			var oy := int(IsoHelper.TILE_H * 0.5 - float(tex.get_height()) * 0.5)
+			## Diamond sits on the wall top face; face hangs below the cell.
+			var oy := int((float(tex.get_height()) - float(IsoHelper.TILE_H)) * 0.5)
 			data.texture_origin = Vector2i(0, oy)
 		tileset.add_source(src, i)
 	return tileset
 
 
 func _load_native_wall(tile_id: String) -> Texture2D:
-	## Imported PNG as-is. fix_alpha_border is off. Do not seal, stretch, or paint.
+	## Prefer imported PNG (fix_alpha_border off). Fall back to raw load if not imported yet.
 	var path := "res://assets/tiles/diner/%s.png" % tile_id
 	if ResourceLoader.exists(path):
 		var tex := load(path) as Texture2D
 		if tex:
 			return tex
-	return null
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _paint_wall_modules(layer: TileMapLayer) -> void:
@@ -1142,24 +1158,25 @@ func _paint_wall_modules(layer: TileMapLayer) -> void:
 	const ID_SW := 1
 	const ID_DOOR := 2
 	const ID_WIN := 3
-	const ID_CIN := 4
-	const ID_COUT := 5
-	for gx in range(0, FLOOR_W):
-		var src := ID_WIN if gx == KITCHEN_WINDOW.x else ID_SE
-		layer.set_cell(Vector2i(gx, -1), src, Vector2i(0, 0))
-	for gx in range(0, FLOOR_W):
-		var src := ID_DOOR if gx == DOOR_X else ID_SE
-		layer.set_cell(Vector2i(gx, FLOOR_H), src, Vector2i(0, 0))
-	for gy in range(0, FLOOR_H):
+	const ID_SOUTH := 4
+	const ID_EAST := 5
+	const ID_WEST := 6
+	const ID_NORTH := 7
+	## mac26: mac25 step-2 SE/SW bay runs + distinct native corner tips.
+	## No TileMap rotate-as-fix. No UV plate warp. No continuous/span/volume.
+	for gx in range(0, FLOOR_W, 2):
+		layer.set_cell(Vector2i(gx, -1), ID_SE, Vector2i(0, 0))
+		layer.set_cell(Vector2i(gx, FLOOR_H), ID_SE, Vector2i(0, 0))
+	layer.set_cell(KITCHEN_WINDOW, ID_WIN, Vector2i(0, 0))
+	layer.set_cell(Vector2i(DOOR_X, FLOOR_H), ID_DOOR, Vector2i(0, 0))
+	for gy in range(0, FLOOR_H, 2):
 		layer.set_cell(Vector2i(-1, gy), ID_SW, Vector2i(0, 0))
 		layer.set_cell(Vector2i(FLOOR_W, gy), ID_SW, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, -1), ID_CIN, Vector2i(0, 0))
-	layer.set_cell(Vector2i(FLOOR_W, -1), ID_CIN, Vector2i(0, 0))
-	layer.set_cell(Vector2i(-1, FLOOR_H), ID_COUT, Vector2i(0, 0))
-	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_COUT, Vector2i(0, 0))
-	layer.set_cell(KITCHEN_L, ID_SW, Vector2i(0, 0))
-	layer.set_cell(KITCHEN_L2, ID_SW, Vector2i(0, 0))
-
+	## Distinct tips — Diamond Down screen map
+	layer.set_cell(Vector2i(FLOOR_W, FLOOR_H), ID_SOUTH, Vector2i(0, 0))  ## south tip
+	layer.set_cell(Vector2i(FLOOR_W, -1), ID_EAST, Vector2i(0, 0))         ## east tip
+	layer.set_cell(Vector2i(-1, FLOOR_H), ID_WEST, Vector2i(0, 0))          ## west tip
+	layer.set_cell(Vector2i(-1, -1), ID_NORTH, Vector2i(0, 0))              ## north tip
 
 func _outset_seg(a: Vector2, b: Vector2, px: float) -> Array[Vector2]:
 	var d := b - a
@@ -1251,8 +1268,8 @@ func _add_quad(fill: Node2D, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col
 
 
 func _place_envelope_kit() -> void:
-	## Wire Art envelope slices toward the lock building: roof cap, HVAC unit,
-	## door, lanterns, cream/green window panels on the NORTH hull.
+	## Wire Art envelope slices toward the lock building: door, lanterns,
+	## cream/green window panels on the NORTH hull.
 	## Never stamp unsliced roof/slab/stair sheets (Mac: floating gray wireframe).
 	var env := world.get_node_or_null("Envelope") as Node2D
 	if env == null:
@@ -1273,14 +1290,12 @@ func _place_envelope_kit() -> void:
 
 func _place_envelope_roof(env: Node2D, outer: Array[Vector2]) -> void:
 	## NO grey HULL_ROOF polygon — that read as leftover volume-paint hull in
-	## north/kitchen zooms (mac12 FAIL). Soft: sidewalk/HVAC restyle later.
-	## Keep HVAC + tiny corners for envelope_wired count; park on span top.
+	## north/kitchen zooms (mac12 FAIL).
+	## mac28: DELETED env_corner_a/b (floated in grey void). Keep roof props out of the NE void.
+	## Envelope roof is intentionally empty.
 	var rise := Vector2(0.0, -52.0)
 	var nw := outer[0] + rise
 	var ne := outer[1] + rise
-	_stamp_env(env, "env_hvac", (nw + ne) * 0.5 + Vector2(36.0, -6.0), 0.55)
-	_stamp_env(env, "env_corner_a", nw + Vector2(8.0, 4.0), 0.12)
-	_stamp_env(env, "env_corner_b", ne + Vector2(-8.0, 4.0), 0.12, true)
 
 
 func _place_envelope_south(env: Node2D, outer: Array[Vector2]) -> void:
@@ -1386,7 +1401,7 @@ func _place_wall(parent: Node2D, tile_id: String, gx: float, gy: float, flip: bo
 	spr.set_meta("gx", gx)
 	spr.set_meta("gy", gy)
 	spr.set_meta("flip", flip)
-	var corner := tile_id == "wall_corner_in" or tile_id == "wall_corner_out"
+	var corner := tile_id in ["wall_corner_in", "wall_corner_out", "wall_corner_south", "wall_corner_east", "wall_corner_west", "wall_corner_north"]
 	_mount_sorted(parent, spr, gx, gy, extra)
 	## Corner root above abutting straights so joins read as one Art corner slice.
 	if corner and spr.get_parent():

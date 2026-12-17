@@ -1,0 +1,29 @@
+[
+	{
+		"gx": 9.0,
+		"gy": -1.0,
+		"id": "window_se",
+		"pos": "Vector2(-100000, -100000)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": 0.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-100000, -100000)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	},
+	{
+		"gx": 8.0,
+		"gy": 1.0,
+		"id": "wall_sw",
+		"pos": "Vector2(-100000, -100000)",
+		"scale": "Vector2(1, 1)",
+		"tex_h": 80,
+		"tex_w": 64
+	}
+]

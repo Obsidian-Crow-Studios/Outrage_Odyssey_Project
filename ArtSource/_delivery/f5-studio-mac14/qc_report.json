@@ -1,0 +1,405 @@
+{
+	"audio": {
+		"all_diner_cues": true,
+		"diner_bgm": true,
+		"diner_bgm_playing": true,
+		"interact_slight_playing": true,
+		"missing": [],
+		"sfx": {
+			"going_live": true,
+			"heat_tick": true,
+			"interact_slight": true,
+			"lose_bit_ended": true,
+			"outburst_smash": true,
+			"steal_loot": true,
+			"thief": true,
+			"viral_threshold": true,
+			"win_venue_dominated": true
+		},
+		"title_bgm": true
+	},
+	"camera": {
+		"cam_delta_x": 0.0,
+		"follows_or_locked": true,
+		"offset_delta_x": 0.0,
+		"opposing_pan": false,
+		"parent": "World"
+	},
+	"cast": {
+		"kinds": [
+			"waiter",
+			"waiter",
+			"manager",
+			"patron"
+		],
+		"lawyers": 0,
+		"managers": 1,
+		"max_npc_tex_h": 64,
+		"named_manager_se": true,
+		"named_waiter_se": true,
+		"named_waiter_walk_f0": true,
+		"no_manager_blob": true,
+		"no_waiter_blob": true,
+		"npc_fitted": true,
+		"npc_scales": [
+			{
+				"kind": "waiter",
+				"scale": 1.0,
+				"tex_h": 64
+			},
+			{
+				"kind": "waiter",
+				"scale": 1.0,
+				"tex_h": 64
+			},
+			{
+				"kind": "manager",
+				"scale": 1.0,
+				"tex_h": 64
+			},
+			{
+				"kind": "patron",
+				"scale": 1.0,
+				"tex_h": 64
+			}
+		],
+		"rivals": 0,
+		"security": 0,
+		"shippable_cast": true,
+		"staff_opaque": true,
+		"thieves": 0,
+		"waiter_from_npc_dir": true,
+		"waiter_roles": {
+			"bartender": 1,
+			"patrol": 1,
+			"register": 1,
+			"roam": 0,
+			"split": true
+		},
+		"waiters": 2
+	},
+	"cast_after": {
+		"kinds": [
+			"waiter",
+			"manager",
+			"patron"
+		],
+		"lawyers": 0,
+		"managers": 1,
+		"max_npc_tex_h": 64,
+		"named_manager_se": true,
+		"named_waiter_se": true,
+		"named_waiter_walk_f0": true,
+		"no_manager_blob": true,
+		"no_waiter_blob": true,
+		"npc_fitted": true,
+		"npc_scales": [
+			{
+				"kind": "waiter",
+				"scale": 1.0,
+				"tex_h": 64
+			},
+			{
+				"kind": "manager",
+				"scale": 1.0,
+				"tex_h": 64
+			},
+			{
+				"kind": "patron",
+				"scale": 1.0,
+				"tex_h": 64
+			}
+		],
+		"rivals": 0,
+		"security": 0,
+		"shippable_cast": false,
+		"staff_opaque": true,
+		"thieves": 0,
+		"waiter_from_npc_dir": true,
+		"waiter_roles": {
+			"bartender": 0,
+			"patrol": 0,
+			"register": 1,
+			"roam": 0,
+			"split": false
+		},
+		"waiters": 1
+	},
+	"collision": {
+		"all_blocked": true,
+		"blocked": true,
+		"dist_to_prop_center": 26.4651718139648,
+		"probes": [
+			{
+				"blocked": true,
+				"dist": 26.4651718139648,
+				"id": "stool",
+				"moved": true,
+				"overlapping": false,
+				"start_cell": "Vector2i(5, 4)"
+			},
+			{
+				"blocked": true,
+				"dist": 22.7208232879639,
+				"id": "plant",
+				"moved": true,
+				"overlapping": false,
+				"start_cell": "Vector2i(3, 6)"
+			},
+			{
+				"blocked": true,
+				"dist": 54.3463363647461,
+				"id": "booth_double_se",
+				"moved": true,
+				"overlapping": false,
+				"start_cell": "Vector2i(2, 4)"
+			},
+			{
+				"blocked": true,
+				"dist": 61.20263671875,
+				"id": "counter_se",
+				"moved": true,
+				"overlapping": false,
+				"start_cell": "Vector2i(7, 3)"
+			}
+		],
+		"prop_id": "stool",
+		"visually_overlapping_if_lt_22": false
+	},
+	"engine_ok": true,
+	"godot": {
+		"build": "official",
+		"hash": "a13da4feb8d8aefc283c3763d33a2f170a18d541",
+		"hex": 263937,
+		"major": 4,
+		"minor": 7,
+		"patch": 1,
+		"status": "stable",
+		"string": "4.7.1-stable (official)",
+		"timestamp": 0
+	},
+	"heat_after_live": 35.0,
+	"is_in_outburst": true,
+	"is_live": true,
+	"jada_anims": {
+		"idle_n": 1,
+		"idle_se": 1,
+		"smash_se": 5,
+		"walk_e": 4,
+		"walk_ne": 4,
+		"walk_nw": 4,
+		"walk_se": 4,
+		"walk_sw": 4
+	},
+	"jada_walk_cycled": true,
+	"jada_walk_frame_a": 0,
+	"jada_walk_frame_b": 1,
+	"jada_walk_start_frame": 0,
+	"layout": {
+		"bartender_off_stools": true,
+		"bartender_top_left": true,
+		"booths": 2,
+		"chairs": 2,
+		"city_plate_full": false,
+		"continuous_bar": true,
+		"counters": 10,
+		"diamonds": true,
+		"envelope_wired": true,
+		"ext_art_wired": true,
+		"floor_checker": true,
+		"floor_h": 10,
+		"floor_w": 12,
+		"fp_booths": 2,
+		"fp_counters": 10,
+		"fp_plants": 2,
+		"fp_stools": 2,
+		"jada_tex_opaque": true,
+		"kitchen_can_talk": true,
+		"kitchen_l": true,
+		"kitchen_worker": true,
+		"patrons": 1,
+		"plants": 2,
+		"register_cell": [
+			5,
+			1
+		],
+		"register_flip": true,
+		"sidewalk_ring": true,
+		"static_blockers": 134,
+		"stations_bounded": true,
+		"stool_cells": [
+			[
+				6,
+				2
+			],
+			[
+				7,
+				2
+			]
+		],
+		"stools": 2,
+		"stools_at_bar": true,
+		"tables": 2,
+		"two_bar_stools": true,
+		"two_booths": true
+	},
+	"manager_present": true,
+	"npc_moved": true,
+	"outburst": {
+		"debris_ok": true,
+		"debris_scales": [
+			{
+				"id": "glass_shatter",
+				"scale": 1.0,
+				"vis_w": 32.0
+			},
+			{
+				"id": "plate_spill",
+				"scale": 1.0,
+				"vis_w": 32.0
+			},
+			{
+				"id": "cup_spill",
+				"scale": 1.0,
+				"vis_w": 32.0
+			},
+			{
+				"id": "menu_flat",
+				"scale": 1.0,
+				"vis_w": 32.0
+			},
+			{
+				"id": "trash",
+				"scale": 1.0,
+				"vis_w": 32.0
+			}
+		],
+		"extra_ids": [
+			"table_toppled",
+			"chair_fallen",
+			"glass_shatter",
+			"plate_spill",
+			"cup_spill",
+			"menu_flat",
+			"plant_dumped",
+			"trash"
+		],
+		"extras": 8,
+		"full_extras": true,
+		"has_swaps": true,
+		"no_extra_stool": true,
+		"swapped_1to1": 20
+	},
+	"rec_dot": true,
+	"ship_gate": {
+		"all_pass": false,
+		"art_sound": true,
+		"demo_loop": true,
+		"layout_collision": false
+	},
+	"shots": [
+		"01_venue_full",
+		"venue_full",
+		"01b_bar_stools_bartender",
+		"bar_counter_stools",
+		"booths_left_right",
+		"01c_kitchen_alcove",
+		"kitchen_alcove",
+		"01d_jada_opaque",
+		"jada_opaque",
+		"OO_CAPTURE_wall_tilemap_venue",
+		"OO_CAPTURE_wall_tilemap_north",
+		"OO_CAPTURE_wall_tilemap_east",
+		"OO_CAPTURE_wall_tilemap_south",
+		"OO_CAPTURE_wall_tilemap_kitchen",
+		"02_collision_block",
+		"04_staff_patrol",
+		"05_slight",
+		"06_heat_live",
+		"06b_jada_smash",
+		"07_outburst"
+	],
+	"smash": {
+		"actions_dir": true,
+		"diner_chair_tipped": true,
+		"hook_present": true,
+		"input_mapped": true,
+		"jada_idle_n": true,
+		"jada_walk_se_f0": true,
+		"pass2_smash": true,
+		"smash_anims": [
+			{
+				"dir": "n",
+				"frames": 5
+			},
+			{
+				"dir": "ne",
+				"frames": 5
+			},
+			{
+				"dir": "e",
+				"frames": 5
+			},
+			{
+				"dir": "se",
+				"frames": 5
+			},
+			{
+				"dir": "s",
+				"frames": 5
+			},
+			{
+				"dir": "sw",
+				"frames": 5
+			},
+			{
+				"dir": "w",
+				"frames": 5
+			},
+			{
+				"dir": "nw",
+				"frames": 5
+			}
+		],
+		"try_smash": true
+	},
+	"smash_live": {
+		"broke": true,
+		"player_smashing": false,
+		"tile_after": "chair_fallen"
+	},
+	"stations_after_patrol": true,
+	"venue_center": "Vector2(64, 162)",
+	"waiter_delta": 35.7770881652832,
+	"wall_count": 3,
+	"walls": [
+		{
+			"gx": 9.0,
+			"gy": -1.0,
+			"id": "window_se",
+			"pos": "Vector2(-100000, -100000)",
+			"scale": "Vector2(1, 1)",
+			"tex_h": 80,
+			"tex_w": 64
+		},
+		{
+			"gx": 8.0,
+			"gy": 0.0,
+			"id": "wall_sw",
+			"pos": "Vector2(-100000, -100000)",
+			"scale": "Vector2(1, 1)",
+			"tex_h": 80,
+			"tex_w": 64
+		},
+		{
+			"gx": 8.0,
+			"gy": 1.0,
+			"id": "wall_sw",
+			"pos": "Vector2(-100000, -100000)",
+			"scale": "Vector2(1, 1)",
+			"tex_h": 80,
+			"tex_w": 64
+		}
+	],
+	"zoom": 1.14999997615814
+}
